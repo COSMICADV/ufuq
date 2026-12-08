@@ -31,6 +31,7 @@ import type { SettingsSection } from '../../lib/settings-nav';
 const SECTION_ICONS: Readonly<Record<SettingsSection, FreehandIconName>> = {
   company: 'building',
   identity: 'palette',
+  billing: 'wallet',
   departments: 'sitemap',
   positions: 'badge',
   schedules: 'clock',

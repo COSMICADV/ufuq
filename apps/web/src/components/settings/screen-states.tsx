@@ -213,6 +213,15 @@ export function describeError(error: unknown, t: Translator): string {
       return t('error.account_pending_approval');
     case 'ACCOUNT_REJECTED':
       return t('error.account_rejected');
+    // Business billing.
+    case 'SUBSCRIPTION_LOCKED':
+      return t('error.subscription_locked');
+    case 'PLAN_FEATURE_REQUIRED':
+      return t('error.plan_feature_required');
+    case 'PLAN_USER_LIMIT':
+      return t('error.plan_user_limit');
+    case 'PAYMENT_UNAVAILABLE':
+      return t('error.payment_unavailable');
     case 'NOT_FOUND':
       return t('error.not_found');
     case 'CONFLICT':

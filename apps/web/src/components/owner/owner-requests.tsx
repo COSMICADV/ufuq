@@ -16,6 +16,7 @@ import { apiUrl } from '../../lib/api-client';
 import { BrandMark, Wordmark } from '../brand-mark';
 import { ThemePicker } from '../theme-picker';
 import { Alert, Badge, Button, Field, Input, Skeleton } from '../design-system';
+import { OwnerBilling } from './owner-billing';
 
 const STORAGE_KEY = 'oneToOne.ownerKey';
 
@@ -62,6 +63,7 @@ export function OwnerRequests({ locale }: { readonly locale: Locale }): React.JS
   const [busy, setBusy] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
+  const [tab, setTab] = useState<'requests' | 'billing'>('requests');
 
   const request = useCallback(
     async (path: string, ownerKey: string, method: 'GET' | 'POST' = 'GET'): Promise<Response> =>
@@ -358,6 +360,25 @@ export function OwnerRequests({ locale }: { readonly locale: Locale }): React.JS
         ) : null}
 
         {state === 'ready' ? (
+          <div className="owner-tabs" role="tablist" aria-label={t('owner.title')}>
+            {(['requests', 'billing'] as const).map((name) => (
+              <button
+                key={name}
+                type="button"
+                role="tab"
+                aria-selected={tab === name}
+                className={tab === name ? 'is-active' : ''}
+                onClick={() => setTab(name)}
+              >
+                {t(name === 'requests' ? 'owner_billing.tab_requests' : 'owner_billing.tab_billing')}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        {state === 'ready' && tab === 'billing' ? <OwnerBilling locale={locale} ownerKey={key} /> : null}
+
+        {state === 'ready' && tab === 'requests' ? (
           <>
             {notice ? (
               <Alert tone={notice.tone} title={notice.text}>

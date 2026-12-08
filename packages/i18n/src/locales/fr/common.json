@@ -228,7 +228,11 @@
     "report_range_confirmation_required": "La période choisie dépasse 12 mois. Confirmez pour lancer le rapport sur cette période, ou choisissez une période plus courte.",
     "report_not_generated": "Le rapport de ce mois n’a pas encore été généré. Vous pouvez le générer maintenant.",
     "report_export_too_large": "L’export dépasse la limite autorisée. Affinez les filtres ou la période et réessayez.",
-    "report_export_not_ready": "Le fichier d’export n’est pas encore prêt. Réessayez dans un instant."
+    "report_export_not_ready": "Le fichier d’export n’est pas encore prêt. Réessayez dans un instant.",
+    "subscription_locked": "L’abonnement de votre entreprise a expiré et le délai de grâce est terminé. Payez depuis « Abonnement et factures » pour rétablir l’accès.",
+    "plan_feature_required": "Ce module n’est pas inclus dans votre offre actuelle. Passez à une offre supérieure depuis « Abonnement et factures ».",
+    "plan_user_limit": "La limite d’utilisateurs de votre offre est atteinte. Changez d’offre ou désactivez d’abord un utilisateur.",
+    "payment_unavailable": "Le paiement en ligne n’est pas disponible pour le moment. Réessayez bientôt ou contactez le support."
   },
   "employees": {
     "title": "Employés",
@@ -425,7 +429,16 @@
       "action": "Définir un nouveau mot de passe",
       "expiry": "Ce lien expire le {expiry} et ne fonctionne qu’une fois.",
       "ignore": "Si vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail : votre mot de passe reste inchangé."
-    }
+    },
+    "billing_upcoming": {
+      "subject": "Votre abonnement 1to1OS se renouvelle le {date}",
+      "body": "{company} est sur l’offre {plan}. La période en cours se termine le {date}. Renouvelez depuis Abonnement et factures pour que votre équipe continue sans interruption."
+    },
+    "billing_due": {
+      "subject": "Le paiement de votre abonnement 1to1OS est dû",
+      "body": "L’offre {plan} de {company} a pris fin le {date}. Payez avant le {lock_date} : ensuite, la connexion reste possible mais l’espace de travail est verrouillé jusqu’au renouvellement."
+    },
+    "billing_action": "Ouvrir Abonnement et factures"
   },
   "settings": {
     "section_label": "Sections des paramètres",
@@ -527,7 +540,8 @@
     "allow_negative_stock_toggle": "Autoriser le stock négatif",
     "notifications": "Notifications",
     "notifications_description": "Les notifications que reçoit l’entreprise.",
-    "identity": "Identité de l’entreprise"
+    "identity": "Identité de l’entreprise",
+    "billing": "Abonnement et factures"
   },
   "validation": {
     "required": "Ce champ est obligatoire",
@@ -3474,5 +3488,151 @@
       "no_access_title": "Demandez au propriétaire de terminer cette étape",
       "no_access_help": "Seules les personnes autorisées à modifier les paramètres de l’entreprise peuvent définir son identité."
     }
+  },
+  "billing": {
+    "title": "Abonnement et factures",
+    "description": "Votre offre, son prix pour votre équipe et tous les paiements. Le paiement par carte se fait sur la page sécurisée du prestataire de paiement.",
+    "current_plan": "Offre actuelle",
+    "not_billed": "Votre entreprise n’a pas d’offre payante : rien n’est facturé.",
+    "state": {
+      "free": "Gratuite",
+      "trialing": "Essai gratuit",
+      "active": "Active",
+      "past_due": "Paiement dû",
+      "locked": "Verrouillée"
+    },
+    "trial_ends": "L’essai se termine le {date}",
+    "paid_until": "Payé jusqu’au {date}",
+    "due_since": "Paiement dû depuis le {date}",
+    "locks_on": "Accès verrouillé le {date} sans paiement",
+    "active_users": "{count} utilisateurs actifs",
+    "period": {
+      "monthly": "Mensuel",
+      "yearly": "Annuel"
+    },
+    "period_label": "Période de facturation",
+    "save_percent": "Économisez {percent} %",
+    "per_user_month": "par utilisateur / mois",
+    "flat_month": "par mois",
+    "total_monthly": "{amount} par mois pour {count} utilisateurs",
+    "total_yearly": "{amount} par an pour {count} utilisateurs",
+    "max_users": "Jusqu’à {count} utilisateurs",
+    "unlimited_users": "Utilisateurs illimités",
+    "feature": {
+      "hr": "RH : employés, présence, congés, paie, tâches et rapports",
+      "industry": "Modules métier : cliniques, entrepôts et stock, QR Studio"
+    },
+    "pay": "Payer {amount}",
+    "current": "Votre offre",
+    "switch_free": "Passer à l’offre gratuite",
+    "switched": "Vous êtes maintenant sur l’offre {plan}.",
+    "online_off": "Le paiement en ligne n’est pas encore configuré. Contactez-nous pour renouveler.",
+    "redirecting": "Redirection vers {provider}…",
+    "secure_note": "Vous payez sur la page sécurisée de {provider}. 1to1OS ne voit jamais votre carte.",
+    "too_many_users": "Plus de {count} utilisateurs",
+    "payments": "Paiements",
+    "no_payments": "Aucun paiement pour l’instant.",
+    "col": {
+      "date": "Date",
+      "invoice": "Facture",
+      "plan": "Offre",
+      "period": "Période",
+      "amount": "Montant",
+      "method": "Moyen",
+      "status": "Statut"
+    },
+    "method": {
+      "paymob": "Carte (Paymob)",
+      "manual": "Manuel",
+      "xpay": "Carte (XPay)"
+    },
+    "status": {
+      "pending": "En attente",
+      "paid": "Payé",
+      "failed": "Échoué",
+      "canceled": "Annulé"
+    },
+    "view_invoice": "Facture",
+    "print": "Imprimer",
+    "invoice_title": "Facture {number}",
+    "invoice_to": "Facturé à",
+    "invoice_item": "Abonnement 1to1OS — {plan} ({period})",
+    "invoice_period": "Du {start} au {end}",
+    "invoice_users": "{count} utilisateurs",
+    "invoice_total": "Total",
+    "invoice_paid_on": "Payé le {date}",
+    "card": "Carte se terminant par {last4}",
+    "return": {
+      "title": "Résultat du paiement",
+      "checking": "Vérification de votre paiement…",
+      "paid": "Paiement reçu. Merci : votre abonnement est payé jusqu’au {date}.",
+      "failed": "Le paiement n’a pas abouti et rien n’a été débité. Vous pouvez réessayer.",
+      "pending": "Le prestataire de paiement n’a pas encore confirmé le paiement. Cette page se met à jour seule, ou revenez plus tard.",
+      "back": "Retour à Abonnement et factures"
+    },
+    "banner": {
+      "trial": "Votre essai gratuit se termine le {date}.",
+      "due": "Le paiement de votre abonnement est en retard. L’accès sera verrouillé le {date}.",
+      "action": "Payer maintenant"
+    },
+    "lock": {
+      "title": "Abonnement terminé",
+      "admin": "L’abonnement de votre entreprise a pris fin le {date} et le délai de grâce est passé. Payez pour rétablir l’accès de tous immédiatement.",
+      "member": "L’abonnement de votre entreprise a pris fin. Demandez à l’administrateur de le renouveler.",
+      "action": "Aller à Abonnement et factures"
+    }
+  },
+  "owner_billing": {
+    "tab_requests": "Demandes d’inscription",
+    "tab_billing": "Facturation",
+    "plans": "Offres",
+    "companies": "Entreprises",
+    "new_plan": "Nouvelle offre",
+    "edit": "Modifier",
+    "save": "Enregistrer",
+    "field": {
+      "name_ar": "Nom (arabe)",
+      "name_en": "Nom (anglais)",
+      "description_ar": "Description (arabe)",
+      "description_en": "Description (anglais)",
+      "pricing": "Tarification",
+      "monthly_price": "Prix mensuel (EGP)",
+      "yearly_price": "Prix mensuel en annuel (EGP)",
+      "max_users": "Limite d’utilisateurs",
+      "trial_days": "Jours d’essai",
+      "is_default": "Par défaut pour les nouvelles entreprises",
+      "active": "Proposée",
+      "features": "Inclut",
+      "sort_order": "Ordre"
+    },
+    "pricing": {
+      "per_user": "Par utilisateur",
+      "flat": "Forfait"
+    },
+    "default": "Par défaut",
+    "inactive": "Masquée",
+    "not_billed": "Non facturée",
+    "assign": "Changer d’offre",
+    "record_payment": "Enregistrer un paiement",
+    "payments": "Paiements",
+    "col": {
+      "company": "Entreprise",
+      "plan": "Offre",
+      "state": "État",
+      "due": "Échéance",
+      "users": "Utilisateurs",
+      "charge": "Montant mensuel",
+      "last_paid": "Dernier paiement"
+    },
+    "trial_hint": "Démarrer un essai de ce nombre de jours à partir d’aujourd’hui (0 met fin à l’essai). Laissez vide pour ne rien changer.",
+    "paid_until": "Payé jusqu’au",
+    "grace_days": "Jours de grâce",
+    "amount": "Montant (EGP)",
+    "amount_hint": "Laissez vide pour utiliser le prix de l’offre selon les utilisateurs actifs.",
+    "note": "Note",
+    "saved": "Enregistré.",
+    "error": "Échec de l’enregistrement. Vérifiez les valeurs et réessayez.",
+    "empty": "Aucune entreprise Business active pour l’instant.",
+    "blank": "Laissez vide pour aucune"
   }
 }

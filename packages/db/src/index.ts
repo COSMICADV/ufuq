@@ -16,7 +16,10 @@ export {
 export {
   listActiveCompanyIds,
   listSignupRequests,
+  listSubscriptions,
+  lookupSubscriptionPaymentCompany,
   type SignupRequestRow,
+  type SubscriptionListRow,
 } from './platform-lookups.js';
 export { isQrSlugTaken, lookupQrCodeBySlug, lookupQrFileCompany } from './qr-lookups.js';
 

@@ -76,6 +76,28 @@ export interface Env {
     readonly clientSecret: string;
     readonly redirectUri: string;
   } | null;
+  /**
+   * Paymob (Egypt) — online payment of Business subscriptions. All four keys
+   * together or none; with none, online payment is simply unavailable.
+   */
+  readonly paymob?: {
+    readonly secretKey: string;
+    readonly publicKey: string;
+    readonly hmacSecret: string;
+    readonly cardIntegrationId: number;
+    readonly walletIntegrationId: number | null;
+    readonly apiBase: string;
+  } | null;
+  /**
+   * XPay (Egypt) — the other online payment provider for Business
+   * subscriptions (hosted Checkout Sessions, webhooks signed with HMAC-SHA256).
+   * Both keys together or none. When XPay is configured it is the one used.
+   */
+  readonly xpay?: {
+    readonly secretKey: string;
+    readonly webhookSecret: string;
+    readonly apiBase: string;
+  } | null;
   readonly apiPort: number;
   readonly webPort: number;
   /** Origin allowed to call the API with credentials. */
@@ -274,6 +296,53 @@ function loadGoogle(
   };
 }
 
+function loadPaymob(raw: RawEnv, issues: string[]): NonNullable<Env['paymob']> | null {
+  const secretKey = optionalString(raw, 'PAYMOB_SECRET_KEY');
+  const publicKey = optionalString(raw, 'PAYMOB_PUBLIC_KEY');
+  const hmacSecret = optionalString(raw, 'PAYMOB_HMAC_SECRET');
+  const card = optionalString(raw, 'PAYMOB_CARD_INTEGRATION_ID');
+  const present = [secretKey, publicKey, hmacSecret, card].filter((v) => v !== null).length;
+  if (present === 0) return null;
+  if (present < 4) {
+    issues.push('PAYMOB_SECRET_KEY, PAYMOB_PUBLIC_KEY, PAYMOB_HMAC_SECRET and PAYMOB_CARD_INTEGRATION_ID must be set together');
+    return null;
+  }
+  const integration = (key: string, value: string | null): number | null => {
+    if (value === null) return null;
+    if (!/^\d{1,12}$/.test(value)) {
+      issues.push(`${key} must be a number`);
+      return null;
+    }
+    return Number(value);
+  };
+  const cardId = integration('PAYMOB_CARD_INTEGRATION_ID', card);
+  return {
+    secretKey: secretKey as string,
+    publicKey: publicKey as string,
+    hmacSecret: hmacSecret as string,
+    cardIntegrationId: cardId ?? 0,
+    walletIntegrationId: integration('PAYMOB_WALLET_INTEGRATION_ID', optionalString(raw, 'PAYMOB_WALLET_INTEGRATION_ID')),
+    apiBase: (optionalString(raw, 'PAYMOB_API_BASE') ?? 'https://accept.paymob.com').replace(/\/$/, ''),
+  };
+}
+
+function loadXpay(raw: RawEnv, issues: string[]): NonNullable<Env['xpay']> | null {
+  const secretKey = optionalString(raw, 'XPAY_SECRET_KEY');
+  const webhookSecret = optionalString(raw, 'XPAY_WEBHOOK_SECRET');
+  if (secretKey === null && webhookSecret === null) return null;
+  if (secretKey === null || webhookSecret === null) {
+    issues.push('XPAY_SECRET_KEY and XPAY_WEBHOOK_SECRET must be set together');
+    return null;
+  }
+  if (!/^(sk|rk)_(test|live)_/.test(secretKey)) issues.push('XPAY_SECRET_KEY must be an XPay secret key (sk_test_… or sk_live_…)');
+  if (!webhookSecret.startsWith('whsec_')) issues.push('XPAY_WEBHOOK_SECRET must be the endpoint signing secret (whsec_…)');
+  return {
+    secretKey,
+    webhookSecret,
+    apiBase: (optionalString(raw, 'XPAY_API_BASE') ?? 'https://api.xpay.app').replace(/\/$/, ''),
+  };
+}
+
 /**
  * Validate and freeze the environment. Throws {@link EnvError} listing every
  * problem at once, rather than one per restart.
@@ -302,6 +371,8 @@ export function loadEnv(raw: RawEnv = process.env): Env {
     mail: loadMail(raw, issues),
     owner: loadOwner(raw, issues),
     google: loadGoogle(raw, raw['WEB_ORIGIN'] ?? '', issues),
+    paymob: loadPaymob(raw, issues),
+    xpay: loadXpay(raw, issues),
     apiPort: requirePort(raw, 'API_PORT', 4000, issues),
     webPort: requirePort(raw, 'WEB_PORT', 3000, issues),
     webOrigin: requireUrl(raw, 'WEB_ORIGIN', ['http:', 'https:'], issues),
@@ -327,6 +398,11 @@ export const SECRET_KEYS: readonly string[] = [
   'SMTP_PASSWORD',
   'RESEND_API_KEY',
   'OWNER_ACCESS_KEY',
+  'PAYMOB_SECRET_KEY',
+  'PAYMOB_HMAC_SECRET',
+  'PAYMOB_API_KEY',
+  'XPAY_SECRET_KEY',
+  'XPAY_WEBHOOK_SECRET',
 ];
 
 /** Redact secrets before printing configuration anywhere. */

@@ -74,3 +74,68 @@ export async function listSignupRequests(tx: TenantClient): Promise<readonly Sig
     adminPhone: r.admin_phone,
   }));
 }
+
+/** One active Business company and its subscription, as the owner's billing page lists it. */
+export interface SubscriptionListRow {
+  readonly companyId: string;
+  readonly companyName: string;
+  readonly businessActivity: string | null;
+  readonly planId: string | null;
+  readonly period: string | null;
+  readonly trialEndsAt: Date | null;
+  readonly paidUntil: Date | null;
+  readonly graceDays: number | null;
+  readonly activeUsers: number;
+  readonly lastPaidAt: Date | null;
+  readonly adminEmail: string | null;
+  readonly subscribedAt: Date | null;
+}
+
+/**
+ * Wrapper around `platform_list_subscriptions` (the business billing
+ * migration). Call it inside {@link withPlatformContext}, only behind the
+ * owner key check or from the billing reminder job.
+ */
+export async function listSubscriptions(tx: TenantClient): Promise<readonly SubscriptionListRow[]> {
+  const rows = await tx.$queryRaw<
+    {
+      company_id: string;
+      company_name: string;
+      business_activity: string | null;
+      plan_id: string | null;
+      period: string | null;
+      trial_ends_at: Date | null;
+      paid_until: Date | null;
+      grace_days: number | null;
+      active_users: bigint;
+      last_paid_at: Date | null;
+      admin_email: string | null;
+      subscribed_at: Date | null;
+    }[]
+  >`SELECT * FROM platform_list_subscriptions()`;
+  return rows.map((r) => ({
+    companyId: r.company_id,
+    companyName: r.company_name,
+    businessActivity: r.business_activity,
+    planId: r.plan_id,
+    period: r.period,
+    trialEndsAt: r.trial_ends_at,
+    paidUntil: r.paid_until,
+    graceDays: r.grace_days,
+    activeUsers: Number(r.active_users),
+    lastPaidAt: r.last_paid_at,
+    adminEmail: r.admin_email,
+    subscribedAt: r.subscribed_at,
+  }));
+}
+
+/** The company a subscription payment belongs to (Paymob's callback carries only the payment id). */
+export async function lookupSubscriptionPaymentCompany(
+  tx: TenantClient,
+  paymentId: string,
+): Promise<string | null> {
+  const rows = await tx.$queryRaw<
+    { company_id: string | null }[]
+  >`SELECT platform_subscription_payment_company(${paymentId}::uuid) AS company_id`;
+  return rows[0]?.company_id ?? null;
+}

@@ -47,6 +47,7 @@ import { PasswordService } from '../auth/password.service.js';
 import { SessionService } from '../auth/session.service.js';
 import { AppException } from '../common/app-exception.js';
 import { PRISMA_CLIENT } from '../common/db.tokens.js';
+import { assertSeatAvailable } from '../billing/seats.js';
 import { ERROR_CODES } from '../common/errors.js';
 import type { RequestOrigin } from '../common/request-context.js';
 import { resolvePage } from '../company-structure/dto/pagination.dto.js';
@@ -188,6 +189,7 @@ export class EmployeesService extends TenantScopedService {
       });
       await this.assertUnique(tx, { email: dto.email, employee_code: dto.employee_code }, null);
       const role = await this.requireRole(tx, dto.role_key);
+      await assertSeatAvailable(tx, ctx.companyId);
 
       const userId = generateId();
       const employeeId = generateId();
@@ -457,6 +459,7 @@ export class EmployeesService extends TenantScopedService {
       let accountStatus: 'active' | 'invited' | null = null;
       let pending: PendingInvitation | null = null;
       if (before.user) {
+        if (before.user.status === 'deactivated') await assertSeatAvailable(tx, ctx.companyId);
         const account = await tx.user.findUniqueOrThrow({
           where: { id: before.user.id },
           select: { passwordHash: true },

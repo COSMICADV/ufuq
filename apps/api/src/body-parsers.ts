@@ -12,6 +12,8 @@ import { API_PREFIX } from './api-prefix.js';
 /** JSON a QR Studio save may carry: the studio embeds compressed pictures in a code's record. */
 const QR_SAVE_PATH = `/${API_PREFIX}/qr/codes/`;
 const QR_SAVE_LIMIT = '9mb';
+/** XPay signs the exact bytes it sends, so its webhook keeps a copy of them as `rawBody`. */
+const XPAY_WEBHOOK_PATH = `/${API_PREFIX}/billing/xpay/webhook`;
 
 function isJson(request: IncomingMessage): boolean {
   const type = request.headers['content-type'];
@@ -27,8 +29,12 @@ export function registerBodyParsers(app: NestExpressApplication): void {
   const isQrSave = (request: IncomingMessage): boolean =>
     (request.url ?? '').startsWith(QR_SAVE_PATH) && isJson(request);
   app.useBodyParser('json', { limit: QR_SAVE_LIMIT, type: isQrSave });
+  // `verify` is passed straight through to express.json (Nest's type omits it).
   app.useBodyParser('json', {
     type: (request: IncomingMessage) => !isQrSave(request) && isJson(request),
-  });
+    verify: (request: IncomingMessage & { rawBody?: Buffer }, _response: unknown, buffer: Buffer) => {
+      if ((request.url ?? '').split('?')[0] === XPAY_WEBHOOK_PATH) request.rawBody = Buffer.from(buffer);
+    },
+  } as Parameters<NestExpressApplication['useBodyParser']>[1]);
   app.useBodyParser('urlencoded', { extended: true });
 }

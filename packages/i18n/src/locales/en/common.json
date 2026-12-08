@@ -228,7 +228,11 @@
     "report_range_confirmation_required": "The selected range is longer than 12 months. Confirm to run the report over it, or choose a shorter range.",
     "report_not_generated": "This month's report has not been generated yet. You can generate it now.",
     "report_export_too_large": "The export is larger than the allowed limit. Narrow the filters or the range and try again.",
-    "report_export_not_ready": "The export file is not ready yet. Try again shortly."
+    "report_export_not_ready": "The export file is not ready yet. Try again shortly.",
+    "subscription_locked": "Your company’s subscription has ended and the grace period is over. Pay from “Subscription & billing” to restore access.",
+    "plan_feature_required": "This module is not included in your current plan. Upgrade from “Subscription & billing”.",
+    "plan_user_limit": "Your plan’s user limit is reached. Upgrade the plan or deactivate a user first.",
+    "payment_unavailable": "Online payment is not available right now. Try again shortly or contact support."
   },
   "employees": {
     "title": "Employees",
@@ -425,7 +429,16 @@
       "action": "Set a new password",
       "expiry": "This link expires on {expiry} and works once.",
       "ignore": "If you did not ask for this, ignore this email and your password stays the same."
-    }
+    },
+    "billing_upcoming": {
+      "subject": "Your 1to1OS subscription renews on {date}",
+      "body": "{company} is on the {plan} plan. The current period ends on {date}. Renew from Subscription & billing to keep everyone working without interruption."
+    },
+    "billing_due": {
+      "subject": "Your 1to1OS subscription payment is due",
+      "body": "The {plan} plan for {company} ended on {date}. Pay before {lock_date} — after that, sign-in stays open but the workspace locks until the subscription is renewed."
+    },
+    "billing_action": "Open Subscription & billing"
   },
   "settings": {
     "section_label": "Settings sections",
@@ -527,7 +540,8 @@
     "allow_negative_stock_toggle": "Allow negative stock",
     "notifications": "Notifications",
     "notifications_description": "Which notifications the company receives.",
-    "identity": "Business identity"
+    "identity": "Business identity",
+    "billing": "Subscription & billing"
   },
   "validation": {
     "required": "This field is required",
@@ -3474,5 +3488,151 @@
       "no_access_title": "Ask the owner to complete this step",
       "no_access_help": "Only people allowed to change company settings can set the business identity."
     }
+  },
+  "billing": {
+    "title": "Subscription & billing",
+    "description": "Your plan, its price for your team, and every payment. Card payments happen on the payment provider’s secure page.",
+    "current_plan": "Current plan",
+    "not_billed": "Your company is not on a paid plan — nothing is charged.",
+    "state": {
+      "free": "Free",
+      "trialing": "Free trial",
+      "active": "Active",
+      "past_due": "Payment due",
+      "locked": "Locked"
+    },
+    "trial_ends": "Trial ends {date}",
+    "paid_until": "Paid until {date}",
+    "due_since": "Payment was due {date}",
+    "locks_on": "Access locks on {date} if unpaid",
+    "active_users": "{count} active users",
+    "period": {
+      "monthly": "Monthly",
+      "yearly": "Yearly"
+    },
+    "period_label": "Billing period",
+    "save_percent": "Save {percent}%",
+    "per_user_month": "per user / month",
+    "flat_month": "per month",
+    "total_monthly": "{amount} a month for {count} users",
+    "total_yearly": "{amount} a year for {count} users",
+    "max_users": "Up to {count} users",
+    "unlimited_users": "Unlimited users",
+    "feature": {
+      "hr": "HR suite: employees, attendance, leave, payroll, tasks and reports",
+      "industry": "Activity modules: clinics, warehouses & inventory, QR Studio"
+    },
+    "pay": "Pay {amount}",
+    "current": "Your plan",
+    "switch_free": "Switch to free",
+    "switched": "You are now on the {plan} plan.",
+    "online_off": "Online payment is not set up yet. Contact us to renew.",
+    "redirecting": "Taking you to {provider}…",
+    "secure_note": "You pay on {provider}’s secure page. 1to1OS never sees your card.",
+    "too_many_users": "More than {count} users",
+    "payments": "Payments",
+    "no_payments": "No payments yet.",
+    "col": {
+      "date": "Date",
+      "invoice": "Invoice",
+      "plan": "Plan",
+      "period": "Period",
+      "amount": "Amount",
+      "method": "Method",
+      "status": "Status"
+    },
+    "method": {
+      "paymob": "Card (Paymob)",
+      "manual": "Manual",
+      "xpay": "Card (XPay)"
+    },
+    "status": {
+      "pending": "Pending",
+      "paid": "Paid",
+      "failed": "Failed",
+      "canceled": "Canceled"
+    },
+    "view_invoice": "Invoice",
+    "print": "Print",
+    "invoice_title": "Invoice {number}",
+    "invoice_to": "Billed to",
+    "invoice_item": "1to1OS subscription — {plan} ({period})",
+    "invoice_period": "Covers {start} – {end}",
+    "invoice_users": "{count} users",
+    "invoice_total": "Total",
+    "invoice_paid_on": "Paid on {date}",
+    "card": "Card ending {last4}",
+    "return": {
+      "title": "Payment result",
+      "checking": "Checking your payment…",
+      "paid": "Payment received. Thank you — your subscription is paid until {date}.",
+      "failed": "The payment did not go through and no money was taken. You can try again.",
+      "pending": "The payment provider has not confirmed the payment yet. This page updates by itself, or check again later.",
+      "back": "Back to Subscription & billing"
+    },
+    "banner": {
+      "trial": "Your free trial ends {date}.",
+      "due": "Your subscription payment is overdue. Access locks on {date}.",
+      "action": "Pay now"
+    },
+    "lock": {
+      "title": "Subscription ended",
+      "admin": "Your company’s subscription ended on {date} and the grace period is over. Pay to restore access for everyone right away.",
+      "member": "Your company’s subscription has ended. Ask your company administrator to renew it.",
+      "action": "Go to Subscription & billing"
+    }
+  },
+  "owner_billing": {
+    "tab_requests": "Sign-up requests",
+    "tab_billing": "Billing",
+    "plans": "Plans",
+    "companies": "Companies",
+    "new_plan": "New plan",
+    "edit": "Edit",
+    "save": "Save",
+    "field": {
+      "name_ar": "Name (Arabic)",
+      "name_en": "Name (English)",
+      "description_ar": "Description (Arabic)",
+      "description_en": "Description (English)",
+      "pricing": "Pricing",
+      "monthly_price": "Monthly price (EGP)",
+      "yearly_price": "Yearly price per month (EGP)",
+      "max_users": "User limit",
+      "trial_days": "Trial days",
+      "is_default": "Default for new companies",
+      "active": "Offered",
+      "features": "Includes",
+      "sort_order": "Order"
+    },
+    "pricing": {
+      "per_user": "Per user",
+      "flat": "Flat"
+    },
+    "default": "Default",
+    "inactive": "Hidden",
+    "not_billed": "Not billed",
+    "assign": "Change plan",
+    "record_payment": "Record payment",
+    "payments": "Payments",
+    "col": {
+      "company": "Company",
+      "plan": "Plan",
+      "state": "State",
+      "due": "Due",
+      "users": "Users",
+      "charge": "Monthly charge",
+      "last_paid": "Last paid"
+    },
+    "trial_hint": "Start a trial of this many days from today (0 ends the trial). Leave empty to keep it.",
+    "paid_until": "Paid until",
+    "grace_days": "Grace days",
+    "amount": "Amount (EGP)",
+    "amount_hint": "Leave empty to use the plan’s price for the active users.",
+    "note": "Note",
+    "saved": "Saved.",
+    "error": "That did not save. Check the values and try again.",
+    "empty": "No active Business companies yet.",
+    "blank": "Leave empty for none"
   }
 }

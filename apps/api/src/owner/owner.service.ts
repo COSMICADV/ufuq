@@ -21,6 +21,7 @@ import { AppException } from '../common/app-exception.js';
 import { PRISMA_CLIENT } from '../common/db.tokens.js';
 import { ERROR_CODES } from '../common/errors.js';
 import { SignupMailer } from '../mail/signup-mailer.js';
+import { startDefaultSubscription } from '../billing/subscription-core.js';
 
 export type SignupDecision = 'approve' | 'reject';
 
@@ -42,7 +43,7 @@ export class OwnerService {
     const outcome = await this.audit.withTenant(companyId, async (tx) => {
       const company = await tx.company.findUnique({
         where: { id: companyId },
-        select: { id: true, name: true, status: true, createdBy: true, defaultLocale: true },
+        select: { id: true, name: true, status: true, createdBy: true, defaultLocale: true, kind: true },
       });
       if (company === null) throw new AppException(ERROR_CODES.NOT_FOUND, 404);
       if (company.status !== 'pending_approval') throw new AppException(ERROR_CODES.CONFLICT, 409);
@@ -50,6 +51,10 @@ export class OwnerService {
         where: { id: companyId },
         data: { status: decision === 'approve' ? 'active' : 'rejected', reviewedAt: new Date() },
       });
+      // A Business company starts on the default plan's trial (if one is set).
+      if (decision === 'approve' && company.kind === 'business') {
+        await startDefaultSubscription(tx, companyId, new Date());
+      }
       const admin = company.createdBy
         ? await tx.user.findUnique({
             where: { id: company.createdBy },

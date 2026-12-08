@@ -25,6 +25,10 @@ import { loadMedicalMe } from '../lib/medical';
 import { displayName } from '../lib/brand';
 import { useIdentity, useLogoUrl } from './brand/use-identity';
 import type { MedicalMe } from '../lib/medical';
+import { loadBillingStatus, sectionAllowed } from '../lib/billing';
+import type { BillingStatus } from '../lib/billing';
+import { BillingBanner, BillingLock } from './billing/billing-gate';
+import '../styles/billing.css';
 
 const navigation = [
   ['', 'الرئيسية', 'Overview', 'M3 11 12 3l9 8v10h-6v-7H9v7H3Z', 'report.company', 'report.team'],
@@ -205,6 +209,21 @@ export function ProductShell({
       controller.abort();
     };
   }, [companyUser, locale]);
+  // The subscription: hides the modules the plan does not include, shows the
+  // trial / overdue strip, and the lock screen once the grace days are over.
+  const [billing, setBilling] = useState<BillingStatus | null>(null);
+  useEffect(() => {
+    if (!companyUser) return;
+    const controller = new AbortController();
+    loadBillingStatus(locale, controller.signal).then(setBilling, () => {
+      // No banner is a safe answer to any failure; the API still enforces access.
+    });
+    return () => {
+      controller.abort();
+    };
+  }, [companyUser, locale, pathname]);
+  const locked = billing?.billed === true && billing.state === 'locked';
+  const onBillingPage = pathname.includes('/settings/billing');
   // The business's own logo and name in the sidebar, and the restaurant
   // branding step for an admin who has not done or skipped it yet.
   const identity = useIdentity(locale, companyUser);
@@ -238,6 +257,7 @@ export function ProductShell({
     drawer.current?.showModal();
   };
   const items = navigation.filter(([path, , , , ...permissions]) => {
+    if (!sectionAllowed(billing, path)) return false;
     if (ready === null) return path === '' || path === 'notifications';
     if (surface === 'app') {
       if (['employees', 'warehouse', 'inventory', 'settings/company', 'payroll'].includes(path))
@@ -265,7 +285,7 @@ export function ProductShell({
     );
   });
   const medicalLinks = MEDICAL_NAV.filter(([path]) =>
-    medical?.enabled
+    sectionAllowed(billing, path) && medical?.enabled
       ? path === 'queue'
         ? medical.permissions['visits.view'] !== undefined
         : path === 'patients'
@@ -343,7 +363,14 @@ export function ProductShell({
           <AppTopbar locale={locale} surface={surface} />
         </header>
         <div id="workspace-content" tabIndex={-1} className="product-content">
-          {children}
+          {locked && !onBillingPage && billing ? (
+            <BillingLock locale={locale} status={billing} />
+          ) : (
+            <>
+              <BillingBanner locale={locale} status={onBillingPage ? null : billing} />
+              {children}
+            </>
+          )}
         </div>
       </div>
       <dialog

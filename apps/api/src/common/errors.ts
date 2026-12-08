@@ -118,6 +118,13 @@ export const ERROR_CODES = {
   REPORT_NOT_GENERATED: 'REPORT_NOT_GENERATED',
   REPORT_EXPORT_TOO_LARGE: 'REPORT_EXPORT_TOO_LARGE',
   REPORT_EXPORT_NOT_READY: 'REPORT_EXPORT_NOT_READY',
+  // Business billing: the subscription ended past its grace days (402), the
+  // plan does not include this module (402), the plan's user limit is reached
+  // (409), or online payment is not configured or Paymob refused (503).
+  SUBSCRIPTION_LOCKED: 'SUBSCRIPTION_LOCKED',
+  PLAN_FEATURE_REQUIRED: 'PLAN_FEATURE_REQUIRED',
+  PLAN_USER_LIMIT: 'PLAN_USER_LIMIT',
+  PAYMENT_UNAVAILABLE: 'PAYMENT_UNAVAILABLE',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -173,6 +180,10 @@ const MESSAGE_KEY_BY_CODE: Record<ErrorCode, string> = {
   REPORT_NOT_GENERATED: 'error.report_not_generated',
   REPORT_EXPORT_TOO_LARGE: 'error.report_export_too_large',
   REPORT_EXPORT_NOT_READY: 'error.report_export_not_ready',
+  SUBSCRIPTION_LOCKED: 'error.subscription_locked',
+  PLAN_FEATURE_REQUIRED: 'error.plan_feature_required',
+  PLAN_USER_LIMIT: 'error.plan_user_limit',
+  PAYMENT_UNAVAILABLE: 'error.payment_unavailable',
   NOT_FOUND: 'error.not_found',
   INTERNAL_ERROR: 'error.internal',
   VALIDATION_FAILED: 'error.validation_failed',

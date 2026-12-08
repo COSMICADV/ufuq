@@ -12,6 +12,7 @@
 export const SETTINGS_SECTIONS = [
   'company',
   'identity',
+  'billing',
   'departments',
   'positions',
   'schedules',

@@ -228,7 +228,11 @@
     "report_range_confirmation_required": "Der gewählte Zeitraum ist länger als 12 Monate. Bestätigen Sie, um den Bericht dafür zu erstellen, oder wählen Sie einen kürzeren Zeitraum.",
     "report_not_generated": "Der Bericht für diesen Monat wurde noch nicht erstellt. Sie können ihn jetzt erstellen.",
     "report_export_too_large": "Der Export überschreitet die zulässige Grenze. Schränken Sie Filter oder Zeitraum ein und versuchen Sie es erneut.",
-    "report_export_not_ready": "Die Exportdatei ist noch nicht fertig. Versuchen Sie es gleich noch einmal."
+    "report_export_not_ready": "Die Exportdatei ist noch nicht fertig. Versuchen Sie es gleich noch einmal.",
+    "subscription_locked": "Das Abonnement Ihres Unternehmens ist abgelaufen und die Kulanzfrist vorbei. Zahlen Sie unter „Abonnement & Rechnungen“, um den Zugang wiederherzustellen.",
+    "plan_feature_required": "Dieses Modul ist in Ihrem aktuellen Tarif nicht enthalten. Wechseln Sie unter „Abonnement & Rechnungen“ zu einem höheren Tarif.",
+    "plan_user_limit": "Das Benutzerlimit Ihres Tarifs ist erreicht. Wechseln Sie den Tarif oder deaktivieren Sie zuerst einen Benutzer.",
+    "payment_unavailable": "Online-Zahlung ist derzeit nicht verfügbar. Versuchen Sie es gleich noch einmal oder kontaktieren Sie den Support."
   },
   "employees": {
     "title": "Mitarbeitende",
@@ -425,7 +429,16 @@
       "action": "Neues Passwort festlegen",
       "expiry": "Dieser Link läuft am {expiry} ab und funktioniert nur einmal.",
       "ignore": "Wenn Sie das nicht angefordert haben, ignorieren Sie diese E-Mail; Ihr Passwort bleibt unverändert."
-    }
+    },
+    "billing_upcoming": {
+      "subject": "Ihr 1to1OS-Abonnement verlängert sich am {date}",
+      "body": "{company} nutzt den Tarif {plan}. Der aktuelle Zeitraum endet am {date}. Verlängern Sie unter Abonnement & Rechnungen, damit Ihr Team ohne Unterbrechung weiterarbeitet."
+    },
+    "billing_due": {
+      "subject": "Die Zahlung Ihres 1to1OS-Abonnements ist fällig",
+      "body": "Der Tarif {plan} für {company} ist am {date} abgelaufen. Zahlen Sie bis {lock_date} – danach bleibt die Anmeldung möglich, der Arbeitsbereich ist aber bis zur Verlängerung gesperrt."
+    },
+    "billing_action": "Abonnement & Rechnungen öffnen"
   },
   "settings": {
     "section_label": "Bereiche der Einstellungen",
@@ -527,7 +540,8 @@
     "allow_negative_stock_toggle": "Negativen Bestand erlauben",
     "notifications": "Benachrichtigungen",
     "notifications_description": "Welche Benachrichtigungen das Unternehmen erhält.",
-    "identity": "Unternehmensidentität"
+    "identity": "Unternehmensidentität",
+    "billing": "Abonnement & Rechnungen"
   },
   "validation": {
     "required": "Dieses Feld ist erforderlich",
@@ -3474,5 +3488,151 @@
       "no_access_title": "Bitten Sie den Inhaber, diesen Schritt abzuschließen",
       "no_access_help": "Nur wer Unternehmenseinstellungen ändern darf, kann die Identität festlegen."
     }
+  },
+  "billing": {
+    "title": "Abonnement & Rechnungen",
+    "description": "Ihr Tarif, sein Preis für Ihr Team und alle Zahlungen. Kartenzahlungen erfolgen auf der sicheren Seite des Zahlungsanbieters.",
+    "current_plan": "Aktueller Tarif",
+    "not_billed": "Ihr Unternehmen hat keinen kostenpflichtigen Tarif – es wird nichts berechnet.",
+    "state": {
+      "free": "Kostenlos",
+      "trialing": "Testphase",
+      "active": "Aktiv",
+      "past_due": "Zahlung fällig",
+      "locked": "Gesperrt"
+    },
+    "trial_ends": "Testphase endet am {date}",
+    "paid_until": "Bezahlt bis {date}",
+    "due_since": "Zahlung fällig seit {date}",
+    "locks_on": "Zugang wird am {date} gesperrt, falls unbezahlt",
+    "active_users": "{count} aktive Benutzer",
+    "period": {
+      "monthly": "Monatlich",
+      "yearly": "Jährlich"
+    },
+    "period_label": "Abrechnungszeitraum",
+    "save_percent": "{percent} % sparen",
+    "per_user_month": "pro Benutzer / Monat",
+    "flat_month": "pro Monat",
+    "total_monthly": "{amount} pro Monat für {count} Benutzer",
+    "total_yearly": "{amount} pro Jahr für {count} Benutzer",
+    "max_users": "Bis zu {count} Benutzer",
+    "unlimited_users": "Unbegrenzte Benutzer",
+    "feature": {
+      "hr": "HR: Mitarbeitende, Anwesenheit, Urlaub, Gehalt, Aufgaben und Berichte",
+      "industry": "Branchenmodule: Kliniken, Lager & Bestand, QR Studio"
+    },
+    "pay": "{amount} bezahlen",
+    "current": "Ihr Tarif",
+    "switch_free": "Zum kostenlosen Tarif wechseln",
+    "switched": "Sie nutzen jetzt den Tarif {plan}.",
+    "online_off": "Online-Zahlung ist noch nicht eingerichtet. Kontaktieren Sie uns zur Verlängerung.",
+    "redirecting": "Weiterleitung zu {provider}…",
+    "secure_note": "Sie zahlen auf der sicheren Seite von {provider}. 1to1OS sieht Ihre Karte nie.",
+    "too_many_users": "Mehr als {count} Benutzer",
+    "payments": "Zahlungen",
+    "no_payments": "Noch keine Zahlungen.",
+    "col": {
+      "date": "Datum",
+      "invoice": "Rechnung",
+      "plan": "Tarif",
+      "period": "Zeitraum",
+      "amount": "Betrag",
+      "method": "Methode",
+      "status": "Status"
+    },
+    "method": {
+      "paymob": "Karte (Paymob)",
+      "manual": "Manuell",
+      "xpay": "Karte (XPay)"
+    },
+    "status": {
+      "pending": "Ausstehend",
+      "paid": "Bezahlt",
+      "failed": "Fehlgeschlagen",
+      "canceled": "Storniert"
+    },
+    "view_invoice": "Rechnung",
+    "print": "Drucken",
+    "invoice_title": "Rechnung {number}",
+    "invoice_to": "Rechnung an",
+    "invoice_item": "1to1OS-Abonnement — {plan} ({period})",
+    "invoice_period": "{start} – {end}",
+    "invoice_users": "{count} Benutzer",
+    "invoice_total": "Gesamt",
+    "invoice_paid_on": "Bezahlt am {date}",
+    "card": "Karte endet auf {last4}",
+    "return": {
+      "title": "Zahlungsergebnis",
+      "checking": "Ihre Zahlung wird geprüft…",
+      "paid": "Zahlung erhalten. Danke – Ihr Abonnement ist bis {date} bezahlt.",
+      "failed": "Die Zahlung ist nicht durchgegangen, es wurde nichts abgebucht. Sie können es erneut versuchen.",
+      "pending": "Der Zahlungsanbieter hat die Zahlung noch nicht bestätigt. Diese Seite aktualisiert sich selbst, oder schauen Sie später wieder.",
+      "back": "Zurück zu Abonnement & Rechnungen"
+    },
+    "banner": {
+      "trial": "Ihre kostenlose Testphase endet am {date}.",
+      "due": "Die Zahlung Ihres Abonnements ist überfällig. Der Zugang wird am {date} gesperrt.",
+      "action": "Jetzt bezahlen"
+    },
+    "lock": {
+      "title": "Abonnement beendet",
+      "admin": "Das Abonnement Ihres Unternehmens ist am {date} abgelaufen und die Kulanzfrist ist vorbei. Zahlen Sie, um den Zugang für alle sofort wiederherzustellen.",
+      "member": "Das Abonnement Ihres Unternehmens ist abgelaufen. Bitten Sie Ihre Administration, es zu verlängern.",
+      "action": "Zu Abonnement & Rechnungen"
+    }
+  },
+  "owner_billing": {
+    "tab_requests": "Registrierungsanfragen",
+    "tab_billing": "Abrechnung",
+    "plans": "Tarife",
+    "companies": "Unternehmen",
+    "new_plan": "Neuer Tarif",
+    "edit": "Bearbeiten",
+    "save": "Speichern",
+    "field": {
+      "name_ar": "Name (Arabisch)",
+      "name_en": "Name (Englisch)",
+      "description_ar": "Beschreibung (Arabisch)",
+      "description_en": "Beschreibung (Englisch)",
+      "pricing": "Preismodell",
+      "monthly_price": "Monatspreis (EGP)",
+      "yearly_price": "Monatspreis bei Jahreszahlung (EGP)",
+      "max_users": "Benutzerlimit",
+      "trial_days": "Testtage",
+      "is_default": "Standard für neue Unternehmen",
+      "active": "Angeboten",
+      "features": "Enthält",
+      "sort_order": "Reihenfolge"
+    },
+    "pricing": {
+      "per_user": "Pro Benutzer",
+      "flat": "Pauschal"
+    },
+    "default": "Standard",
+    "inactive": "Ausgeblendet",
+    "not_billed": "Nicht abgerechnet",
+    "assign": "Tarif ändern",
+    "record_payment": "Zahlung erfassen",
+    "payments": "Zahlungen",
+    "col": {
+      "company": "Unternehmen",
+      "plan": "Tarif",
+      "state": "Status",
+      "due": "Fällig",
+      "users": "Benutzer",
+      "charge": "Monatsbetrag",
+      "last_paid": "Zuletzt bezahlt"
+    },
+    "trial_hint": "Eine Testphase mit so vielen Tagen ab heute starten (0 beendet sie). Leer lassen, um nichts zu ändern.",
+    "paid_until": "Bezahlt bis",
+    "grace_days": "Kulanztage",
+    "amount": "Betrag (EGP)",
+    "amount_hint": "Leer lassen, um den Tarifpreis für die aktiven Benutzer zu verwenden.",
+    "note": "Notiz",
+    "saved": "Gespeichert.",
+    "error": "Speichern fehlgeschlagen. Prüfen Sie die Werte und versuchen Sie es erneut.",
+    "empty": "Noch keine aktiven Business-Unternehmen.",
+    "blank": "Leer lassen für keine"
   }
 }

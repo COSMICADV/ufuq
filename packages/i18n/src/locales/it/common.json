@@ -228,7 +228,11 @@
     "report_range_confirmation_required": "L’intervallo selezionato supera i 12 mesi. Conferma per eseguire il report su questo intervallo o scegline uno più breve.",
     "report_not_generated": "Il report di questo mese non è ancora stato generato. Puoi generarlo ora.",
     "report_export_too_large": "L’esportazione supera il limite consentito. Restringi i filtri o l’intervallo e riprova.",
-    "report_export_not_ready": "Il file di esportazione non è ancora pronto. Riprova tra poco."
+    "report_export_not_ready": "Il file di esportazione non è ancora pronto. Riprova tra poco.",
+    "subscription_locked": "L’abbonamento della tua azienda è scaduto e il periodo di tolleranza è terminato. Paga da «Abbonamento e fatture» per ripristinare l’accesso.",
+    "plan_feature_required": "Questo modulo non è incluso nel tuo piano attuale. Passa a un piano superiore da «Abbonamento e fatture».",
+    "plan_user_limit": "Hai raggiunto il limite di utenti del piano. Cambia piano o disattiva prima un utente.",
+    "payment_unavailable": "Il pagamento online non è disponibile al momento. Riprova tra poco o contatta l’assistenza."
   },
   "employees": {
     "title": "Dipendenti",
@@ -425,7 +429,16 @@
       "action": "Imposta una nuova password",
       "expiry": "Questo link scade il {expiry} e funziona una sola volta.",
       "ignore": "Se non l’hai richiesto tu, ignora questa e-mail: la tua password resta invariata."
-    }
+    },
+    "billing_upcoming": {
+      "subject": "Il tuo abbonamento 1to1OS si rinnova il {date}",
+      "body": "{company} ha il piano {plan}. Il periodo attuale termina il {date}. Rinnova da Abbonamento e fatture perché il team continui senza interruzioni."
+    },
+    "billing_due": {
+      "subject": "Il pagamento dell’abbonamento 1to1OS è dovuto",
+      "body": "Il piano {plan} di {company} è terminato il {date}. Paga entro il {lock_date}: dopo, l’accesso resta possibile ma l’area di lavoro si blocca fino al rinnovo."
+    },
+    "billing_action": "Apri Abbonamento e fatture"
   },
   "settings": {
     "section_label": "Sezioni delle impostazioni",
@@ -527,7 +540,8 @@
     "allow_negative_stock_toggle": "Consenti giacenza negativa",
     "notifications": "Notifiche",
     "notifications_description": "Le notifiche che riceve l’azienda.",
-    "identity": "Identità aziendale"
+    "identity": "Identità aziendale",
+    "billing": "Abbonamento e fatture"
   },
   "validation": {
     "required": "Questo campo è obbligatorio",
@@ -3474,5 +3488,151 @@
       "no_access_title": "Chiedi al titolare di completare questo passaggio",
       "no_access_help": "Solo chi può modificare le impostazioni aziendali può definire l’identità."
     }
+  },
+  "billing": {
+    "title": "Abbonamento e fatture",
+    "description": "Il tuo piano, il prezzo per il tuo team e tutti i pagamenti. Il pagamento con carta avviene sulla pagina sicura del fornitore di pagamento.",
+    "current_plan": "Piano attuale",
+    "not_billed": "La tua azienda non ha un piano a pagamento: non viene addebitato nulla.",
+    "state": {
+      "free": "Gratuito",
+      "trialing": "Prova gratuita",
+      "active": "Attivo",
+      "past_due": "Pagamento dovuto",
+      "locked": "Bloccato"
+    },
+    "trial_ends": "La prova termina il {date}",
+    "paid_until": "Pagato fino al {date}",
+    "due_since": "Pagamento dovuto dal {date}",
+    "locks_on": "Accesso bloccato il {date} senza pagamento",
+    "active_users": "{count} utenti attivi",
+    "period": {
+      "monthly": "Mensile",
+      "yearly": "Annuale"
+    },
+    "period_label": "Periodo di fatturazione",
+    "save_percent": "Risparmia il {percent}%",
+    "per_user_month": "per utente / mese",
+    "flat_month": "al mese",
+    "total_monthly": "{amount} al mese per {count} utenti",
+    "total_yearly": "{amount} all’anno per {count} utenti",
+    "max_users": "Fino a {count} utenti",
+    "unlimited_users": "Utenti illimitati",
+    "feature": {
+      "hr": "HR: dipendenti, presenze, ferie, paghe, attività e report",
+      "industry": "Moduli di settore: cliniche, magazzini e inventario, QR Studio"
+    },
+    "pay": "Paga {amount}",
+    "current": "Il tuo piano",
+    "switch_free": "Passa al gratuito",
+    "switched": "Ora sei sul piano {plan}.",
+    "online_off": "Il pagamento online non è ancora configurato. Contattaci per rinnovare.",
+    "redirecting": "Ti portiamo su {provider}…",
+    "secure_note": "Paghi sulla pagina sicura di {provider}. 1to1OS non vede mai la tua carta.",
+    "too_many_users": "Più di {count} utenti",
+    "payments": "Pagamenti",
+    "no_payments": "Nessun pagamento finora.",
+    "col": {
+      "date": "Data",
+      "invoice": "Fattura",
+      "plan": "Piano",
+      "period": "Periodo",
+      "amount": "Importo",
+      "method": "Metodo",
+      "status": "Stato"
+    },
+    "method": {
+      "paymob": "Carta (Paymob)",
+      "manual": "Manuale",
+      "xpay": "Carta (XPay)"
+    },
+    "status": {
+      "pending": "In attesa",
+      "paid": "Pagato",
+      "failed": "Non riuscito",
+      "canceled": "Annullato"
+    },
+    "view_invoice": "Fattura",
+    "print": "Stampa",
+    "invoice_title": "Fattura {number}",
+    "invoice_to": "Intestata a",
+    "invoice_item": "Abbonamento 1to1OS — {plan} ({period})",
+    "invoice_period": "Dal {start} al {end}",
+    "invoice_users": "{count} utenti",
+    "invoice_total": "Totale",
+    "invoice_paid_on": "Pagata il {date}",
+    "card": "Carta che termina con {last4}",
+    "return": {
+      "title": "Esito del pagamento",
+      "checking": "Verifica del pagamento…",
+      "paid": "Pagamento ricevuto. Grazie: l’abbonamento è pagato fino al {date}.",
+      "failed": "Il pagamento non è andato a buon fine e non è stato addebitato nulla. Puoi riprovare.",
+      "pending": "Il fornitore di pagamento non ha ancora confermato il pagamento. La pagina si aggiorna da sola, oppure ricontrolla più tardi.",
+      "back": "Torna ad Abbonamento e fatture"
+    },
+    "banner": {
+      "trial": "La prova gratuita termina il {date}.",
+      "due": "Il pagamento dell’abbonamento è in ritardo. L’accesso si blocca il {date}.",
+      "action": "Paga ora"
+    },
+    "lock": {
+      "title": "Abbonamento terminato",
+      "admin": "L’abbonamento della tua azienda è terminato il {date} e il periodo di tolleranza è finito. Paga per ripristinare subito l’accesso per tutti.",
+      "member": "L’abbonamento della tua azienda è terminato. Chiedi all’amministratore di rinnovarlo.",
+      "action": "Vai ad Abbonamento e fatture"
+    }
+  },
+  "owner_billing": {
+    "tab_requests": "Richieste di iscrizione",
+    "tab_billing": "Fatturazione",
+    "plans": "Piani",
+    "companies": "Aziende",
+    "new_plan": "Nuovo piano",
+    "edit": "Modifica",
+    "save": "Salva",
+    "field": {
+      "name_ar": "Nome (arabo)",
+      "name_en": "Nome (inglese)",
+      "description_ar": "Descrizione (arabo)",
+      "description_en": "Descrizione (inglese)",
+      "pricing": "Prezzo",
+      "monthly_price": "Prezzo mensile (EGP)",
+      "yearly_price": "Prezzo mensile con annuale (EGP)",
+      "max_users": "Limite utenti",
+      "trial_days": "Giorni di prova",
+      "is_default": "Predefinito per le nuove aziende",
+      "active": "Offerto",
+      "features": "Include",
+      "sort_order": "Ordine"
+    },
+    "pricing": {
+      "per_user": "Per utente",
+      "flat": "Fisso"
+    },
+    "default": "Predefinito",
+    "inactive": "Nascosto",
+    "not_billed": "Non fatturata",
+    "assign": "Cambia piano",
+    "record_payment": "Registra pagamento",
+    "payments": "Pagamenti",
+    "col": {
+      "company": "Azienda",
+      "plan": "Piano",
+      "state": "Stato",
+      "due": "Scadenza",
+      "users": "Utenti",
+      "charge": "Importo mensile",
+      "last_paid": "Ultimo pagamento"
+    },
+    "trial_hint": "Avvia una prova di questi giorni da oggi (0 termina la prova). Lascia vuoto per non cambiarla.",
+    "paid_until": "Pagato fino al",
+    "grace_days": "Giorni di tolleranza",
+    "amount": "Importo (EGP)",
+    "amount_hint": "Lascia vuoto per usare il prezzo del piano per gli utenti attivi.",
+    "note": "Nota",
+    "saved": "Salvato.",
+    "error": "Salvataggio non riuscito. Controlla i valori e riprova.",
+    "empty": "Ancora nessuna azienda Business attiva.",
+    "blank": "Lascia vuoto per nessuno"
   }
 }

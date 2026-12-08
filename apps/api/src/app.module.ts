@@ -34,6 +34,8 @@ import { PersonalFinanceModule } from './personal-finance/finance.module.js';
 import { PersonalCarModule } from './personal-car/car.module.js';
 import { MedicalModule } from './medical/medical.module.js';
 import { IdentityModule } from './business-identity/identity.module.js';
+import { BillingModule } from './billing/billing.module.js';
+import { SubscriptionGuard } from './billing/subscription.guard.js';
 import { PersonalHealthModule } from './personal-health/health.module.js';
 import { RequestsModule } from './requests/requests.module.js';
 import { TasksModule } from './tasks/tasks.module.js';
@@ -117,11 +119,14 @@ export class AppModule {
         PersonalCarModule,
         MedicalModule,
         IdentityModule,
+        BillingModule.register({ scheduler: options.backgroundJobs }),
       ],
       providers: [
         { provide: APP_ENV, useValue: env },
         { provide: APP_INFO, useValue: info },
         { provide: APP_GUARD, useClass: SessionAuthGuard },
+        // Business billing: a locked subscription or a module outside the plan (402).
+        { provide: APP_GUARD, useClass: SubscriptionGuard },
         { provide: APP_GUARD, useClass: CsrfGuard },
         { provide: APP_GUARD, useClass: PermissionsGuard },
         // Retries post-commit audit writes that failed (DOCUMENT 21 §2).

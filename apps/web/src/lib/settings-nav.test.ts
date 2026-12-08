@@ -16,6 +16,7 @@ describe('SETTINGS_SECTIONS', () => {
     expect([...SETTINGS_SECTIONS]).toEqual([
       'company',
       'identity',
+      'billing',
       'departments',
       'positions',
       'schedules',
