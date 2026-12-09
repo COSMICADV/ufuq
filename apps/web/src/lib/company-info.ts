@@ -6,7 +6,8 @@
 export const COMPANY = {
   legalName: 'Cosmic Advertising Solutions',
   site: '1to1OS.com',
-  city: 'New Cairo, Egypt',
+  /** The full registered address, as the payment providers require it on the site. */
+  address: '212, Mohammed Nagib Axis, New Cairo, Cairo, Egypt',
   phone: '01000581080',
   /** For tel: links: the Egyptian number in international form. */
   phoneE164: '+201000581080',

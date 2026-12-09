@@ -13,7 +13,7 @@ export function LegalFooter({ locale }: { readonly locale: Locale }): React.JSX.
   return (
     <footer className="home-legal">
       <p lang="en" dir="ltr">
-        ©{COMPANY.site} — A Product by {COMPANY.legalName} · {COMPANY.city}
+        ©{COMPANY.site} — A Product by {COMPANY.legalName} · {COMPANY.address}
       </p>
       <p lang="en" dir="ltr">
         Tel.: <a href={`tel:${COMPANY.phoneE164}`}>{COMPANY.phone}</a> · Tax Registration No.: {COMPANY.taxNumber}

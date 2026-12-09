@@ -19,7 +19,7 @@ export function ContactDetails({ locale }: { readonly locale: Locale }): React.J
         </div>
         <div>
           <dt>{t('site.contact.address')}</dt>
-          <dd dir="ltr">{COMPANY.city}</dd>
+          <dd dir="ltr">{COMPANY.address}</dd>
         </div>
         <div>
           <dt>{t('site.contact.company')}</dt>

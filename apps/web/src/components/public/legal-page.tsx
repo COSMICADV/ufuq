@@ -56,7 +56,7 @@ export function LegalPage({ locale, doc }: { readonly locale: Locale; readonly d
           <section className="site-legal__contact">
             <h2>{t('site.contact.title')}</h2>
             <p dir="ltr">
-              {COMPANY.legalName} · {COMPANY.city} · Tel.: <a href={`tel:${COMPANY.phoneE164}`}>{COMPANY.phone}</a>
+              {COMPANY.legalName} · {COMPANY.address} · Tel.: <a href={`tel:${COMPANY.phoneE164}`}>{COMPANY.phone}</a>
             </p>
           </section>
         </article>
