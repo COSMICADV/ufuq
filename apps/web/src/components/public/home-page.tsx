@@ -9,6 +9,8 @@ import { ThemePicker } from '../theme-picker';
 import { publicPath } from '../../lib/public-content';
 import { personalStart } from '../../lib/personal';
 
+import { LegalFooter } from './legal-footer';
+
 /**
  * The product choice, the second screen of 1to1OS: after the visitor picks a
  * language on the first screen (`/`), this page shows one headline and two
@@ -150,10 +152,7 @@ export function HomePage({ locale }: { readonly locale: Locale }): React.JSX.Ele
           </svg>
         </section>
       </main>
-      <footer className="home-legal" lang="en" dir="ltr">
-        <p>©1to1OS.com — A Product by Cosmic Advertising Solutions Cairo, Egypt.</p>
-        <p>Tax Registration No.: 337-690-510</p>
-      </footer>
+      <LegalFooter locale={locale} />
     </div>
   );
 }

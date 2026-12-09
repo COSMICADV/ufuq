@@ -35,6 +35,7 @@ export default async function Page({ params }: Props): Promise<React.JSX.Element
     !PUBLIC_PAGES.includes(publicPage as PublicPage)
   )
     notFound();
+  if (publicPage === 'pricing') redirect(`/${locale}/business#pricing`);
   if (INSIDE_ONLY.has(publicPage)) redirect(`/${locale}`);
   return <PublicSite locale={locale} page={publicPage as PublicPage} />;
 }

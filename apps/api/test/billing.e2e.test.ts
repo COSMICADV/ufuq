@@ -607,3 +607,14 @@ describe('billing — reminders', () => {
     expect(await reminders.run()).toBe(0);
   });
 });
+
+describe('billing — public plans', () => {
+  it('lists the offered plans without a session, with no internal fields', async () => {
+    const res = await request(server()).get(`/${API_PREFIX}/billing/plans`);
+    expect(res.status).toBe(200);
+    const plans = res.body.data as Record<string, unknown>[];
+    expect(plans.length).toBeGreaterThanOrEqual(3);
+    expect(plans[0]).not.toHaveProperty('is_default');
+    expect(plans[0]).not.toHaveProperty('active');
+  });
+});

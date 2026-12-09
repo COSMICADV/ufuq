@@ -8,6 +8,8 @@ import { ThemePicker } from '../theme-picker';
 import { publicPath } from '../../lib/public-content';
 
 import { BusinessActivities } from './business-activities';
+import { LegalFooter } from './legal-footer';
+import { PublicPricing } from './public-pricing';
 import { SectionArt } from './business-art';
 import type { SectionKey } from './business-art';
 
@@ -56,6 +58,12 @@ export function BusinessPage({ locale }: { readonly locale: Locale }): React.JSX
           </a>
           <nav className="home-nav biz-nav" aria-label={b('nav.label')} dir={dir}>
             <a href="#sections">{b('nav.features')}</a>
+            <a className="biz-nav__extra" href="#pricing">
+              {t('site.nav.pricing')}
+            </a>
+            <a className="biz-nav__extra" href={`/${locale}/contact`}>
+              {t('site.nav.contact')}
+            </a>
             <span className="biz-nav__sep" aria-hidden="true" />
             <a href={paths.login}>{b('nav.login')}</a>
           </nav>
@@ -108,6 +116,8 @@ export function BusinessPage({ locale }: { readonly locale: Locale }): React.JSX
 
         {/* Right after the features: the activity, carried into sign-up. */}
         <BusinessActivities locale={locale} registerPath={paths.subscribe} />
+
+        <PublicPricing locale={locale} subscribePath={paths.subscribe} />
       </main>
 
       <footer className="home-footer biz-footer">
@@ -118,6 +128,8 @@ export function BusinessPage({ locale }: { readonly locale: Locale }): React.JSX
           <nav className="home-footer__links" aria-label={t('home.footer.label')}>
             <a href={paths.home}>{b('home')}</a>
             <a href="#sections">{b('nav.features')}</a>
+            <a href="#pricing">{t('site.nav.pricing')}</a>
+            <a href={`/${locale}/contact`}>{t('site.nav.contact')}</a>
             <a href={paths.login}>{b('nav.login')}</a>
             <a href={paths.subscribe}>{b('cta')}</a>
           </nav>
@@ -130,6 +142,7 @@ export function BusinessPage({ locale }: { readonly locale: Locale }): React.JSX
           </p>
         </div>
       </footer>
+      <LegalFooter locale={locale} />
     </div>
   );
 }

@@ -1145,8 +1145,19 @@
 .home-legal p {
   margin: 0;
 }
-.lang-page .home-legal {
-  display: none;
+.home-legal a {
+  color: inherit;
+}
+.home-legal__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  margin-block-start: 8px;
+}
+.home-legal__links a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 @media (max-width: 680px) {
@@ -1252,6 +1263,6 @@
     font-size: clamp(9px, 2.75vw, 11.5px);
   }
   .home:not(.biz):not(.lang-page) .home-legal p {
-    white-space: nowrap;
+    white-space: normal;
   }
 }

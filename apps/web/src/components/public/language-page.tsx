@@ -3,6 +3,8 @@ import { createTranslator, getDirection, LOCALES } from '@ufuq/i18n';
 import { ProductLogo } from '../brand-mark';
 import { FreehandIcon } from '../freehand-icon';
 
+import { LegalFooter } from './legal-footer';
+
 /**
  * The first screen of 1to1OS: the five languages. Each card is written in its
  * own language and opens the product choice in that language (`/{locale}`).
@@ -98,6 +100,7 @@ export function LanguagePage(): React.JSX.Element {
           </svg>
         </section>
       </main>
+      <LegalFooter locale="en" />
     </div>
   );
 }

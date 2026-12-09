@@ -63,6 +63,19 @@ export class BillingController {
   }
 }
 
+/** `/billing/plans` — the offered plans and prices, public: the website's pricing section reads them. */
+@Public()
+@Controller('billing/plans')
+export class PublicPlansController {
+  constructor(@Inject(BillingService) private readonly billing: BillingService) {}
+
+  @Get()
+  async plans(@RequestLocale() locale: Locale): Promise<unknown> {
+    const rows = await this.billing.publicPlans();
+    return collection(rows, rows.length, { page: 1, perPage: Math.max(1, rows.length) }, { locale });
+  }
+}
+
 /**
  * Paymob's server-to-server callback. Public (Paymob has no session); the
  * HMAC signature in `?hmac=` is what authenticates it, checked before

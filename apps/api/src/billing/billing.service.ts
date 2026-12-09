@@ -75,6 +75,34 @@ export class BillingService extends TenantScopedService {
     return ctx.permissions.has('settings.update');
   }
 
+  /** The offered plans for the public pricing section (no tenant: plans are platform data). */
+  publicPlans(): Promise<Record<string, unknown>[]> {
+    return withPlatformContext(this.prisma, async (tx) => {
+      const plans = await tx.subscriptionPlan.findMany({
+        where: { active: true },
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      });
+      return plans.map((p) => {
+        const shown = presentPlan(p, null);
+        return {
+          id: shown.id,
+          name_ar: shown.name_ar,
+          name_en: shown.name_en,
+          description_ar: shown.description_ar,
+          description_en: shown.description_en,
+          pricing: shown.pricing,
+          monthly_price: shown.monthly_price,
+          yearly_price: shown.yearly_price,
+          currency: shown.currency,
+          max_users: shown.max_users,
+          trial_days: shown.trial_days,
+          features: shown.features,
+          free: shown.free,
+        };
+      });
+    });
+  }
+
   /** The banner and lock screen read this; every signed-in user may. */
   status(ctx: AuthContext): Promise<Record<string, unknown>> {
     return this.tenant(ctx, async (tx) => ({

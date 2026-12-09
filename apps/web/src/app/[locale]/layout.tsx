@@ -8,6 +8,7 @@ import '../../styles/public.css';
 import '../../styles/v2.css';
 import '../../styles/theme.css';
 import '../../styles/os.css';
+import '../../styles/site.css';
 import { THEME_BOOT_SCRIPT } from '../../lib/themes';
 
 interface LocaleParams {

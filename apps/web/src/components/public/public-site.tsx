@@ -9,6 +9,8 @@ import { LanguageSwitch } from '../language-switch';
 import { languageNames } from '../../lib/language-names';
 import { ThemePicker } from '../theme-picker';
 import { PublicForm } from './public-form';
+import { ContactDetails } from './contact-details';
+import { LegalFooter } from './legal-footer';
 
 const OG_LOCALE: Record<Locale, string> = {
   ar: 'ar_EG',
@@ -99,6 +101,7 @@ export function PublicSite({
               </Link>
             </section>
           ) : null}
+          {page === 'contact' ? <ContactDetails locale={locale} /> : null}
           {page === 'contact' || page === 'register' || page === 'login' ? (
             <section className="public-form-panel">
               <PublicForm
@@ -111,6 +114,7 @@ export function PublicSite({
           ) : null}
         </div>
       </main>
+      <LegalFooter locale={locale} />
     </div>
   );
 }
