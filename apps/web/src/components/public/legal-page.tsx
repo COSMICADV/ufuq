@@ -65,7 +65,8 @@ export function LegalPage({
             <h2>{t('site.contact.title')}</h2>
             <p dir="ltr">
               {COMPANY.legalName} · {COMPANY.address} · Tel.:{' '}
-              <a href={`tel:${COMPANY.phoneE164}`}>{COMPANY.phone}</a>
+              <a href={`tel:${COMPANY.phoneE164}`}>{COMPANY.phone}</a> · Email:{' '}
+              <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>
             </p>
           </section>
         </article>

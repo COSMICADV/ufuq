@@ -18,6 +18,12 @@ export function ContactDetails({ locale }: { readonly locale: Locale }): React.J
           </dd>
         </div>
         <div>
+          <dt>{t('site.contact.email')}</dt>
+          <dd dir="ltr">
+            <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>
+          </dd>
+        </div>
+        <div>
           <dt>{t('site.contact.address')}</dt>
           <dd dir="ltr">{COMPANY.address}</dd>
         </div>

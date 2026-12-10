@@ -11,6 +11,7 @@ export const COMPANY = {
   phone: '01000581080',
   /** For tel: links: the Egyptian number in international form. */
   phoneE164: '+201000581080',
+  email: 'info@1to1os.com',
   taxNumber: '337-690-510',
 } as const;
 
