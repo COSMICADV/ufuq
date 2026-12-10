@@ -17,9 +17,11 @@ import type {
   RestaurantMe,
   WorkBranch,
 } from '../../lib/restaurant';
-import { Badge, EmptyState, Select } from '../design-system';
+import { Badge, Button, EmptyState, Select } from '../design-system';
 import { ErrorState, LoadingState } from '../settings/screen-states';
 import { useResource } from '../settings/use-resource';
+
+import { BranchDialog } from './branch-dialog';
 
 export type Surface = 'admin' | 'app';
 
@@ -97,16 +99,51 @@ export function RestaurantPage({
 export function RestaurantUnavailable({
   t,
   reason,
+  action,
 }: {
   readonly t: Translator;
   readonly reason: 'disabled' | 'forbidden' | 'no_branch';
+  readonly action?: ReactNode;
 }): React.JSX.Element {
   return (
     <EmptyState
       title={t(`restaurant.unavailable.${reason}_title`)}
       description={t(`restaurant.unavailable.${reason}_help`)}
-      action={null}
+      action={action ?? null}
     />
+  );
+}
+
+/**
+ * The owner's first branch, added right where its absence is reported; once
+ * saved, the screen reloads and opens as if the branch had always been there.
+ */
+function FirstBranch({
+  locale,
+  t,
+  onAdded,
+}: {
+  readonly locale: Locale;
+  readonly t: Translator;
+  readonly onAdded: () => void;
+}): React.JSX.Element {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>{t('restaurant.branches.add')}</Button>
+      {open ? (
+        <BranchDialog
+          locale={locale}
+          t={t}
+          branch={null}
+          onClose={() => setOpen(false)}
+          onSaved={() => {
+            setOpen(false);
+            onAdded();
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -165,7 +202,13 @@ export function RestaurantGate({
         : need.some((action) => canDo(value, action));
   if (!allowed) return frame(<RestaurantUnavailable t={t} reason="forbidden" />);
   if (need !== 'owner' && value.branches.length === 0) {
-    return frame(<RestaurantUnavailable t={t} reason="no_branch" />);
+    return frame(
+      <RestaurantUnavailable
+        t={t}
+        reason="no_branch"
+        action={value.owner ? <FirstBranch locale={locale} t={t} onAdded={me.reload} /> : undefined}
+      />,
+    );
   }
   if (bare) return <>{children(value)}</>;
   return frame(children(value), value);
