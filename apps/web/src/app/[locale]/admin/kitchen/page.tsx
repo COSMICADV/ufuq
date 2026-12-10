@@ -3,6 +3,7 @@ import { isLocale } from '@ufuq/i18n';
 
 import { KitchenDisplay } from '../../../../components/restaurant/kitchen';
 import '../../../../styles/restaurant.css';
+import '../../../../styles/kitchen-display.css';
 
 interface PageProps {
   readonly params: Promise<{ readonly locale: string }>;

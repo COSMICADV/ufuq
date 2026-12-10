@@ -3855,6 +3855,34 @@
       "cannot_cancel": "Questo ordine è già pronto e non può essere annullato.",
       "action_failed": "Non ha funzionato. Riprova.",
       "cancelled_because": "Annullato: {reason}"
+    },
+    "kds": {
+      "title": "Display cucina",
+      "exit": "Esci",
+      "stages": "Fasi",
+      "all": "Tutti",
+      "recall": "Richiama",
+      "clock": "Ora attuale",
+      "filters": "Filtri",
+      "settings": "Impostazioni display",
+      "fullscreen": "Schermo intero",
+      "categories": "Categorie",
+      "clear": "Azzera",
+      "no_categories": "Le categorie compaiono con il primo ordine.",
+      "filter_saved": "Questo schermo ricorda le sue categorie: uno schermo bar o griglia resta tale.",
+      "order_types": "Tipo di ordine",
+      "to_prepare": "Da preparare",
+      "nothing_to_prepare": "Niente da preparare.",
+      "other": "Altro",
+      "empty_filtered": "Nessun ordine corrisponde ai filtri di questo schermo.",
+      "tap_to_move": "Tocca per passare a {stage}",
+      "hidden_lines": "+ altri {count} per un'altra postazione",
+      "warn_after": "Diventa arancione dopo",
+      "alert_after": "Diventa rosso dopo",
+      "min": "min",
+      "auto_advance": "Porta l'ordine a Pronto quando tutte le righe sono spuntate",
+      "large_text": "Testo grande",
+      "settings_help": "Le impostazioni sono salvate solo su questo dispositivo."
     }
   }
 }

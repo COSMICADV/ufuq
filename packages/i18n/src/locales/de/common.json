@@ -3855,6 +3855,34 @@
       "cannot_cancel": "Diese Bestellung ist bereits fertig und kann nicht storniert werden.",
       "action_failed": "Das hat nicht geklappt. Erneut versuchen.",
       "cancelled_because": "Storniert: {reason}"
+    },
+    "kds": {
+      "title": "Küchendisplay",
+      "exit": "Beenden",
+      "stages": "Phasen",
+      "all": "Alle",
+      "recall": "Zurückholen",
+      "clock": "Aktuelle Uhrzeit",
+      "filters": "Filter",
+      "settings": "Anzeigeeinstellungen",
+      "fullscreen": "Vollbild",
+      "categories": "Kategorien",
+      "clear": "Zurücksetzen",
+      "no_categories": "Kategorien erscheinen mit der ersten Bestellung.",
+      "filter_saved": "Dieser Bildschirm merkt sich seine Kategorien – ein Bar- oder Grillbildschirm bleibt einer.",
+      "order_types": "Bestellart",
+      "to_prepare": "Zuzubereiten",
+      "nothing_to_prepare": "Nichts mehr zuzubereiten.",
+      "other": "Sonstiges",
+      "empty_filtered": "Keine Bestellungen passen zu den Filtern dieses Bildschirms.",
+      "tap_to_move": "Tippen, um nach {stage} zu verschieben",
+      "hidden_lines": "+ {count} weitere für eine andere Station",
+      "warn_after": "Orange nach",
+      "alert_after": "Rot nach",
+      "min": "Min.",
+      "auto_advance": "Bestellung auf Fertig setzen, wenn alle Positionen abgehakt sind",
+      "large_text": "Große Schrift",
+      "settings_help": "Einstellungen werden nur auf diesem Gerät gespeichert."
     }
   }
 }

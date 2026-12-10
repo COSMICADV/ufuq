@@ -168,6 +168,12 @@ export interface OrderLine {
   }[];
   readonly notes: string | null;
   readonly image_version: number | null;
+  /** The menu category the item sits in; null when the item was removed. Older API: absent. */
+  readonly category?: {
+    readonly id: string;
+    readonly name: string;
+    readonly sort_order: number;
+  } | null;
   readonly unit_price?: string;
   readonly line_total?: string;
 }

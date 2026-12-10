@@ -3855,6 +3855,34 @@
       "cannot_cancel": "This order is already done and can no longer be cancelled.",
       "action_failed": "That did not work. Try again.",
       "cancelled_because": "Cancelled: {reason}"
+    },
+    "kds": {
+      "title": "Kitchen display",
+      "exit": "Exit",
+      "stages": "Stages",
+      "all": "All",
+      "recall": "Recall",
+      "clock": "Current time",
+      "filters": "Filters",
+      "settings": "Display settings",
+      "fullscreen": "Full screen",
+      "categories": "Categories",
+      "clear": "Clear",
+      "no_categories": "Categories appear with the first order.",
+      "filter_saved": "This screen remembers its categories, so a bar or grill screen stays one.",
+      "order_types": "Order type",
+      "to_prepare": "To prepare",
+      "nothing_to_prepare": "Nothing left to prepare.",
+      "other": "Other",
+      "empty_filtered": "No orders match the filters on this screen.",
+      "tap_to_move": "Tap to move to {stage}",
+      "hidden_lines": "+ {count} more for another station",
+      "warn_after": "Turn orange after",
+      "alert_after": "Turn red after",
+      "min": "min",
+      "auto_advance": "Move the order to Done when every line is ticked",
+      "large_text": "Large text",
+      "settings_help": "Settings are saved on this device only."
     }
   }
 }

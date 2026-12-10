@@ -3855,6 +3855,34 @@
       "cannot_cancel": "Cette commande est déjà prête et ne peut plus être annulée.",
       "action_failed": "Cela n’a pas fonctionné. Réessayez.",
       "cancelled_because": "Annulée : {reason}"
+    },
+    "kds": {
+      "title": "Écran cuisine",
+      "exit": "Quitter",
+      "stages": "Étapes",
+      "all": "Tout",
+      "recall": "Rappeler",
+      "clock": "Heure actuelle",
+      "filters": "Filtres",
+      "settings": "Réglages de l’écran",
+      "fullscreen": "Plein écran",
+      "categories": "Catégories",
+      "clear": "Effacer",
+      "no_categories": "Les catégories apparaissent avec la première commande.",
+      "filter_saved": "Cet écran mémorise ses catégories : un écran bar ou grill le reste.",
+      "order_types": "Type de commande",
+      "to_prepare": "À préparer",
+      "nothing_to_prepare": "Plus rien à préparer.",
+      "other": "Autre",
+      "empty_filtered": "Aucune commande ne correspond aux filtres de cet écran.",
+      "tap_to_move": "Touchez pour passer à {stage}",
+      "hidden_lines": "+ {count} autres pour un autre poste",
+      "warn_after": "Passe à l’orange après",
+      "alert_after": "Passe au rouge après",
+      "min": "min",
+      "auto_advance": "Passer la commande à Prêt quand toutes les lignes sont cochées",
+      "large_text": "Grand texte",
+      "settings_help": "Les réglages sont enregistrés sur cet appareil uniquement."
     }
   }
 }

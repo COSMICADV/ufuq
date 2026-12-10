@@ -122,11 +122,14 @@ export function RestaurantGate({
   description,
   need,
   wide,
+  bare,
   action,
   children,
 }: {
   readonly locale: Locale;
   readonly title: string;
+  /** Render `children` alone, without the page frame, once access is granted. */
+  readonly bare?: boolean;
   readonly crumbs?: readonly { readonly label: string; readonly href?: string }[];
   readonly description?: string;
   readonly need: RestaurantAction | 'owner' | readonly RestaurantAction[];
@@ -164,6 +167,7 @@ export function RestaurantGate({
   if (need !== 'owner' && value.branches.length === 0) {
     return frame(<RestaurantUnavailable t={t} reason="no_branch" />);
   }
+  if (bare) return <>{children(value)}</>;
   return frame(children(value), value);
 }
 

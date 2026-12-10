@@ -63,6 +63,12 @@ export interface OrderLinePayload {
   readonly options: readonly OrderOptionLine[];
   readonly notes: string | null;
   readonly image_version: number | null;
+  /** The menu category the item sits in now; null when the item was removed. */
+  readonly category: {
+    readonly id: string;
+    readonly name: string;
+    readonly sort_order: number;
+  } | null;
   readonly unit_price?: string;
   readonly line_total?: string;
 }
@@ -112,7 +118,15 @@ const ORDER_INCLUDE = {
   waiter: { select: { id: true, firstName: true, lastName: true } },
   items: {
     orderBy: { sortOrder: 'asc' },
-    include: { menuItem: { select: { imageKey: true, imageVersion: true } } },
+    include: {
+      menuItem: {
+        select: {
+          imageKey: true,
+          imageVersion: true,
+          category: { select: { id: true, name: true, sortOrder: true } },
+        },
+      },
+    },
   },
 } as const satisfies Prisma.RestaurantOrderInclude;
 
@@ -158,6 +172,13 @@ function orderPayload(row: OrderRow, prices: boolean, creator: string): OrderPay
         ),
         notes: line.notes,
         image_version: line.menuItem?.imageKey ? line.menuItem.imageVersion : null,
+        category: line.menuItem
+          ? {
+              id: line.menuItem.category.id,
+              name: line.menuItem.category.name,
+              sort_order: line.menuItem.category.sortOrder,
+            }
+          : null,
         ...(prices
           ? {
               unit_price: money(line.unitPrice).toString(),
