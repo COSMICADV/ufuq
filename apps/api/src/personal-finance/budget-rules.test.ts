@@ -42,15 +42,31 @@ describe('monthlyResults', () => {
 describe('budgetStatus', () => {
   const alerts = [80, 90, 100];
   it('is ok below the first alert', () => {
-    expect(budgetStatus('790.00', '1000.00', alerts)).toEqual({ percent: 79, level: null, state: 'ok' });
+    expect(budgetStatus('790.00', '1000.00', alerts)).toEqual({
+      percent: 79,
+      level: null,
+      state: 'ok',
+    });
   });
   it('reports the highest threshold reached, flooring the percent', () => {
-    expect(budgetStatus('899.99', '1000.00', alerts)).toEqual({ percent: 89, level: 80, state: 'warning' });
-    expect(budgetStatus('900.00', '1000.00', alerts)).toEqual({ percent: 90, level: 90, state: 'warning' });
+    expect(budgetStatus('899.99', '1000.00', alerts)).toEqual({
+      percent: 89,
+      level: 80,
+      state: 'warning',
+    });
+    expect(budgetStatus('900.00', '1000.00', alerts)).toEqual({
+      percent: 90,
+      level: 90,
+      state: 'warning',
+    });
   });
   it('separates exactly reached from over', () => {
     expect(budgetStatus('1000.00', '1000.00', alerts).state).toBe('reached');
-    expect(budgetStatus('1000.01', '1000.00', alerts)).toEqual({ percent: 100, level: 100, state: 'over' });
+    expect(budgetStatus('1000.01', '1000.00', alerts)).toEqual({
+      percent: 100,
+      level: 100,
+      state: 'over',
+    });
     expect(budgetStatus('2500.00', '1000.00', alerts).percent).toBe(250);
   });
   it('treats a limit rolled to zero or below as over once anything is spent', () => {

@@ -14,7 +14,13 @@ import { LegalFooter } from './legal-footer';
 const UPDATED = new Date('2026-12-10T00:00:00Z');
 
 /** One public policy: privacy, terms of service, or refunds and cancellation. */
-export function LegalPage({ locale, doc }: { readonly locale: Locale; readonly doc: LegalDoc }): React.JSX.Element {
+export function LegalPage({
+  locale,
+  doc,
+}: {
+  readonly locale: Locale;
+  readonly doc: LegalDoc;
+}): React.JSX.Element {
   const t = createTranslator(locale);
   const count = Number(t(`site.legal.${doc}_count`));
   const sections = Array.from({ length: count }, (_, i) => i + 1);
@@ -45,7 +51,9 @@ export function LegalPage({ locale, doc }: { readonly locale: Locale; readonly d
         <article>
           <h1>{t(`site.legal.${doc}`)}</h1>
           <p className="site-legal__updated">
-            {t('site.legal.updated', { date: formatDate(UPDATED, { locale, timeZone: 'Africa/Cairo' }) })}
+            {t('site.legal.updated', {
+              date: formatDate(UPDATED, { locale, timeZone: 'Africa/Cairo' }),
+            })}
           </p>
           {sections.map((n) => (
             <section key={n}>
@@ -56,7 +64,8 @@ export function LegalPage({ locale, doc }: { readonly locale: Locale; readonly d
           <section className="site-legal__contact">
             <h2>{t('site.contact.title')}</h2>
             <p dir="ltr">
-              {COMPANY.legalName} · {COMPANY.address} · Tel.: <a href={`tel:${COMPANY.phoneE164}`}>{COMPANY.phone}</a>
+              {COMPANY.legalName} · {COMPANY.address} · Tel.:{' '}
+              <a href={`tel:${COMPANY.phoneE164}`}>{COMPANY.phone}</a>
             </p>
           </section>
         </article>

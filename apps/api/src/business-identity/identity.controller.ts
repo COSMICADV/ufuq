@@ -42,7 +42,10 @@ export class IdentityController {
   constructor(@Inject(IdentityService) private readonly identity: IdentityService) {}
 
   @Get()
-  async get(@CurrentUser() ctx: AuthContext, @RequestLocale() locale: Locale): Promise<SingleResponse<IdentityPayload>> {
+  async get(
+    @CurrentUser() ctx: AuthContext,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<IdentityPayload>> {
     return single(await this.identity.get(ctx), { locale });
   }
 
@@ -58,7 +61,12 @@ export class IdentityController {
 
   @Post('logo')
   @HttpCode(200)
-  @UseInterceptors(FileFieldsInterceptor([{ name: 'logo', maxCount: 1 }, { name: 'thermal', maxCount: 1 }]))
+  @UseInterceptors(
+    FileFieldsInterceptor([
+      { name: 'logo', maxCount: 1 },
+      { name: 'thermal', maxCount: 1 },
+    ]),
+  )
   @UseFilters(UploadTooLargeFilter)
   async upload(
     @CurrentUser() ctx: AuthContext,
@@ -68,7 +76,10 @@ export class IdentityController {
     @RequestLocale() locale: Locale,
   ): Promise<SingleResponse<IdentityPayload>> {
     const print = dto.print_logo === undefined ? undefined : dto.print_logo === 'true';
-    return single(await this.identity.uploadLogo(ctx, files?.logo?.[0], files?.thermal?.[0], print, origin), { locale });
+    return single(
+      await this.identity.uploadLogo(ctx, files?.logo?.[0], files?.thermal?.[0], print, origin),
+      { locale },
+    );
   }
 
   @Delete('logo')
@@ -92,7 +103,8 @@ export class IdentityController {
       'Content-Disposition': 'inline',
       'X-Content-Type-Options': 'nosniff',
       // An SVG opened directly can neither run script nor load anything.
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
+      'Content-Security-Policy':
+        "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
       'Cache-Control': 'private, max-age=86400',
     });
     return new StreamableFile(file.stream);

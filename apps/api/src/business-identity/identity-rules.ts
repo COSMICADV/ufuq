@@ -78,8 +78,11 @@ export function svgProblem(text: string): LogoProblem | null {
 }
 
 function svgSize(text: string): { width: number | null; height: number | null } {
-  const viewBox = /viewBox\s*=\s*['"]\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(text);
-  if (viewBox) return { width: Math.floor(Number(viewBox[1])), height: Math.floor(Number(viewBox[2])) };
+  const viewBox = /viewBox\s*=\s*['"]\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(
+    text,
+  );
+  if (viewBox)
+    return { width: Math.floor(Number(viewBox[1])), height: Math.floor(Number(viewBox[2])) };
   return { width: null, height: null };
 }
 
@@ -107,7 +110,11 @@ export function inspectLogo(bytes: Buffer): InspectedImage | LogoProblem {
 export function thermalProblem(bytes: Buffer): LogoProblem | null {
   const size = pngSize(bytes);
   if (!size) return 'unsupported_type';
-  if (bytes.length > MAX_THERMAL_BYTES || size.width > THERMAL_MAX_WIDTH || size.height > THERMAL_MAX_WIDTH) {
+  if (
+    bytes.length > MAX_THERMAL_BYTES ||
+    size.width > THERMAL_MAX_WIDTH ||
+    size.height > THERMAL_MAX_WIDTH
+  ) {
     return 'too_large';
   }
   return null;
@@ -130,7 +137,8 @@ function channel(hex: string, start: number): number {
 
 /** WCAG contrast ratio of two #RRGGBB colours (1 … 21). */
 export function contrastRatio(a: string, b: string): number {
-  const lum = (hex: string): number => 0.2126 * channel(hex, 1) + 0.7152 * channel(hex, 3) + 0.0722 * channel(hex, 5);
+  const lum = (hex: string): number =>
+    0.2126 * channel(hex, 1) + 0.7152 * channel(hex, 3) + 0.0722 * channel(hex, 5);
   const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
   return (hi + 0.05) / (lo + 0.05);
 }

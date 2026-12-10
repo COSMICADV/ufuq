@@ -1,4 +1,16 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import type { Locale } from '@ufuq/i18n';
 
 import type { AuthContext } from '../auth/auth-context.js';
@@ -88,7 +100,10 @@ export class PersonalHealthController {
   /** Removes a trashed document and its files now. */
   @Delete('documents/:id/permanent')
   @HttpCode(204)
-  async removeForGood(@CurrentUser() ctx: AuthContext, @Param('id', uuid) id: string): Promise<void> {
+  async removeForGood(
+    @CurrentUser() ctx: AuthContext,
+    @Param('id', uuid) id: string,
+  ): Promise<void> {
     await this.health.removeForGood(ctx, id);
   }
 }

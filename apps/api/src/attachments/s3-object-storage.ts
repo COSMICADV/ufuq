@@ -10,7 +10,12 @@
 
 import { Readable } from 'node:stream';
 
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import type { Env } from '@ufuq/config';
 
 import type { ObjectStorage, StoredObjectInput } from './object-storage.js';

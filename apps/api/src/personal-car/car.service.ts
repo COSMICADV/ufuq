@@ -13,12 +13,21 @@ import type { PrismaClient, TenantClient } from '@ufuq/db';
 
 import type { AuthContext } from '../auth/auth-context.js';
 import { PRISMA_CLIENT } from '../common/db.tokens.js';
-import { fieldError, isUniqueViolation, notFound, TenantScopedService } from '../company-structure/tenant-scoped.service.js';
+import {
+  fieldError,
+  isUniqueViolation,
+  notFound,
+  TenantScopedService,
+} from '../company-structure/tenant-scoped.service.js';
 
-import type { CreateReadingDto, CreateVehicleDto, UpdateReadingDto, UpdateVehicleDto } from './car.dto.js';
+import type {
+  CreateReadingDto,
+  CreateVehicleDto,
+  UpdateReadingDto,
+  UpdateVehicleDto,
+} from './car.dto.js';
 import { checkReading, drivingStats, formatTenths } from './odometer-rules.js';
 import type { DrivingStats, Reading, ReadingProblem } from './odometer-rules.js';
-
 
 const PHOTO_TYPE = 'odometer_reading';
 
@@ -33,7 +42,10 @@ export interface StatsPayload {
   readonly monthly_km: number | null;
   readonly readings_used: number;
   readonly span_days: number;
-  readonly trend: { readonly recent_daily_km: string; readonly direction: 'up' | 'down' | 'steady' } | null;
+  readonly trend: {
+    readonly recent_daily_km: string;
+    readonly direction: 'up' | 'down' | 'steady';
+  } | null;
   readonly segment: number;
 }
 
@@ -108,7 +120,10 @@ function statsPayload(stats: DrivingStats): StatsPayload {
     readings_used: stats.readingsUsed,
     span_days: stats.spanDays,
     trend: stats.trend
-      ? { recent_daily_km: formatTenths(stats.trend.recentDailyTenths), direction: stats.trend.direction }
+      ? {
+          recent_daily_km: formatTenths(stats.trend.recentDailyTenths),
+          direction: stats.trend.direction,
+        }
       : null,
     segment: stats.segment,
   };
@@ -190,7 +205,11 @@ export class PersonalCarService extends TenantScopedService {
     });
   }
 
-  async updateVehicle(ctx: AuthContext, id: string, dto: UpdateVehicleDto): Promise<VehicleDetailPayload> {
+  async updateVehicle(
+    ctx: AuthContext,
+    id: string,
+    dto: UpdateVehicleDto,
+  ): Promise<VehicleDetailPayload> {
     return this.tenant(ctx, async (tx) => {
       const existing = await tx.vehicle.findUnique({ where: { id }, select: { id: true } });
       if (!existing) throw notFound();
@@ -239,16 +258,27 @@ export class PersonalCarService extends TenantScopedService {
 
   // ---- Readings ------------------------------------------------------------
 
-  async addReading(ctx: AuthContext, vehicleId: string, dto: CreateReadingDto): Promise<ReadingPayload> {
+  async addReading(
+    ctx: AuthContext,
+    vehicleId: string,
+    dto: CreateReadingDto,
+  ): Promise<ReadingPayload> {
     return this.tenant(ctx, async (tx) => {
-      const vehicle = await tx.vehicle.findUnique({ where: { id: vehicleId }, select: { archivedAt: true } });
+      const vehicle = await tx.vehicle.findUnique({
+        where: { id: vehicleId },
+        select: { archivedAt: true },
+      });
       if (!vehicle) throw notFound();
       if (vehicle.archivedAt !== null) throw fieldError({ vehicle_id: ['not_allowed'] });
       const at = new Date(dto.read_at);
       if (at.getTime() > Date.now() + 10 * 60_000) throw fieldError({ read_at: ['invalid'] });
       const history = (await this.readingRows(tx, vehicleId)).map(asReading);
       const kind = dto.kind ?? 'normal';
-      const check = checkReading(history, { km: dto.reading_km, at, kind }, dto.confirm_unusual === true);
+      const check = checkReading(
+        history,
+        { km: dto.reading_km, at, kind },
+        dto.confirm_unusual === true,
+      );
       if (!check.ok) throw problemError(check.problem);
       const row = await tx.odometerReading.create({
         data: {
@@ -264,11 +294,19 @@ export class PersonalCarService extends TenantScopedService {
           note: dto.note || null,
         },
       });
-      return this.readingPayloads([...history, asReading(row)], [row], new Map())[0] as ReadingPayload;
+      return this.readingPayloads(
+        [...history, asReading(row)],
+        [row],
+        new Map(),
+      )[0] as ReadingPayload;
     });
   }
 
-  async updateReading(ctx: AuthContext, id: string, dto: UpdateReadingDto): Promise<ReadingPayload> {
+  async updateReading(
+    ctx: AuthContext,
+    id: string,
+    dto: UpdateReadingDto,
+  ): Promise<ReadingPayload> {
     return this.tenant(ctx, async (tx) => {
       const existing = await tx.odometerReading.findUnique({ where: { id } });
       if (!existing) throw notFound();
@@ -276,7 +314,11 @@ export class PersonalCarService extends TenantScopedService {
       if (at.getTime() > Date.now() + 10 * 60_000) throw fieldError({ read_at: ['invalid'] });
       const km = dto.reading_km ?? existing.readingKm;
       const history = (await this.readingRows(tx, existing.vehicleId)).map(asReading);
-      const check = checkReading(history, { km, at, kind: existing.kind, excludeId: id }, dto.confirm_unusual === true);
+      const check = checkReading(
+        history,
+        { km, at, kind: existing.kind, excludeId: id },
+        dto.confirm_unusual === true,
+      );
       if (!check.ok) throw problemError(check.problem);
       const row = await tx.odometerReading.update({
         where: { id },
@@ -285,7 +327,9 @@ export class PersonalCarService extends TenantScopedService {
           readAt: at,
           ...(existing.kind === 'normal' ? { segment: check.segment } : {}),
           ...(dto.note === undefined ? {} : { note: dto.note || null }),
-          ...(km !== existing.readingKm || at.getTime() !== existing.readAt.getTime() ? { correctedAt: new Date() } : {}),
+          ...(km !== existing.readingKm || at.getTime() !== existing.readAt.getTime()
+            ? { correctedAt: new Date() }
+            : {}),
         },
       });
       const all = (await this.readingRows(tx, existing.vehicleId)).map(asReading);
@@ -334,7 +378,11 @@ export class PersonalCarService extends TenantScopedService {
     return map;
   }
 
-  private vehiclePayload(row: VehicleRow, readings: readonly ReadingRow[], now: Date): VehiclePayload {
+  private vehiclePayload(
+    row: VehicleRow,
+    readings: readonly ReadingRow[],
+    now: Date,
+  ): VehiclePayload {
     return {
       id: row.id,
       name: row.name,
@@ -349,7 +397,11 @@ export class PersonalCarService extends TenantScopedService {
     };
   }
 
-  private async detail(tx: TenantClient, row: VehicleRow, readings: readonly ReadingRow[]): Promise<VehicleDetailPayload> {
+  private async detail(
+    tx: TenantClient,
+    row: VehicleRow,
+    readings: readonly ReadingRow[],
+  ): Promise<VehicleDetailPayload> {
     const all = readings.map(asReading);
     const photos = await this.photos(
       tx,
@@ -367,12 +419,16 @@ export class PersonalCarService extends TenantScopedService {
   ): ReadingPayload[] {
     const stats = drivingStats(all, new Date());
     const unusual = new Set(stats.unusual);
-    const sorted = [...all].sort((a, b) => a.at.getTime() - b.at.getTime() || a.segment - b.segment);
+    const sorted = [...all].sort(
+      (a, b) => a.at.getTime() - b.at.getTime() || a.segment - b.segment,
+    );
     return rows.map((row) => {
       const index = sorted.findIndex((r) => r.id === row.id);
       const previous = index > 0 ? sorted[index - 1] : undefined;
       const since =
-        previous && previous.segment === row.segment && row.kind === 'normal' ? row.readingKm - previous.km : null;
+        previous && previous.segment === row.segment && row.kind === 'normal'
+          ? row.readingKm - previous.km
+          : null;
       return {
         id: row.id,
         reading_km: row.readingKm,

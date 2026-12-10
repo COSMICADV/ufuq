@@ -81,14 +81,23 @@ export function TransactionRow({
         <span className="fin-row__title">
           {title}
           {tx.receipt_count > 0 ? (
-            <span className="fin-row__receipt" title={t('finance.receipt.count', { count: String(tx.receipt_count) })}>
+            <span
+              className="fin-row__receipt"
+              title={t('finance.receipt.count', { count: String(tx.receipt_count) })}
+            >
               <FreehandIcon name="document" size={16} />
-              <span className="visually-hidden">{t('finance.receipt.count', { count: String(tx.receipt_count) })}</span>
+              <span className="visually-hidden">
+                {t('finance.receipt.count', { count: String(tx.receipt_count) })}
+              </span>
             </span>
           ) : null}
         </span>
         <span className="fin-row__meta">
-          {[tx.merchant, tx.type === 'transfer' ? null : tx.account_name, formatDateTime(new Date(tx.occurred_at), { locale, timeZone })]
+          {[
+            tx.merchant,
+            tx.type === 'transfer' ? null : tx.account_name,
+            formatDateTime(new Date(tx.occurred_at), { locale, timeZone }),
+          ]
             .filter(Boolean)
             .join(' · ')}
         </span>

@@ -40,7 +40,10 @@ export function HealthRecordsScreen({ locale }: { readonly locale: Locale }): Re
       if (q.trim()) query.q = q.trim();
       const [result, bin] = await Promise.all([
         fetchMany<HealthDocument>('/personal/health/documents', { locale, query }),
-        fetchMany<HealthDocument>('/personal/health/documents', { locale, query: { trash: 'true', per_page: '1' } }),
+        fetchMany<HealthDocument>('/personal/health/documents', {
+          locale,
+          query: { trash: 'true', per_page: '1' },
+        }),
       ]);
       setItems(result.items);
       setMeta(result.meta);
@@ -68,7 +71,10 @@ export function HealthRecordsScreen({ locale }: { readonly locale: Locale }): Re
     if (!removing) return;
     setBusy(true);
     try {
-      await sendNoContent(`/personal/health/documents/${removing.id}/permanent`, { locale, method: 'DELETE' });
+      await sendNoContent(`/personal/health/documents/${removing.id}/permanent`, {
+        locale,
+        method: 'DELETE',
+      });
       setRemoving(null);
       await load();
     } finally {
@@ -205,7 +211,9 @@ export function HealthRecordsScreen({ locale }: { readonly locale: Locale }): Re
                 ? {
                     footer: (
                       <>
-                        <small>{t('health.trash.days_left', { days: String(doc.days_left ?? 0) })}</small>
+                        <small>
+                          {t('health.trash.days_left', { days: String(doc.days_left ?? 0) })}
+                        </small>
                         <span>
                           <Button
                             size="sm"
@@ -246,7 +254,9 @@ export function HealthRecordsScreen({ locale }: { readonly locale: Locale }): Re
           >
             {t('finance.prev')}
           </Button>
-          <span>{t('finance.page', { page: String(meta.page), pages: String(meta.total_pages) })}</span>
+          <span>
+            {t('finance.page', { page: String(meta.page), pages: String(meta.total_pages) })}
+          </span>
           <Button
             variant="secondary"
             size="sm"

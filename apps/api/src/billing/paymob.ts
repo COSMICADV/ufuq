@@ -58,7 +58,10 @@ export class PaymobError extends Error {
   }
 }
 
-type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal }) => Promise<{
+type FetchLike = (
+  url: string,
+  init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal },
+) => Promise<{
   ok: boolean;
   status: number;
   json(): Promise<unknown>;
@@ -70,7 +73,10 @@ export async function createIntention(
   fetchImpl: FetchLike = fetch as unknown as FetchLike,
 ): Promise<IntentionResult> {
   const base = config.apiBase.replace(/\/$/, '');
-  const methods = [config.cardIntegrationId, ...(config.walletIntegrationId ? [config.walletIntegrationId] : [])];
+  const methods = [
+    config.cardIntegrationId,
+    ...(config.walletIntegrationId ? [config.walletIntegrationId] : []),
+  ];
   const body = {
     amount: input.amountCents,
     currency: input.currency,
@@ -95,9 +101,16 @@ export async function createIntention(
       signal: AbortSignal.timeout(15_000),
     });
   } catch (error) {
-    throw new PaymobError(`Paymob unreachable: ${error instanceof Error ? error.name : 'error'}`, null);
+    throw new PaymobError(
+      `Paymob unreachable: ${error instanceof Error ? error.name : 'error'}`,
+      null,
+    );
   }
-  if (!response.ok) throw new PaymobError(`Paymob refused the intention (${String(response.status)})`, response.status);
+  if (!response.ok)
+    throw new PaymobError(
+      `Paymob refused the intention (${String(response.status)})`,
+      response.status,
+    );
   const data = (await response.json()) as Record<string, unknown>;
   const clientSecret = typeof data.client_secret === 'string' ? data.client_secret : null;
   const id = data.id;
@@ -147,7 +160,8 @@ function pick(obj: unknown, path: string): unknown {
 function stringify(value: unknown): string {
   if (value === undefined || value === null) return '';
   if (typeof value === 'boolean') return value ? 'true' : 'false';
-  if (typeof value === 'number' || typeof value === 'string' || typeof value === 'bigint') return String(value);
+  if (typeof value === 'number' || typeof value === 'string' || typeof value === 'bigint')
+    return String(value);
   return '';
 }
 
@@ -161,7 +175,11 @@ export function signTransaction(transaction: unknown, secret: string): string {
 }
 
 /** Constant-time check of the `hmac` query parameter against the transaction. */
-export function verifyTransactionHmac(transaction: unknown, given: string, secret: string): boolean {
+export function verifyTransactionHmac(
+  transaction: unknown,
+  given: string,
+  secret: string,
+): boolean {
   if (!given || !/^[0-9a-f]+$/i.test(given)) return false;
   const expected = Buffer.from(signTransaction(transaction, secret), 'hex');
   const actual = Buffer.from(given.toLowerCase(), 'hex');
@@ -193,16 +211,22 @@ export function readTransaction(transaction: unknown): TransactionFacts {
   const refunded = pick(transaction, 'is_refunded') === true;
   const voided = pick(transaction, 'is_voided') === true;
   const outcome = pending ? 'pending' : success && !refunded && !voided ? 'paid' : 'failed';
-  const reference = pick(transaction, 'order.merchant_order_id') ?? pick(transaction, 'special_reference');
+  const reference =
+    pick(transaction, 'order.merchant_order_id') ?? pick(transaction, 'special_reference');
   const pan = stringify(pick(transaction, 'source_data.pan'));
-  const brand = stringify(pick(transaction, 'source_data.sub_type')) || stringify(pick(transaction, 'source_data.type'));
+  const brand =
+    stringify(pick(transaction, 'source_data.sub_type')) ||
+    stringify(pick(transaction, 'source_data.type'));
   const last4 = pan.replace(/\D/g, '').slice(-4);
   return {
     transactionId: num(pick(transaction, 'id')),
     orderId: num(pick(transaction, 'order.id')),
     reference: typeof reference === 'string' ? reference : null,
     amountCents: num(pick(transaction, 'amount_cents')),
-    currency: typeof pick(transaction, 'currency') === 'string' ? (pick(transaction, 'currency') as string) : null,
+    currency:
+      typeof pick(transaction, 'currency') === 'string'
+        ? (pick(transaction, 'currency') as string)
+        : null,
     integrationId: num(pick(transaction, 'integration_id')),
     outcome,
     cardBrand: brand ? brand.slice(0, 30) : null,

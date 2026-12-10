@@ -558,21 +558,45 @@ describe('Sign-up approval — registration waits for the platform owner', () =>
     });
     expect(res.status).toBe(201);
     const company = await companyOf('clinic@new.test');
-    const row = await inspect<{ business_activity: string; business_subtype: string; status: string }>(
+    const row = await inspect<{
+      business_activity: string;
+      business_subtype: string;
+      status: string;
+    }>(
       'SELECT business_activity, business_subtype, status::text AS status FROM companies WHERE id=$1',
       [company.id],
     );
     // A request, as before: nothing is created beyond the pending workspace.
-    expect(row.rows[0]).toEqual({ business_activity: 'medical', business_subtype: 'clinic', status: 'pending_approval' });
-    const listed = (await owner('get')).body.data as { company_id: string; business_activity: string; business_subtype: string }[];
-    expect(listed.find((r) => r.company_id === company.id)).toMatchObject({ business_activity: 'medical', business_subtype: 'clinic' });
+    expect(row.rows[0]).toEqual({
+      business_activity: 'medical',
+      business_subtype: 'clinic',
+      status: 'pending_approval',
+    });
+    const listed = (await owner('get')).body.data as {
+      company_id: string;
+      business_activity: string;
+      business_subtype: string;
+    }[];
+    expect(listed.find((r) => r.company_id === company.id)).toMatchObject({
+      business_activity: 'medical',
+      business_subtype: 'clinic',
+    });
     const mail = messages[messages.length - 1];
     expect(JSON.stringify(mail)).toContain("Doctor's clinic");
     // A sub-type belongs to Medical only; an activity alone is fine; none is fine.
     expect(
-      (await post('register', { ...registration('cafe@new.test'), business_activity: 'food', business_subtype: 'clinic' })).status,
+      (
+        await post('register', {
+          ...registration('cafe@new.test'),
+          business_activity: 'food',
+          business_subtype: 'clinic',
+        })
+      ).status,
     ).toBe(422);
-    expect((await post('register', { ...registration('cafe2@new.test'), business_activity: 'food' })).status).toBe(201);
+    expect(
+      (await post('register', { ...registration('cafe2@new.test'), business_activity: 'food' }))
+        .status,
+    ).toBe(201);
     expect((await post('register', registration('plain@new.test'))).status).toBe(201);
     const plain = await inspect<{ business_activity: string | null }>(
       'SELECT business_activity FROM companies WHERE id=$1',
@@ -1133,11 +1157,13 @@ describe('1to1OS Personal — Expenses', () => {
 
     const one = await owner.get(`${F}/transactions/${id}`);
     expect(one.body.data.receipt_count).toBe(2);
-    expect((one.body.data.receipts as { original_name: string }[]).map((r) => r.original_name).sort()).toEqual([
-      'receipt-1.png',
-      'receipt-2.pdf',
-    ]);
-    const listed = (await owner.get(`${F}/transactions`)).body.data as { id: string; receipt_count: number }[];
+    expect(
+      (one.body.data.receipts as { original_name: string }[]).map((r) => r.original_name).sort(),
+    ).toEqual(['receipt-1.png', 'receipt-2.pdf']);
+    const listed = (await owner.get(`${F}/transactions`)).body.data as {
+      id: string;
+      receipt_count: number;
+    }[];
     expect(listed.find((t) => t.id === id)?.receipt_count).toBe(2);
     const fileId = String(first.body.data.id);
     const download = await owner.get(`/api/v1/attachments/${fileId}`);
@@ -1157,15 +1183,23 @@ describe('1to1OS Personal — Expenses', () => {
       ).status,
     ).toBe(404);
     const business = request.agent(app.getHttpServer());
-    await business.post('/api/v1/auth/login').send({ email: ADMIN_A_EMAIL, password: ADMIN_A_PASSWORD });
+    await business
+      .post('/api/v1/auth/login')
+      .send({ email: ADMIN_A_EMAIL, password: ADMIN_A_PASSWORD });
     expect((await business.get(`/api/v1/attachments/${fileId}`)).status).toBe(404);
-    expect((await request(app.getHttpServer()).get(`/api/v1/attachments/${fileId}`)).status).toBe(401);
+    expect((await request(app.getHttpServer()).get(`/api/v1/attachments/${fileId}`)).status).toBe(
+      401,
+    );
 
     // Removing one receipt, then the transaction itself, retires the files.
     expect((await owner.delete(`/api/v1/attachments/${fileId}`)).status).toBe(204);
     expect((await owner.get(`${F}/transactions/${id}`)).body.data.receipt_count).toBe(1);
     expect((await owner.delete(`${F}/transactions/${id}`)).status).toBe(204);
-    const second = String((one.body.data.receipts as { id: string; original_name: string }[]).find((r) => r.original_name === 'receipt-2.pdf')?.id);
+    const second = String(
+      (one.body.data.receipts as { id: string; original_name: string }[]).find(
+        (r) => r.original_name === 'receipt-2.pdf',
+      )?.id,
+    );
     expect((await owner.get(`/api/v1/attachments/${second}`)).status).toBe(404);
   });
   describe('budgets', () => {
@@ -1175,30 +1209,89 @@ describe('1to1OS Personal — Expenses', () => {
       const accounts = (await owner.get(`${F}/accounts`)).body.data as { id: string }[];
       const cash = String(accounts[0]?.id);
       const bank = String(
-        (await owner.post(`${F}/accounts`).send({ name: 'CIB', type: 'bank', opening_balance: '5000' })).body.data.id,
+        (
+          await owner
+            .post(`${F}/accounts`)
+            .send({ name: 'CIB', type: 'bank', opening_balance: '5000' })
+        ).body.data.id,
       );
       const usd = String(
-        (await owner.post(`${F}/accounts`).send({ name: 'USD', type: 'bank', currency: 'USD' })).body.data.id,
+        (await owner.post(`${F}/accounts`).send({ name: 'USD', type: 'bank', currency: 'USD' }))
+          .body.data.id,
       );
-      const categories = (await owner.get(`${F}/categories`)).body.data as { id: string; key: string | null; kind: string }[];
+      const categories = (await owner.get(`${F}/categories`)).body.data as {
+        id: string;
+        key: string | null;
+        kind: string;
+      }[];
       const cat = (key: string) => String(categories.find((c) => c.key === key)?.id);
       const octane = String(
-        (await owner.post(`${F}/categories`).send({ kind: 'expense', name: 'Octane 95', parent_id: cat('fuel') })).body
-          .data.id,
+        (
+          await owner
+            .post(`${F}/categories`)
+            .send({ kind: 'expense', name: 'Octane 95', parent_id: cat('fuel') })
+        ).body.data.id,
       );
       const add = async (body: Record<string, unknown>) => {
         const r = await owner.post(`${F}/transactions`).send(body);
         expect(r.status).toBe(201);
       };
-      await add({ type: 'expense', amount: '900', account_id: cash, category_id: cat('fuel'), occurred_at: '2026-10-15T10:00:00.000Z' });
-      await add({ type: 'expense', amount: '300', account_id: cash, category_id: cat('fuel'), occurred_at: '2026-11-05T10:00:00.000Z' });
-      await add({ type: 'expense', amount: '250', account_id: bank, category_id: octane, occurred_at: '2026-11-06T10:00:00.000Z' });
-      await add({ type: 'expense', amount: '100', account_id: bank, category_id: cat('groceries'), occurred_at: '2026-11-07T10:00:00.000Z' });
-      await add({ type: 'transfer', amount: '50', account_id: bank, to_account_id: cash, occurred_at: '2026-11-08T10:00:00.000Z' });
-      await add({ type: 'income', amount: '1000', account_id: bank, occurred_at: '2026-11-09T10:00:00.000Z' });
-      await add({ type: 'expense', amount: '40', account_id: usd, category_id: cat('fuel'), occurred_at: '2026-11-10T10:00:00.000Z' });
+      await add({
+        type: 'expense',
+        amount: '900',
+        account_id: cash,
+        category_id: cat('fuel'),
+        occurred_at: '2026-10-15T10:00:00.000Z',
+      });
+      await add({
+        type: 'expense',
+        amount: '300',
+        account_id: cash,
+        category_id: cat('fuel'),
+        occurred_at: '2026-11-05T10:00:00.000Z',
+      });
+      await add({
+        type: 'expense',
+        amount: '250',
+        account_id: bank,
+        category_id: octane,
+        occurred_at: '2026-11-06T10:00:00.000Z',
+      });
+      await add({
+        type: 'expense',
+        amount: '100',
+        account_id: bank,
+        category_id: cat('groceries'),
+        occurred_at: '2026-11-07T10:00:00.000Z',
+      });
+      await add({
+        type: 'transfer',
+        amount: '50',
+        account_id: bank,
+        to_account_id: cash,
+        occurred_at: '2026-11-08T10:00:00.000Z',
+      });
+      await add({
+        type: 'income',
+        amount: '1000',
+        account_id: bank,
+        occurred_at: '2026-11-09T10:00:00.000Z',
+      });
+      await add({
+        type: 'expense',
+        amount: '40',
+        account_id: usd,
+        category_id: cat('fuel'),
+        occurred_at: '2026-11-10T10:00:00.000Z',
+      });
       // Midnight in Cairo on 1 December belongs to December, not November.
-      await add({ type: 'expense', amount: '999', account_id: cash, category_id: cat('groceries'), occurred_at: '2026-11-30T22:30:00.000Z' });
+      await add({
+        type: 'expense',
+        amount: '999',
+        account_id: cash,
+        category_id: cat('groceries'),
+        occurred_at: '2026-11-30T22:30:00.000Z',
+      });
 
       const fuel = await owner.post(B).send({
         period: 'monthly',
@@ -1209,7 +1302,8 @@ describe('1to1OS Personal — Expenses', () => {
       });
       expect(fuel.status).toBe(201);
       expect(
-        (await owner.post(B).send({ period: 'monthly', amount: '600', start_month: '2026-11' })).status,
+        (await owner.post(B).send({ period: 'monthly', amount: '600', start_month: '2026-11' }))
+          .status,
       ).toBe(201);
       expect(
         (
@@ -1235,55 +1329,125 @@ describe('1to1OS Personal — Expenses', () => {
       }[];
       // Sorted by how much is used: overall 108%, groceries 83%, fuel 50%.
       expect(budgets.map((b) => b.category_key ?? b.name)).toEqual([null, 'groceries', 'fuel']);
-      expect(budgets[0]?.current).toMatchObject({ spent: '650.00', limit: '600.00', remaining: '-50.00', percent: 108, level: 100, state: 'over' });
-      expect(budgets[1]?.current).toMatchObject({ spent: '100.00', percent: 83, level: 80, state: 'warning', from: '2026-11-01', to: '2026-11-30' });
-      expect(budgets[2]?.current).toMatchObject({ month: '2026-11', carried: '100.00', limit: '1100.00', spent: '550.00', remaining: '550.00', percent: 50, level: null, state: 'ok' });
+      expect(budgets[0]?.current).toMatchObject({
+        spent: '650.00',
+        limit: '600.00',
+        remaining: '-50.00',
+        percent: 108,
+        level: 100,
+        state: 'over',
+      });
+      expect(budgets[1]?.current).toMatchObject({
+        spent: '100.00',
+        percent: 83,
+        level: 80,
+        state: 'warning',
+        from: '2026-11-01',
+        to: '2026-11-30',
+      });
+      expect(budgets[2]?.current).toMatchObject({
+        month: '2026-11',
+        carried: '100.00',
+        limit: '1100.00',
+        spent: '550.00',
+        remaining: '550.00',
+        percent: 50,
+        level: null,
+        state: 'ok',
+      });
 
       const history = await owner.get(`${B}/${String(fuel.body.data.id)}/history`);
-      expect((history.body.data as { month: string; spent: string }[]).slice(-2).map((h) => [h.month, h.spent])).toEqual([
+      expect(
+        (history.body.data as { month: string; spent: string }[])
+          .slice(-2)
+          .map((h) => [h.month, h.spent]),
+      ).toEqual([
         ['2026-11', '550.00'],
         ['2026-10', '900.00'],
       ]);
       // October, before the overall budget started, shows only the fuel budget running.
-      const october = (await owner.get(`${B}?month=2026-10`)).body.data.budgets as { current: unknown }[];
+      const october = (await owner.get(`${B}?month=2026-10`)).body.data.budgets as {
+        current: unknown;
+      }[];
       expect(october.filter((b) => b.current !== null)).toHaveLength(1);
     });
 
     it('refuses duplicates and nonsense, archives and restores, and keeps a budgeted category', async () => {
       const owner = await personalAgent('fin.budgets.rules@personal.test');
-      const categories = (await owner.get(`${F}/categories`)).body.data as { id: string; key: string | null }[];
+      const categories = (await owner.get(`${F}/categories`)).body.data as {
+        id: string;
+        key: string | null;
+      }[];
       const cat = (key: string) => String(categories.find((c) => c.key === key)?.id);
-      const first = await owner.post(B).send({ period: 'monthly', category_id: cat('home'), amount: '2000' });
+      const first = await owner
+        .post(B)
+        .send({ period: 'monthly', category_id: cat('home'), amount: '2000' });
       expect(first.status).toBe(201);
       const id = String(first.body.data.id);
-      const again = await owner.post(B).send({ period: 'monthly', category_id: cat('home'), amount: '50' });
+      const again = await owner
+        .post(B)
+        .send({ period: 'monthly', category_id: cat('home'), amount: '50' });
       expect(again.status).toBe(422);
       expect(again.body.error.fields.category_id).toEqual(['already_taken']);
-      expect((await owner.post(B).send({ period: 'monthly', category_id: cat('salary'), amount: '5' })).status).toBe(422);
-      expect((await owner.post(B).send({ period: 'custom', amount: '5', start_date: '2026-11-01' })).status).toBe(422);
       expect(
-        (await owner.post(B).send({ period: 'custom', amount: '5', start_date: '2026-11-10', end_date: '2026-11-01' })).status,
+        (await owner.post(B).send({ period: 'monthly', category_id: cat('salary'), amount: '5' }))
+          .status,
+      ).toBe(422);
+      expect(
+        (await owner.post(B).send({ period: 'custom', amount: '5', start_date: '2026-11-01' }))
+          .status,
+      ).toBe(422);
+      expect(
+        (
+          await owner.post(B).send({
+            period: 'custom',
+            amount: '5',
+            start_date: '2026-11-10',
+            end_date: '2026-11-01',
+          })
+        ).status,
       ).toBe(422);
       expect((await owner.post(B).send({ period: 'monthly', amount: '0' })).status).toBe(422);
-      expect((await owner.post(B).send({ period: 'monthly', amount: '5', alert_thresholds: [33] })).status).toBe(422);
+      expect(
+        (await owner.post(B).send({ period: 'monthly', amount: '5', alert_thresholds: [33] }))
+          .status,
+      ).toBe(422);
 
-      const edited = await owner.patch(`${B}/${id}`).send({ amount: '2500', alert_thresholds: [100, 90, 90], rollover: true });
-      expect(edited.body.data).toMatchObject({ amount: '2500.00', alert_thresholds: [90, 100], rollover: true });
+      const edited = await owner
+        .patch(`${B}/${id}`)
+        .send({ amount: '2500', alert_thresholds: [100, 90, 90], rollover: true });
+      expect(edited.body.data).toMatchObject({
+        amount: '2500.00',
+        alert_thresholds: [90, 100],
+        rollover: true,
+      });
       expect((await owner.patch(`${B}/${id}`).send({ end_date: '2026-12-01' })).status).toBe(422);
 
       expect((await owner.delete(`${B}/${id}`)).status).toBe(204);
       expect(((await owner.get(B)).body.data.budgets as unknown[]).length).toBe(0);
-      expect(((await owner.get(`${B}?include_archived=true`)).body.data.budgets as { archived: boolean }[])[0]?.archived).toBe(true);
+      expect(
+        (
+          (await owner.get(`${B}?include_archived=true`)).body.data.budgets as {
+            archived: boolean;
+          }[]
+        )[0]?.archived,
+      ).toBe(true);
       // While it is archived another home budget may run; restoring then clashes.
-      const replacement = await owner.post(B).send({ period: 'monthly', category_id: cat('home'), amount: '10' });
+      const replacement = await owner
+        .post(B)
+        .send({ period: 'monthly', category_id: cat('home'), amount: '10' });
       expect(replacement.status).toBe(201);
       expect((await owner.post(`${B}/${id}/restore`)).status).toBe(422);
       expect((await owner.delete(`${B}/${String(replacement.body.data.id)}`)).status).toBe(204);
       expect((await owner.post(`${B}/${id}/restore`)).status).toBe(204);
 
       // A category a budget points at is archived, never deleted from under it.
-      const mine = String((await owner.post(`${F}/categories`).send({ kind: 'expense', name: 'Gym' })).body.data.id);
-      expect((await owner.post(B).send({ period: 'monthly', category_id: mine, amount: '300' })).status).toBe(201);
+      const mine = String(
+        (await owner.post(`${F}/categories`).send({ kind: 'expense', name: 'Gym' })).body.data.id,
+      );
+      expect(
+        (await owner.post(B).send({ period: 'monthly', category_id: mine, amount: '300' })).status,
+      ).toBe(201);
       expect((await owner.delete(`${F}/categories/${mine}`)).body.data.archived).toBe(true);
 
       const stranger = await personalAgent('fin.budgets.stranger@personal.test');
@@ -1292,7 +1456,9 @@ describe('1to1OS Personal — Expenses', () => {
       expect((await stranger.delete(`${B}/${id}`)).status).toBe(404);
       expect(((await stranger.get(B)).body.data.budgets as unknown[]).length).toBe(0);
       const business = request.agent(app.getHttpServer());
-      await business.post('/api/v1/auth/login').send({ email: ADMIN_A_EMAIL, password: ADMIN_A_PASSWORD });
+      await business
+        .post('/api/v1/auth/login')
+        .send({ email: ADMIN_A_EMAIL, password: ADMIN_A_PASSWORD });
       expect((await business.get(B)).status).toBe(403);
       expect((await request(app.getHttpServer()).get(B)).status).toBe(401);
     });
@@ -1314,7 +1480,9 @@ describe('1to1OS Personal — Health records', () => {
       ).status,
     ).toBe(201);
     const agent = request.agent(app.getHttpServer());
-    const login = await agent.post('/api/v1/auth/login').send({ email, password: 'health-passphrase-1' });
+    const login = await agent
+      .post('/api/v1/auth/login')
+      .send({ email, password: 'health-passphrase-1' });
     expect(login.status).toBe(200);
     const cookies = login.headers['set-cookie'] as unknown as string[];
     const csrf = cookies.map((c) => /ufuq_csrf=([^;]+)/.exec(c)?.[1]).find(Boolean) ?? '';
@@ -1326,7 +1494,13 @@ describe('1to1OS Personal — Health records', () => {
     };
   }
   type HealthAgent = Awaited<ReturnType<typeof healthAgent>>;
-  const page = (agent: HealthAgent, id: string, bytes = SAMPLES.png.bytes, name = 'page-1.png', type = 'image/png') =>
+  const page = (
+    agent: HealthAgent,
+    id: string,
+    bytes = SAMPLES.png.bytes,
+    name = 'page-1.png',
+    type = 'image/png',
+  ) =>
     agent
       .post('/api/v1/attachments')
       .field('related_type', 'health_document')
@@ -1344,16 +1518,29 @@ describe('1to1OS Personal — Health records', () => {
     expect(created.status).toBe(201);
     const id = String(created.body.data.id);
     expect((await page(me, id)).status).toBe(201);
-    expect((await page(me, id, SAMPLES.pdf.bytes, 'page-2.pdf', 'application/pdf')).status).toBe(201);
+    expect((await page(me, id, SAMPLES.pdf.bytes, 'page-2.pdf', 'application/pdf')).status).toBe(
+      201,
+    );
     // The shared byte check still refuses a disguised file.
     expect((await page(me, id, SAMPLES.pdf.bytes, 'x.png', 'image/png')).status).toBe(422);
 
     const one = await me.get(`${H}/documents/${id}`);
-    expect(one.body.data).toMatchObject({ title: 'CBC blood test', category: 'lab_result', document_date: '2026-11-15', page_count: 2, in_trash: false });
-    expect((one.body.data.pages as { mime_type: string }[]).map((p) => p.mime_type)).toEqual(['image/png', 'application/pdf']);
+    expect(one.body.data).toMatchObject({
+      title: 'CBC blood test',
+      category: 'lab_result',
+      document_date: '2026-11-15',
+      page_count: 2,
+      in_trash: false,
+    });
+    expect((one.body.data.pages as { mime_type: string }[]).map((p) => p.mime_type)).toEqual([
+      'image/png',
+      'application/pdf',
+    ]);
     expect(one.body.data.cover_id).toBe((one.body.data.pages as { id: string }[])[0]?.id);
 
-    await me.post(`${H}/documents`).send({ title: 'Glasses prescription', category: 'prescription' });
+    await me
+      .post(`${H}/documents`)
+      .send({ title: 'Glasses prescription', category: 'prescription' });
     const list = await me.get(`${H}/documents`);
     expect(list.body.data).toHaveLength(2);
     expect(list.body.data[0].title).toBe('CBC blood test'); // dated documents first
@@ -1362,8 +1549,12 @@ describe('1to1OS Personal — Health records', () => {
 
     const edited = await me.patch(`${H}/documents/${id}`).send({ title: 'CBC', document_date: '' });
     expect(edited.body.data).toMatchObject({ title: 'CBC', document_date: null, page_count: 2 });
-    expect((await me.post(`${H}/documents`).send({ title: '', category: 'lab_result' })).status).toBe(422);
-    expect((await me.post(`${H}/documents`).send({ title: 'x', category: 'horoscope' })).status).toBe(422);
+    expect(
+      (await me.post(`${H}/documents`).send({ title: '', category: 'lab_result' })).status,
+    ).toBe(422);
+    expect(
+      (await me.post(`${H}/documents`).send({ title: 'x', category: 'horoscope' })).status,
+    ).toBe(422);
 
     const overview = await me.get(`${H}/overview`);
     expect(overview.body.data).toMatchObject({ documents: 2, trash: 0 });
@@ -1372,7 +1563,10 @@ describe('1to1OS Personal — Health records', () => {
 
   it('keeps pages private, audits every view without the file name', async () => {
     const owner = await healthAgent('health.private@personal.test');
-    const id = String((await owner.post(`${H}/documents`).send({ title: 'MRI report', category: 'imaging' })).body.data.id);
+    const id = String(
+      (await owner.post(`${H}/documents`).send({ title: 'MRI report', category: 'imaging' })).body
+        .data.id,
+    );
     const uploaded = await page(owner, id, SAMPLES.png.bytes, 'HIV result.png');
     const fileId = String(uploaded.body.data.id);
     const download = await owner.get(`/api/v1/attachments/${fileId}`);
@@ -1385,7 +1579,9 @@ describe('1to1OS Personal — Health records', () => {
     expect((await page(stranger, id)).status).toBe(404);
     expect((await stranger.get(`${H}/documents`)).body.data).toEqual([]);
     const business = request.agent(app.getHttpServer());
-    await business.post('/api/v1/auth/login').send({ email: ADMIN_A_EMAIL, password: ADMIN_A_PASSWORD });
+    await business
+      .post('/api/v1/auth/login')
+      .send({ email: ADMIN_A_EMAIL, password: ADMIN_A_PASSWORD });
     expect((await business.get(`${H}/overview`)).status).toBe(403);
     expect((await business.get(`/api/v1/attachments/${fileId}`)).status).toBe(404);
     expect((await request(app.getHttpServer()).get(`${H}/documents`)).status).toBe(401);
@@ -1394,17 +1590,32 @@ describe('1to1OS Personal — Health records', () => {
     const companyId = (await owner.get('/api/v1/auth/me')).body.data.company.id as string;
     await new Promise((resolve) => setTimeout(resolve, 200));
     const audits = await withTenant(prisma, companyId, (tx) =>
-      tx.auditLog.findMany({ where: { entityId: fileId }, select: { action: true, newValues: true } }),
+      tx.auditLog.findMany({
+        where: { entityId: fileId },
+        select: { action: true, newValues: true },
+      }),
     );
-    expect(audits.map((a) => a.action).sort()).toEqual(['ATTACHMENT_ACCESSED', 'ATTACHMENT_UPLOADED']);
+    expect(audits.map((a) => a.action).sort()).toEqual([
+      'ATTACHMENT_ACCESSED',
+      'ATTACHMENT_UPLOADED',
+    ]);
     expect(JSON.stringify(audits)).not.toContain('HIV');
     expect(JSON.stringify(audits)).toContain('[sensitive]');
   });
 
   it('moves to the trash, restores, and removes for good — by hand or after 30 days', async () => {
     const me = await healthAgent('health.trash@personal.test');
-    const a = String((await me.post(`${H}/documents`).send({ title: 'Old X-ray', category: 'imaging' })).body.data.id);
-    const b = String((await me.post(`${H}/documents`).send({ title: 'Old prescription', category: 'prescription' })).body.data.id);
+    const a = String(
+      (await me.post(`${H}/documents`).send({ title: 'Old X-ray', category: 'imaging' })).body.data
+        .id,
+    );
+    const b = String(
+      (
+        await me
+          .post(`${H}/documents`)
+          .send({ title: 'Old prescription', category: 'prescription' })
+      ).body.data.id,
+    );
     const pageA = String((await page(me, a)).body.data.id);
     await page(me, b);
     const before = storage.objects.size;
@@ -1433,7 +1644,9 @@ describe('1to1OS Personal — Health records', () => {
     expect((await me.delete(`${H}/documents/${b}`)).status).toBe(204);
     const health = app.get(PersonalHealthService);
     expect(await health.purgeExpired(new Date(Date.now() + 29 * 86_400_000))).toBe(0);
-    expect(await health.purgeExpired(new Date(Date.now() + 31 * 86_400_000))).toBeGreaterThanOrEqual(1);
+    expect(
+      await health.purgeExpired(new Date(Date.now() + 31 * 86_400_000)),
+    ).toBeGreaterThanOrEqual(1);
     expect((await me.get(`${H}/documents?trash=true`)).body.data).toEqual([]);
     expect(storage.objects.size).toBe(before - 2);
   });
@@ -1443,10 +1656,20 @@ describe('1to1OS Personal — My Car odometer', () => {
   const C = '/api/v1/personal/car';
   async function carAgent(email: string) {
     expect(
-      (await post('register-personal', { name: 'Car Person', email, password: 'car-passphrase-1', started_at: Date.now() - 3000, website: '' })).status,
+      (
+        await post('register-personal', {
+          name: 'Car Person',
+          email,
+          password: 'car-passphrase-1',
+          started_at: Date.now() - 3000,
+          website: '',
+        })
+      ).status,
     ).toBe(201);
     const agent = request.agent(app.getHttpServer());
-    const login = await agent.post('/api/v1/auth/login').send({ email, password: 'car-passphrase-1' });
+    const login = await agent
+      .post('/api/v1/auth/login')
+      .send({ email, password: 'car-passphrase-1' });
     const cookies = login.headers['set-cookie'] as unknown as string[];
     const csrf = cookies.map((c) => /ufuq_csrf=([^;]+)/.exec(c)?.[1]).find(Boolean) ?? '';
     return {
@@ -1461,14 +1684,23 @@ describe('1to1OS Personal — My Car odometer', () => {
 
   it('keeps readings in order, learns the average, and handles resets and corrections', async () => {
     const me = await carAgent('car.readings@personal.test');
-    const created = await me.post(`${C}/vehicles`).send({ name: 'Corolla', make: 'Toyota', year: 2021, plate: 'س ق ر 123' });
+    const created = await me
+      .post(`${C}/vehicles`)
+      .send({ name: 'Corolla', make: 'Toyota', year: 2021, plate: 'س ق ر 123' });
     expect(created.status).toBe(201);
     const v = String(created.body.data.id);
-    expect(created.body.data.stats).toMatchObject({ status: 'insufficient', reason: 'no_readings', current_km: null });
+    expect(created.body.data.stats).toMatchObject({
+      status: 'insufficient',
+      reason: 'no_readings',
+      current_km: null,
+    });
     expect((await me.post(`${C}/vehicles`).send({ name: 'Corolla' })).status).toBe(422);
 
-    const add = (body: Record<string, unknown>) => me.post(`${C}/vehicles/${v}/readings`).send(body);
-    expect((await add({ reading_km: 40_000, read_at: daysAgo(30), source: 'photo' })).status).toBe(201);
+    const add = (body: Record<string, unknown>) =>
+      me.post(`${C}/vehicles/${v}/readings`).send(body);
+    expect((await add({ reading_km: 40_000, read_at: daysAgo(30), source: 'photo' })).status).toBe(
+      201,
+    );
     expect((await add({ reading_km: 40_600, read_at: daysAgo(20) })).status).toBe(201);
     let stats = (await me.get(`${C}/vehicles/${v}`)).body.data.stats;
     expect(stats).toMatchObject({ status: 'insufficient', reason: 'need_readings' });
@@ -1478,34 +1710,64 @@ describe('1to1OS Personal — My Car odometer', () => {
     expect(lower.status).toBe(422);
     expect(lower.body.error.fields.reading_km).toEqual(['decreasing']);
     // Above the next reading, when back-dated: refused.
-    expect((await add({ reading_km: 40_700, read_at: daysAgo(25) })).body.error.fields.reading_km).toEqual(['exceeds_next']);
+    expect(
+      (await add({ reading_km: 40_700, read_at: daysAgo(25) })).body.error.fields.reading_km,
+    ).toEqual(['exceeds_next']);
     // A huge jump needs confirming.
     const jump = await add({ reading_km: 90_000, read_at: daysAgo(10) });
     expect(jump.body.error.fields.reading_km).toEqual(['unusual']);
     // In the future: refused.
-    expect((await add({ reading_km: 41_000, read_at: new Date(Date.now() + 86_400_000).toISOString() })).status).toBe(422);
+    expect(
+      (await add({ reading_km: 41_000, read_at: new Date(Date.now() + 86_400_000).toISOString() }))
+        .status,
+    ).toBe(422);
 
     const third = await add({ reading_km: 41_500, read_at: daysAgo(0) });
     expect(third.status).toBe(201);
     expect(third.body.data.since_previous_km).toBe(900);
     const detail = (await me.get(`${C}/vehicles/${v}`)).body.data;
     // 1,500 km over 30 days = 50.0 km/day, 1,522 km a month.
-    expect(detail.stats).toMatchObject({ status: 'ok', current_km: 41_500, daily_km: '50.0', monthly_km: 1522, readings_used: 3, span_days: 30 });
-    expect(detail.readings.map((r: { reading_km: number }) => r.reading_km)).toEqual([41_500, 40_600, 40_000]);
+    expect(detail.stats).toMatchObject({
+      status: 'ok',
+      current_km: 41_500,
+      daily_km: '50.0',
+      monthly_km: 1522,
+      readings_used: 3,
+      span_days: 30,
+    });
+    expect(detail.readings.map((r: { reading_km: number }) => r.reading_km)).toEqual([
+      41_500, 40_600, 40_000,
+    ]);
 
     // A correction is re-checked and marked.
     const second = String(detail.readings[1].id);
-    expect((await me.patch(`${C}/readings/${second}`).send({ reading_km: 42_000 })).body.error.fields.reading_km).toEqual(['exceeds_next']);
+    expect(
+      (await me.patch(`${C}/readings/${second}`).send({ reading_km: 42_000 })).body.error.fields
+        .reading_km,
+    ).toEqual(['exceeds_next']);
     const fixed = await me.patch(`${C}/readings/${second}`).send({ reading_km: 40_550 });
     expect(fixed.body.data).toMatchObject({ reading_km: 40_550, corrected: true });
 
     // A replaced odometer starts a new segment; averages restart there.
-    expect((await add({ reading_km: 5, read_at: daysAgo(40), kind: 'replacement' })).body.error.fields.kind).toEqual(['reset_not_latest']);
-    const swap = await add({ reading_km: 0, read_at: new Date().toISOString(), kind: 'replacement', note: 'cluster replaced' });
+    expect(
+      (await add({ reading_km: 5, read_at: daysAgo(40), kind: 'replacement' })).body.error.fields
+        .kind,
+    ).toEqual(['reset_not_latest']);
+    const swap = await add({
+      reading_km: 0,
+      read_at: new Date().toISOString(),
+      kind: 'replacement',
+      note: 'cluster replaced',
+    });
     expect(swap.status).toBe(201);
     expect(swap.body.data.segment).toBe(2);
     stats = (await me.get(`${C}/vehicles/${v}`)).body.data.stats;
-    expect(stats).toMatchObject({ segment: 2, current_km: 0, status: 'insufficient', reason: 'need_readings' });
+    expect(stats).toMatchObject({
+      segment: 2,
+      current_km: 0,
+      status: 'insufficient',
+      reason: 'need_readings',
+    });
     // While a later reading exists, the reset cannot be removed; on its own, it can.
     expect((await me.delete(`${C}/readings/${String(swap.body.data.id)}`)).status).toBe(204);
     expect((await me.get(`${C}/vehicles/${v}`)).body.data.stats.segment).toBe(1);
@@ -1519,7 +1781,9 @@ describe('1to1OS Personal — My Car odometer', () => {
 
   it('keeps photos and readings private to their account', async () => {
     const owner = await carAgent('car.owner@personal.test');
-    const v = String((await owner.post(`${C}/vehicles`).send({ name: 'Car', current_km: 1000 })).body.data.id);
+    const v = String(
+      (await owner.post(`${C}/vehicles`).send({ name: 'Car', current_km: 1000 })).body.data.id,
+    );
     const reading = String((await owner.get(`${C}/vehicles/${v}`)).body.data.readings[0].id);
     const photo = await owner
       .post('/api/v1/attachments')
@@ -1527,14 +1791,26 @@ describe('1to1OS Personal — My Car odometer', () => {
       .field('related_id', reading)
       .attach('file', SAMPLES.png.bytes, { filename: 'odometer.png', contentType: 'image/png' });
     expect(photo.status).toBe(201);
-    expect((await owner.get(`${C}/vehicles/${v}`)).body.data.readings[0].photo_ids).toEqual([photo.body.data.id]);
+    expect((await owner.get(`${C}/vehicles/${v}`)).body.data.readings[0].photo_ids).toEqual([
+      photo.body.data.id,
+    ]);
 
     const stranger = await carAgent('car.stranger@personal.test');
     expect((await stranger.get(`${C}/vehicles/${v}`)).status).toBe(404);
-    expect((await stranger.post(`${C}/vehicles/${v}/readings`).send({ reading_km: 2000, read_at: daysAgo(0) })).status).toBe(404);
-    expect((await stranger.get(`/api/v1/attachments/${String(photo.body.data.id)}`)).status).toBe(404);
+    expect(
+      (
+        await stranger
+          .post(`${C}/vehicles/${v}/readings`)
+          .send({ reading_km: 2000, read_at: daysAgo(0) })
+      ).status,
+    ).toBe(404);
+    expect((await stranger.get(`/api/v1/attachments/${String(photo.body.data.id)}`)).status).toBe(
+      404,
+    );
     const business = request.agent(app.getHttpServer());
-    await business.post('/api/v1/auth/login').send({ email: ADMIN_A_EMAIL, password: ADMIN_A_PASSWORD });
+    await business
+      .post('/api/v1/auth/login')
+      .send({ email: ADMIN_A_EMAIL, password: ADMIN_A_PASSWORD });
     expect((await business.get(`${C}/vehicles`)).status).toBe(403);
     expect((await request(app.getHttpServer()).get(`${C}/vehicles`)).status).toBe(401);
 

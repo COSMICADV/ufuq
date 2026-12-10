@@ -5,8 +5,21 @@ import type { Locale, Translator } from '@ufuq/i18n';
 import { useCallback, useState } from 'react';
 
 import { ApiError } from '../../lib/api-client';
-import { CLINICAL_ROLES, loadMedicalMe, loadStaff, PERMISSION_GROUPS, saveStaff } from '../../lib/medical';
-import type { ClinicalRole, Grant, MedicalPermission, MedicalScope, StaffList, StaffMember } from '../../lib/medical';
+import {
+  CLINICAL_ROLES,
+  loadMedicalMe,
+  loadStaff,
+  PERMISSION_GROUPS,
+  saveStaff,
+} from '../../lib/medical';
+import type {
+  ClinicalRole,
+  Grant,
+  MedicalPermission,
+  MedicalScope,
+  StaffList,
+  StaffMember,
+} from '../../lib/medical';
 import { Badge, Button, Card, DataTable, Field, Input, Modal, Select } from '../design-system';
 import { Cell, ErrorState, LoadingState, Ltr } from '../settings/screen-states';
 import { useResource } from '../settings/use-resource';
@@ -28,17 +41,32 @@ export function MedicalTeam({ locale }: { readonly locale: Locale }): React.JSX.
   const t = createTranslator(locale);
   const loadMe = useCallback((signal: AbortSignal) => loadMedicalMe(locale, signal), [locale]);
   const me = useResource(loadMe);
-  const allowed = me.state.status === 'ready' && me.state.value.enabled && me.state.value.permissions['staff.manage'] !== undefined;
-  const load = useCallback((signal: AbortSignal) => (allowed ? loadStaff(locale, signal) : Promise.resolve(null)), [allowed, locale]);
+  const allowed =
+    me.state.status === 'ready' &&
+    me.state.value.enabled &&
+    me.state.value.permissions['staff.manage'] !== undefined;
+  const load = useCallback(
+    (signal: AbortSignal) => (allowed ? loadStaff(locale, signal) : Promise.resolve(null)),
+    [allowed, locale],
+  );
   const staff = useResource(load);
   const [editing, setEditing] = useState<StaffMember | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const title = t('medical.team.title');
   const crumbs = [{ label: title }];
 
-  if (me.state.status === 'loading') return <MedicalPage t={t} crumbs={crumbs} title={title}><LoadingState t={t} rows={6} /></MedicalPage>;
+  if (me.state.status === 'loading')
+    return (
+      <MedicalPage t={t} crumbs={crumbs} title={title}>
+        <LoadingState t={t} rows={6} />
+      </MedicalPage>
+    );
   if (me.state.status === 'error') {
-    return <MedicalPage t={t} crumbs={crumbs} title={title}><ErrorState t={t} error={me.state.error} onRetry={me.reload} /></MedicalPage>;
+    return (
+      <MedicalPage t={t} crumbs={crumbs} title={title}>
+        <ErrorState t={t} error={me.state.error} onRetry={me.reload} />
+      </MedicalPage>
+    );
   }
   if (!allowed) {
     return (
@@ -53,7 +81,11 @@ export function MedicalTeam({ locale }: { readonly locale: Locale }): React.JSX.
 
   return (
     <MedicalPage t={t} crumbs={crumbs} title={title} description={t('medical.team.help')}>
-      {notice ? <p className="medical-notice" role="status">{notice}</p> : null}
+      {notice ? (
+        <p className="medical-notice" role="status">
+          {notice}
+        </p>
+      ) : null}
       <p className="medical-callout">{t('medical.team.default_rule')}</p>
       {staff.state.status === 'loading' ? (
         <LoadingState t={t} rows={6} />
@@ -62,14 +94,24 @@ export function MedicalTeam({ locale }: { readonly locale: Locale }): React.JSX.
       ) : list ? (
         <Card className="employees-table medical-table">
           <DataTable
-            headers={[t('medical.team.employee'), t('medical.team.role'), t('medical.team.access'), '']}
+            headers={[
+              t('medical.team.employee'),
+              t('medical.team.role'),
+              t('medical.team.access'),
+              '',
+            ]}
             rows={list.staff.map((member) => [
               <Cell key="name" label={t('medical.team.employee')}>
                 <span className="person">
-                  <span className="avatar" aria-hidden="true">{member.name.slice(0, 1)}</span>
+                  <span className="avatar" aria-hidden="true">
+                    {member.name.slice(0, 1)}
+                  </span>
                   <span>
                     {member.name}
-                    <small className="medical-muted"> <Ltr>{member.employee_code}</Ltr></small>
+                    <small className="medical-muted">
+                      {' '}
+                      <Ltr>{member.employee_code}</Ltr>
+                    </small>
                   </span>
                 </span>
               </Cell>,
@@ -77,7 +119,9 @@ export function MedicalTeam({ locale }: { readonly locale: Locale }): React.JSX.
                 {member.clinical_role ? (
                   <span>
                     {t(`medical.role.${member.clinical_role}`)}
-                    {member.specialty ? <span className="medical-muted"> · {member.specialty}</span> : null}
+                    {member.specialty ? (
+                      <span className="medical-muted"> · {member.specialty}</span>
+                    ) : null}
                   </span>
                 ) : member.is_admin ? (
                   <Badge tone="info">{t('medical.team.admin')}</Badge>
@@ -99,7 +143,9 @@ export function MedicalTeam({ locale }: { readonly locale: Locale }): React.JSX.
           />
         </Card>
       ) : null}
-      {me.state.value.permissions['categories.manage'] ? <DocumentCategories locale={locale} /> : null}
+      {me.state.value.permissions['categories.manage'] ? (
+        <DocumentCategories locale={locale} />
+      ) : null}
       {editing && list ? (
         <StaffDialog
           locale={locale}
@@ -206,7 +252,11 @@ function StaffDialog({
           </Field>
           {role ? (
             <Field label={t('medical.team.specialty')}>
-              <Input value={specialty} maxLength={80} onChange={(e) => setSpecialty(e.target.value)} />
+              <Input
+                value={specialty}
+                maxLength={80}
+                onChange={(e) => setSpecialty(e.target.value)}
+              />
             </Field>
           ) : null}
         </div>
@@ -221,9 +271,7 @@ function StaffDialog({
                     const locked = key === 'staff.manage' && !canGrantStaff;
                     return (
                       <label key={key} className="medical-matrix__row">
-                        <span>
-                          {t(`medical.permission.${key.replace('.', '_')}`)}
-                        </span>
+                        <span>{t(`medical.permission.${key.replace('.', '_')}`)}</span>
                         <Select
                           value={grants.get(key) ?? ''}
                           disabled={locked}
@@ -245,7 +293,11 @@ function StaffDialog({
         ) : (
           <p className="medical-note">{t('medical.team.remove_help')}</p>
         )}
-        {error ? <p className="medical-form__error" role="alert">{error}</p> : null}
+        {error ? (
+          <p className="medical-form__error" role="alert">
+            {error}
+          </p>
+        ) : null}
       </div>
     </Modal>
   );

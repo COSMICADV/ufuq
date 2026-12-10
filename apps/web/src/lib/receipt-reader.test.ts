@@ -57,7 +57,14 @@ Vitamin C   92.50`);
 
   it('returns nothing it cannot read', () => {
     const r = readReceipt('~~~ ### ~~~');
-    expect(r).toMatchObject({ merchant: null, date: null, total: null, tax: null, currency: null, categoryKey: null });
+    expect(r).toMatchObject({
+      merchant: null,
+      date: null,
+      total: null,
+      tax: null,
+      currency: null,
+      categoryKey: null,
+    });
   });
 });
 

@@ -44,9 +44,12 @@ export interface HealthOverview {
 /** A date-only value (`2026-11-15`) for display, in the person's language. */
 export function documentDay(day: string, locale: string): string {
   const tag = locale === 'ar' ? 'ar-EG-u-nu-latn' : locale;
-  return new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(
-    new Date(`${day}T00:00:00Z`),
-  );
+  return new Intl.DateTimeFormat(tag, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${day}T00:00:00Z`));
 }
 
 export function todayInput(date = new Date()): string {

@@ -125,7 +125,10 @@ const navigation = [
 const MEDICAL_NAV = [
   ['queue', 'M4 5h16M4 12h10M4 19h7M17 14l3 3-3 3M14 17h6'],
   ['patients', 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21v-1a6 6 0 0 1 9-5.2M18 14v7M14.5 17.5h7'],
-  ['medical-team', 'M6 3v5a4 4 0 0 0 8 0V3M10 12v3a5 5 0 0 0 10 0v-2M20 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4'],
+  [
+    'medical-team',
+    'M6 3v5a4 4 0 0 0 8 0V3M10 12v3a5 5 0 0 0 10 0v-2M20 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
+  ],
 ] as const;
 
 /** The catalogue key (`shell.nav.*`) of each section's label. */
@@ -347,7 +350,9 @@ export function ProductShell({
               <FreehandIcon name="building" size={20} />
             )}
           </span>
-          <span>{identity ? displayName(identity, locale) : (ready?.companyName ?? t('shell.tagline'))}</span>
+          <span>
+            {identity ? displayName(identity, locale) : (ready?.companyName ?? t('shell.tagline'))}
+          </span>
         </p>
       </aside>
       <div className="product-workspace">

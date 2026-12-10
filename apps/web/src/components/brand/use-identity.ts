@@ -33,10 +33,17 @@ export function useIdentity(locale: Locale, enabled = true): Identity | null {
 }
 
 /** An object URL for the logo (or its thermal copy), released when it changes. */
-export function useLogoUrl(locale: Locale, identity: Identity | null, variant: 'main' | 'thermal' = 'main'): string | null {
+export function useLogoUrl(
+  locale: Locale,
+  identity: Identity | null,
+  variant: 'main' | 'thermal' = 'main',
+): string | null {
   const [url, setUrl] = useState<string | null>(null);
   const version = identity?.logo?.version ?? null;
-  const available = variant === 'thermal' ? identity?.logo?.has_thermal === true : (identity?.logo ?? null) !== null;
+  const available =
+    variant === 'thermal'
+      ? identity?.logo?.has_thermal === true
+      : (identity?.logo ?? null) !== null;
   useEffect(() => {
     if (version === null || !available) {
       setUrl(null);

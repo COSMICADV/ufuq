@@ -211,7 +211,9 @@ export function OwnerRequests({ locale }: { readonly locale: Locale }): React.JS
           <dd>
             {row.business_activity
               ? `${t(`activity.${row.business_activity}.name`)}${
-                  row.business_subtype ? ` — ${t(`activity.subtype.${row.business_subtype}.name`)}` : ''
+                  row.business_subtype
+                    ? ` — ${t(`activity.subtype.${row.business_subtype}.name`)}`
+                    : ''
                 }`
               : '—'}
           </dd>
@@ -370,13 +372,17 @@ export function OwnerRequests({ locale }: { readonly locale: Locale }): React.JS
                 className={tab === name ? 'is-active' : ''}
                 onClick={() => setTab(name)}
               >
-                {t(name === 'requests' ? 'owner_billing.tab_requests' : 'owner_billing.tab_billing')}
+                {t(
+                  name === 'requests' ? 'owner_billing.tab_requests' : 'owner_billing.tab_billing',
+                )}
               </button>
             ))}
           </div>
         ) : null}
 
-        {state === 'ready' && tab === 'billing' ? <OwnerBilling locale={locale} ownerKey={key} /> : null}
+        {state === 'ready' && tab === 'billing' ? (
+          <OwnerBilling locale={locale} ownerKey={key} />
+        ) : null}
 
         {state === 'ready' && tab === 'requests' ? (
           <>

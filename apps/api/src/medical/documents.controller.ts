@@ -1,4 +1,16 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import type { Locale } from '@ufuq/i18n';
 
 import type { AuthContext } from '../auth/auth-context.js';
@@ -10,7 +22,13 @@ import type { RequestOrigin } from '../common/request-context.js';
 import { RequestLocale } from '../common/request-locale.js';
 
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- NestJS reads DTO classes via emitDecoratorMetadata at runtime; `import type` would erase them from `design:paramtypes`.
-import { CategoryDto, CreateDocumentDto, ListDocumentsQueryDto, UpdateCategoryDto, UpdateDocumentDto } from './documents.dto.js';
+import {
+  CategoryDto,
+  CreateDocumentDto,
+  ListDocumentsQueryDto,
+  UpdateCategoryDto,
+  UpdateDocumentDto,
+} from './documents.dto.js';
 import { DocumentsService } from './documents.service.js';
 import type { CategoryPayload, DocumentListPayload, DocumentPayload } from './documents.service.js';
 
@@ -26,7 +44,10 @@ export class DocumentsController {
   constructor(@Inject(DocumentsService) private readonly documents: DocumentsService) {}
 
   @Get('document-categories')
-  async categories(@CurrentUser() ctx: AuthContext, @RequestLocale() locale: Locale): Promise<SingleResponse<CategoryPayload[]>> {
+  async categories(
+    @CurrentUser() ctx: AuthContext,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<CategoryPayload[]>> {
     return single(await this.documents.categories(ctx), { locale });
   }
 
@@ -59,7 +80,10 @@ export class DocumentsController {
     @RequestLocale() locale: Locale,
   ): Promise<SingleResponse<DocumentListPayload>> {
     return single(
-      await this.documents.list(ctx, id, { ...(query.kind ? { kind: query.kind } : {}), archived: query.archived === 'true' }),
+      await this.documents.list(ctx, id, {
+        ...(query.kind ? { kind: query.kind } : {}),
+        archived: query.archived === 'true',
+      }),
       { locale },
     );
   }
@@ -119,7 +143,11 @@ export class DocumentsController {
 
   @Delete('documents/:id')
   @HttpCode(204)
-  async remove(@CurrentUser() ctx: AuthContext, @Param('id', uuid) id: string, @RequestContext() origin: RequestOrigin): Promise<void> {
+  async remove(
+    @CurrentUser() ctx: AuthContext,
+    @Param('id', uuid) id: string,
+    @RequestContext() origin: RequestOrigin,
+  ): Promise<void> {
     await this.documents.remove(ctx, id, origin);
   }
 }

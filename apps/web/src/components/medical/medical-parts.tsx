@@ -35,7 +35,9 @@ export function personLabel(t: Translator, person: PersonRef): string {
   return detail ? `${person.name} — ${detail}` : person.name;
 }
 
-const STATUS_TONE: Readonly<Record<VisitStatus, 'info' | 'warning' | 'success' | 'cancelled' | 'wfh' | 'danger'>> = {
+const STATUS_TONE: Readonly<
+  Record<VisitStatus, 'info' | 'warning' | 'success' | 'cancelled' | 'wfh' | 'danger'>
+> = {
   scheduled: 'info',
   waiting: 'wfh',
   in_progress: 'warning',
@@ -44,7 +46,13 @@ const STATUS_TONE: Readonly<Record<VisitStatus, 'info' | 'warning' | 'success' |
   no_show: 'danger',
 };
 
-export function VisitStatusBadge({ t, status }: { readonly t: Translator; readonly status: VisitStatus }): React.JSX.Element {
+export function VisitStatusBadge({
+  t,
+  status,
+}: {
+  readonly t: Translator;
+  readonly status: VisitStatus;
+}): React.JSX.Element {
   return <Badge tone={STATUS_TONE[status]}>{t(`medical.visit_status.${status}`)}</Badge>;
 }
 
@@ -95,7 +103,13 @@ export function MedicalPage({
 }
 
 /** A company that is not medical, or a user with no medical grant. */
-export function MedicalUnavailable({ t, reason }: { readonly t: Translator; readonly reason: 'disabled' | 'forbidden' }): React.JSX.Element {
+export function MedicalUnavailable({
+  t,
+  reason,
+}: {
+  readonly t: Translator;
+  readonly reason: 'disabled' | 'forbidden';
+}): React.JSX.Element {
   return (
     <EmptyState
       title={t(`medical.unavailable.${reason}_title`)}

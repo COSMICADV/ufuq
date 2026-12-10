@@ -21,7 +21,10 @@ export class HealthDocumentAttachmentPolicy implements AttachmentPolicy {
 
   async canView(tx: TenantClient, ctx: AuthContext, documentId: string): Promise<boolean> {
     if (!ctx.permissions.has('personal.health')) return false;
-    const row = await tx.healthDocument.findFirst({ where: { id: documentId }, select: { id: true } });
+    const row = await tx.healthDocument.findFirst({
+      where: { id: documentId },
+      select: { id: true },
+    });
     return row !== null;
   }
 

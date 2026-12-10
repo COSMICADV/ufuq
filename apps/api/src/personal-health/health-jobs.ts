@@ -37,7 +37,8 @@ export class PersonalHealthScheduler implements OnModuleInit, OnModuleDestroy {
       HEALTH_QUEUE,
       async () => {
         const removed = await this.health.purgeExpired();
-        if (removed > 0) this.logger.log(`Health trash purge removed ${String(removed)} document(s)`);
+        if (removed > 0)
+          this.logger.log(`Health trash purge removed ${String(removed)} document(s)`);
       },
       { connection },
     );

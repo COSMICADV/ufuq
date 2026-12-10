@@ -1,6 +1,17 @@
 /** `/personal/car` request shapes. Kilometres are whole numbers. */
 
-import { IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsDateString,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 
 import { NoControlCharacters, NumericInput, TrimmedText } from '../company-structure/validation.js';
 

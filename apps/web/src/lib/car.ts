@@ -11,7 +11,10 @@ export interface CarStats {
   readonly monthly_km: number | null;
   readonly readings_used: number;
   readonly span_days: number;
-  readonly trend: { readonly recent_daily_km: string; readonly direction: 'up' | 'down' | 'steady' } | null;
+  readonly trend: {
+    readonly recent_daily_km: string;
+    readonly direction: 'up' | 'down' | 'steady';
+  } | null;
   readonly segment: number;
 }
 
@@ -48,7 +51,11 @@ export const MIN_SPAN_DAYS = 7;
 
 export function dayTime(iso: string, locale: string): string {
   const tag = locale === 'ar' ? 'ar-EG-u-nu-latn' : locale;
-  return new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(
-    new Date(iso),
-  );
+  return new Intl.DateTimeFormat(tag, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(iso));
 }

@@ -1,4 +1,17 @@
-import { Body, Controller, Get, Headers, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import type { Request } from 'express';
 import type { Locale } from '@ufuq/i18n';
 
@@ -12,7 +25,13 @@ import { RequestLocale } from '../common/request-locale.js';
 import { OwnerKeyGuard } from '../owner/owner-key.guard.js';
 
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- NestJS reads DTO classes via emitDecoratorMetadata at runtime; `import type` would erase them from `design:paramtypes`.
-import { AssignSubscriptionDto, CheckoutDto, ManualPaymentDto, PlanDto, SwitchPlanDto } from './billing.dto.js';
+import {
+  AssignSubscriptionDto,
+  CheckoutDto,
+  ManualPaymentDto,
+  PlanDto,
+  SwitchPlanDto,
+} from './billing.dto.js';
 import { BillingService } from './billing.service.js';
 import { OwnerBillingService } from './owner-billing.service.js';
 
@@ -27,7 +46,10 @@ export class BillingController {
   }
 
   @Get()
-  async summary(@CurrentUser() ctx: AuthContext, @RequestLocale() locale: Locale): Promise<unknown> {
+  async summary(
+    @CurrentUser() ctx: AuthContext,
+    @RequestLocale() locale: Locale,
+  ): Promise<unknown> {
     return single(await this.billing.summary(ctx), { locale });
   }
 
@@ -72,7 +94,12 @@ export class PublicPlansController {
   @Get()
   async plans(@RequestLocale() locale: Locale): Promise<unknown> {
     const rows = await this.billing.publicPlans();
-    return collection(rows, rows.length, { page: 1, perPage: Math.max(1, rows.length) }, { locale });
+    return collection(
+      rows,
+      rows.length,
+      { page: 1, perPage: Math.max(1, rows.length) },
+      { locale },
+    );
   }
 }
 
@@ -89,7 +116,10 @@ export class PaymobWebhookController {
   @Post('webhook')
   @HttpCode(200)
   async webhook(@Body() body: unknown, @Query('hmac') hmac: string | undefined): Promise<unknown> {
-    return { received: true, result: await this.billing.handleCallback(body, typeof hmac === 'string' ? hmac : '') };
+    return {
+      received: true,
+      result: await this.billing.handleCallback(body, typeof hmac === 'string' ? hmac : ''),
+    };
   }
 }
 
@@ -104,8 +134,14 @@ export class XpayWebhookController {
 
   @Post('webhook')
   @HttpCode(200)
-  async webhook(@Req() request: Request & { rawBody?: Buffer }, @Headers('xpay-signature') signature: string | undefined): Promise<unknown> {
-    return { received: true, result: await this.billing.handleXpayWebhook(request.rawBody, signature) };
+  async webhook(
+    @Req() request: Request & { rawBody?: Buffer },
+    @Headers('xpay-signature') signature: string | undefined,
+  ): Promise<unknown> {
+    return {
+      received: true,
+      result: await this.billing.handleXpayWebhook(request.rawBody, signature),
+    };
   }
 }
 
@@ -119,7 +155,12 @@ export class OwnerBillingController {
   @Get('plans')
   async plans(@RequestLocale() locale: Locale): Promise<unknown> {
     const rows = await this.owner.listPlans();
-    return collection(rows, rows.length, { page: 1, perPage: Math.max(1, rows.length) }, { locale });
+    return collection(
+      rows,
+      rows.length,
+      { page: 1, perPage: Math.max(1, rows.length) },
+      { locale },
+    );
   }
 
   @Post('plans')
@@ -140,7 +181,12 @@ export class OwnerBillingController {
   @Get('subscriptions')
   async subscriptions(@RequestLocale() locale: Locale): Promise<unknown> {
     const rows = await this.owner.listSubscriptions();
-    return collection(rows, rows.length, { page: 1, perPage: Math.max(1, rows.length) }, { locale });
+    return collection(
+      rows,
+      rows.length,
+      { page: 1, perPage: Math.max(1, rows.length) },
+      { locale },
+    );
   }
 
   @Post('subscriptions/:companyId')
@@ -154,9 +200,17 @@ export class OwnerBillingController {
   }
 
   @Get('subscriptions/:companyId/payments')
-  async payments(@Param('companyId', new ParseUUIDPipe()) companyId: string, @RequestLocale() locale: Locale): Promise<unknown> {
+  async payments(
+    @Param('companyId', new ParseUUIDPipe()) companyId: string,
+    @RequestLocale() locale: Locale,
+  ): Promise<unknown> {
     const rows = await this.owner.payments(companyId);
-    return collection(rows, rows.length, { page: 1, perPage: Math.max(1, rows.length) }, { locale });
+    return collection(
+      rows,
+      rows.length,
+      { page: 1, perPage: Math.max(1, rows.length) },
+      { locale },
+    );
   }
 
   @Post('subscriptions/:companyId/payments')

@@ -20,7 +20,14 @@ import {
   updateDocument,
   uploadDocumentPage,
 } from '../../lib/medical';
-import type { DocumentCategory, DocumentKind, DocumentPage, MedicalDocument, PatientDetail, Visit } from '../../lib/medical';
+import type {
+  DocumentCategory,
+  DocumentKind,
+  DocumentPage,
+  MedicalDocument,
+  PatientDetail,
+  Visit,
+} from '../../lib/medical';
 import { Badge, Button, Card, Field, Input, Modal, Select, Textarea } from '../design-system';
 import { ErrorState, LoadingState, Ltr } from '../settings/screen-states';
 import { useResource } from '../settings/use-resource';
@@ -29,7 +36,12 @@ import { day, when } from './medical-parts';
 
 export function categoryLabel(t: Translator, locale: Locale, category: DocumentCategory): string {
   if (!category.custom) return t(`medical.category.${category.id}`);
-  return (locale === 'ar' ? category.name_ar : category.name_en) ?? category.name_en ?? category.name_ar ?? '';
+  return (
+    (locale === 'ar' ? category.name_ar : category.name_en) ??
+    category.name_en ??
+    category.name_ar ??
+    ''
+  );
 }
 
 function today(): string {
@@ -39,7 +51,15 @@ function today(): string {
 }
 
 /** A page thumbnail: images are drawn from their private bytes; PDFs show a document mark. */
-function PageThumb({ locale, page, onOpen }: { readonly locale: Locale; readonly page: DocumentPage; readonly onOpen: () => void }): React.JSX.Element {
+function PageThumb({
+  locale,
+  page,
+  onOpen,
+}: {
+  readonly locale: Locale;
+  readonly page: DocumentPage;
+  readonly onOpen: () => void;
+}): React.JSX.Element {
   const t = createTranslator(locale);
   const [url, setUrl] = useState<string | null>(null);
   const image = page.mime_type.startsWith('image/');
@@ -61,22 +81,46 @@ function PageThumb({ locale, page, onOpen }: { readonly locale: Locale; readonly
     };
   }, [locale, page.id, image]);
   return (
-    <button type="button" className="doc-thumb" onClick={onOpen} aria-label={t('medical.doc.open_page')}>
-      {image ? url ? <img src={url} alt="" /> : <span className="doc-thumb__wait" /> : <span className="doc-thumb__pdf">PDF</span>}
+    <button
+      type="button"
+      className="doc-thumb"
+      onClick={onOpen}
+      aria-label={t('medical.doc.open_page')}
+    >
+      {image ? (
+        url ? (
+          <img src={url} alt="" />
+        ) : (
+          <span className="doc-thumb__wait" />
+        )
+      ) : (
+        <span className="doc-thumb__pdf">PDF</span>
+      )}
     </button>
   );
 }
 
 /** Opens a page in a private preview (images) or a new tab (PDF), from its bytes. */
-function PagePreview({ locale, page, onClose }: { readonly locale: Locale; readonly page: DocumentPage; readonly onClose: () => void }): React.JSX.Element {
+function PagePreview({
+  locale,
+  page,
+  onClose,
+}: {
+  readonly locale: Locale;
+  readonly page: DocumentPage;
+  readonly onClose: () => void;
+}): React.JSX.Element {
   const t = createTranslator(locale);
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let made: string | null = null;
-    pageBlob(locale, page.id).then((blob) => {
-      made = URL.createObjectURL(blob);
-      setUrl(made);
-    }, () => setUrl(null));
+    pageBlob(locale, page.id).then(
+      (blob) => {
+        made = URL.createObjectURL(blob);
+        setUrl(made);
+      },
+      () => setUrl(null),
+    );
     return () => {
       if (made) URL.revokeObjectURL(made);
     };
@@ -124,7 +168,9 @@ function DocumentDialog({
   const t = createTranslator(locale);
   const input = useRef<HTMLInputElement>(null);
   // Uploading may file any category; editing may only move to a kind the editor can see.
-  const usable = categories.filter((c) => !c.archived && (document === null || kinds.includes(c.kind)));
+  const usable = categories.filter(
+    (c) => !c.archived && (document === null || kinds.includes(c.kind)),
+  );
   const [categoryId, setCategoryId] = useState(document?.category.id ?? usable[0]?.id ?? '');
   const category = categories.find((c) => c.id === categoryId) ?? null;
   const [title, setTitle] = useState(document?.title ?? '');
@@ -145,7 +191,11 @@ function DocumentDialog({
       if (next.length >= MAX_PAGES) break;
       next.push({
         file,
-        error: !PAGE_TYPES.includes(file.type) ? t('medical.doc.error_type') : file.size > MAX_PAGE_BYTES ? t('medical.doc.error_size') : null,
+        error: !PAGE_TYPES.includes(file.type)
+          ? t('medical.doc.error_type')
+          : file.size > MAX_PAGE_BYTES
+            ? t('medical.doc.error_size')
+            : null,
       });
     }
     setFiles(next);
@@ -177,10 +227,15 @@ function DocumentDialog({
       };
       const saved = document
         ? await updateDocument(locale, document.id, body)
-        : await createDocument(locale, patient.id, { ...body, patient_file_number: patient.file_number });
+        : await createDocument(locale, patient.id, {
+            ...body,
+            patient_file_number: patient.file_number,
+          });
       const failed: string[] = [];
       for (const [index, chosen] of good.entries()) {
-        setProgress(t('medical.doc.uploading', { done: String(index + 1), total: String(good.length) }));
+        setProgress(
+          t('medical.doc.uploading', { done: String(index + 1), total: String(good.length) }),
+        );
         try {
           await uploadDocumentPage(locale, saved.id, chosen.file, chosen.file.name);
         } catch {
@@ -239,7 +294,11 @@ function DocumentDialog({
         </p>
         <div className="medical-form__row">
           <Field label={t('medical.doc.category')} required>
-            <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} disabled={busy}>
+            <Select
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+              disabled={busy}
+            >
               {(['document', 'lab', 'imaging'] as const).map((kind) =>
                 byKind(kind).length === 0 ? null : (
                   <optgroup key={kind} label={t(`medical.doc.kind.${kind}`)}>
@@ -254,7 +313,13 @@ function DocumentDialog({
             </Select>
           </Field>
           <Field label={t('medical.doc.date')}>
-            <Input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} disabled={busy} />
+            <Input
+              type="date"
+              value={date}
+              max={today()}
+              onChange={(e) => setDate(e.target.value)}
+              disabled={busy}
+            />
           </Field>
         </div>
         <Field label={t('medical.doc.title')} required>
@@ -282,7 +347,13 @@ function DocumentDialog({
           </Field>
         ) : null}
         <Field label={t('medical.doc.notes')}>
-          <Textarea value={notes} rows={2} maxLength={2000} onChange={(e) => setNotes(e.target.value)} disabled={busy} />
+          <Textarea
+            value={notes}
+            rows={2}
+            maxLength={2000}
+            onChange={(e) => setNotes(e.target.value)}
+            disabled={busy}
+          />
         </Field>
         <div>
           <input
@@ -297,8 +368,15 @@ function DocumentDialog({
             }}
           />
           <div className="doc-files__head">
-            <span className="brand-label">{t(document ? 'medical.doc.add_pages' : 'medical.doc.pages')}</span>
-            <Button variant="secondary" size="sm" onClick={() => input.current?.click()} disabled={busy || files.length >= MAX_PAGES}>
+            <span className="brand-label">
+              {t(document ? 'medical.doc.add_pages' : 'medical.doc.pages')}
+            </span>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => input.current?.click()}
+              disabled={busy || files.length >= MAX_PAGES}
+            >
               {t('medical.doc.choose_files')}
             </Button>
           </div>
@@ -309,7 +387,12 @@ function DocumentDialog({
                 <li key={`${f.file.name}-${String(i)}`} data-error={f.error ? 'true' : undefined}>
                   <span className="doc-files__name">{f.file.name}</span>
                   {f.error ? <span className="doc-files__error">{f.error}</span> : null}
-                  <Button variant="ghost" size="sm" onClick={() => setFiles(files.filter((_, j) => j !== i))} disabled={busy}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setFiles(files.filter((_, j) => j !== i))}
+                    disabled={busy}
+                  >
                     {t('medical.doc.remove_file')}
                   </Button>
                 </li>
@@ -389,15 +472,31 @@ export function PatientDocuments({
       ) : null}
       {value && value.kinds.length > 1 ? (
         <div className="medical-toggles doc-filters" role="group" aria-label={t('medical.filters')}>
-          <button type="button" className="medical-chip" aria-pressed={kind === null} onClick={() => setKind(null)}>
+          <button
+            type="button"
+            className="medical-chip"
+            aria-pressed={kind === null}
+            onClick={() => setKind(null)}
+          >
             {t('medical.doc.all')}
           </button>
           {value.kinds.map((k) => (
-            <button key={k} type="button" className="medical-chip" aria-pressed={kind === k} onClick={() => setKind(k)}>
+            <button
+              key={k}
+              type="button"
+              className="medical-chip"
+              aria-pressed={kind === k}
+              onClick={() => setKind(k)}
+            >
               {t(`medical.doc.kind.${k}`)}
             </button>
           ))}
-          <button type="button" className="medical-chip" aria-pressed={archived} onClick={() => setArchived(!archived)}>
+          <button
+            type="button"
+            className="medical-chip"
+            aria-pressed={archived}
+            onClick={() => setArchived(!archived)}
+          >
             {t('medical.archived')}
           </button>
         </div>
@@ -409,7 +508,9 @@ export function PatientDocuments({
       ) : value && value.kinds.length === 0 ? (
         <p className="medical-muted">{t('medical.doc.upload_only')}</p>
       ) : !value || value.documents.length === 0 ? (
-        <p className="medical-muted">{t(archived ? 'medical.doc.none_archived' : 'medical.doc.none')}</p>
+        <p className="medical-muted">
+          {t(archived ? 'medical.doc.none_archived' : 'medical.doc.none')}
+        </p>
       ) : (
         <ul className="doc-list">
           {value.documents.map((d) => (
@@ -418,11 +519,23 @@ export function PatientDocuments({
                 <div>
                   <strong>{d.title}</strong>
                   <span className="doc-list__meta">
-                    <Badge tone={d.category.kind === 'imaging' ? 'info' : d.category.kind === 'lab' ? 'warning' : 'wfh'}>
+                    <Badge
+                      tone={
+                        d.category.kind === 'imaging'
+                          ? 'info'
+                          : d.category.kind === 'lab'
+                            ? 'warning'
+                            : 'wfh'
+                      }
+                    >
                       {categoryLabel(t, locale, d.category)}
                     </Badge>
                     {d.document_date ? <span>{day(d.document_date, locale)}</span> : null}
-                    {d.visit ? <span>{t('medical.doc.from_visit', { when: when(d.visit.visit_at, locale) })}</span> : null}
+                    {d.visit ? (
+                      <span>
+                        {t('medical.doc.from_visit', { when: when(d.visit.visit_at, locale) })}
+                      </span>
+                    ) : null}
                     <span>{t('medical.doc.by', { name: d.created_by })}</span>
                   </span>
                 </div>
@@ -436,7 +549,12 @@ export function PatientDocuments({
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => void act(() => setDocumentArchived(locale, d.id, !d.archived), d.archived ? 'medical.doc.restored' : 'medical.doc.archived')}
+                      onClick={() =>
+                        void act(
+                          () => setDocumentArchived(locale, d.id, !d.archived),
+                          d.archived ? 'medical.doc.restored' : 'medical.doc.archived',
+                        )
+                      }
                     >
                       {t(d.archived ? 'medical.restore' : 'medical.doc.archive')}
                     </Button>
@@ -451,9 +569,16 @@ export function PatientDocuments({
               {d.notes ? <p className="medical-pre doc-list__notes">{d.notes}</p> : null}
               <div className="doc-thumbs">
                 {d.pages.map((page) => (
-                  <PageThumb key={page.id} locale={locale} page={page} onOpen={() => setPreview(page)} />
+                  <PageThumb
+                    key={page.id}
+                    locale={locale}
+                    page={page}
+                    onOpen={() => setPreview(page)}
+                  />
                 ))}
-                {d.pages.length === 0 ? <span className="medical-muted">{t('medical.doc.no_pages')}</span> : null}
+                {d.pages.length === 0 ? (
+                  <span className="medical-muted">{t('medical.doc.no_pages')}</span>
+                ) : null}
               </div>
             </li>
           ))}
@@ -475,7 +600,9 @@ export function PatientDocuments({
           }}
         />
       ) : null}
-      {preview ? <PagePreview locale={locale} page={preview} onClose={() => setPreview(null)} /> : null}
+      {preview ? (
+        <PagePreview locale={locale} page={preview} onClose={() => setPreview(null)} />
+      ) : null}
       {confirm ? (
         <Modal
           open

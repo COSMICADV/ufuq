@@ -36,10 +36,17 @@ export function CarScreen({ locale }: { readonly locale: Locale }): React.JSX.El
   const [selected, setSelected] = useState<string | null>(null);
   const [detail, setDetail] = useState<Vehicle | null>(null);
   const [failed, setFailed] = useState(false);
-  const [vehicleForm, setVehicleForm] = useState<{ editing: Vehicle | null; draft: VehicleDraft } | null>(null);
+  const [vehicleForm, setVehicleForm] = useState<{
+    editing: Vehicle | null;
+    draft: VehicleDraft;
+  } | null>(null);
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [readingDialog, setReadingDialog] = useState<{ open: boolean; editing: OdometerReading | null; camera: boolean }>({
+  const [readingDialog, setReadingDialog] = useState<{
+    open: boolean;
+    editing: OdometerReading | null;
+    camera: boolean;
+  }>({
     open: false,
     editing: null,
     camera: false,
@@ -107,17 +114,28 @@ export function CarScreen({ locale }: { readonly locale: Locale }): React.JSX.El
         ...(d.year ? { year: Number(d.year) } : {}),
       };
       const saved = vehicleForm.editing
-        ? await fetchOne<Vehicle>(`/personal/car/vehicles/${vehicleForm.editing.id}`, { locale, method: 'PATCH', body })
+        ? await fetchOne<Vehicle>(`/personal/car/vehicles/${vehicleForm.editing.id}`, {
+            locale,
+            method: 'PATCH',
+            body,
+          })
         : await fetchOne<Vehicle>('/personal/car/vehicles', {
             locale,
             method: 'POST',
-            body: { ...body, ...(d.currentKm ? { current_km: Number(d.currentKm.replace(/[,\s]/g, '')) } : {}) },
+            body: {
+              ...body,
+              ...(d.currentKm ? { current_km: Number(d.currentKm.replace(/[,\s]/g, '')) } : {}),
+            },
           });
       setVehicleForm(null);
       setSelected(saved.id);
       await load();
     } catch (error) {
-      setFormError(error instanceof ApiError && error.fields['name'] ? t('car.error.name_taken') : t('finance.error.generic'));
+      setFormError(
+        error instanceof ApiError && error.fields['name']
+          ? t('car.error.name_taken')
+          : t('finance.error.generic'),
+      );
     } finally {
       setSaving(false);
     }
@@ -247,7 +265,9 @@ export function CarScreen({ locale }: { readonly locale: Locale }): React.JSX.El
           <section className="car-kpis">
             <div className="fin-kpi fin-kpi--hero">
               <span>{t('car.current')}</span>
-              <strong dir="ltr">{stats.current_km === null ? '—' : `${groupKm(stats.current_km)} ${t('car.km')}`}</strong>
+              <strong dir="ltr">
+                {stats.current_km === null ? '—' : `${groupKm(stats.current_km)} ${t('car.km')}`}
+              </strong>
               <small>
                 {stats.last_read_at
                   ? t('car.last_read', { when: dayTime(stats.last_read_at, locale) })
@@ -265,7 +285,9 @@ export function CarScreen({ locale }: { readonly locale: Locale }): React.JSX.El
             </div>
             <div className="fin-kpi">
               <span>{t('car.monthly')}</span>
-              <strong dir="ltr">{stats.monthly_km !== null ? `${groupKm(stats.monthly_km)} ${t('car.km')}` : '—'}</strong>
+              <strong dir="ltr">
+                {stats.monthly_km !== null ? `${groupKm(stats.monthly_km)} ${t('car.km')}` : '—'}
+              </strong>
               {stats.status === 'ok' ? <small>{t('car.estimate_note')}</small> : null}
             </div>
           </section>
@@ -274,11 +296,17 @@ export function CarScreen({ locale }: { readonly locale: Locale }): React.JSX.El
             <p className="fin-note">
               {stats.reason === 'need_days'
                 ? t('car.need_days', { days: String(MIN_SPAN_DAYS), span: String(stats.span_days) })
-                : t('car.need_readings', { min: String(MIN_READINGS), have: String(stats.readings_used) })}
+                : t('car.need_readings', {
+                    min: String(MIN_READINGS),
+                    have: String(stats.readings_used),
+                  })}
             </p>
           ) : (
             <p className="fin-muted car-basis">
-              {t('car.basis', { count: String(stats.readings_used), days: String(stats.span_days) })}
+              {t('car.basis', {
+                count: String(stats.readings_used),
+                days: String(stats.span_days),
+              })}
             </p>
           )}
 
@@ -340,16 +368,26 @@ export function CarScreen({ locale }: { readonly locale: Locale }): React.JSX.El
                       <small>
                         {[
                           dayTime(r.read_at, locale),
-                          r.since_previous_km !== null ? t('car.since_previous', { km: groupKm(r.since_previous_km) }) : null,
+                          r.since_previous_km !== null
+                            ? t('car.since_previous', { km: groupKm(r.since_previous_km) })
+                            : null,
                           r.source === 'photo' ? t('car.source.photo') : null,
                         ]
                           .filter(Boolean)
                           .join(' · ')}
                       </small>
                       <span className="car-readings__tags">
-                        {r.kind !== 'normal' ? <span className="health-chip">{t(`car.kind.${r.kind}`)}</span> : null}
-                        {r.corrected ? <span className="health-chip">{t('car.corrected')}</span> : null}
-                        {r.unusual ? <span className="budget-state budget-state--warning">{t('car.unusual')}</span> : null}
+                        {r.kind !== 'normal' ? (
+                          <span className="health-chip">{t(`car.kind.${r.kind}`)}</span>
+                        ) : null}
+                        {r.corrected ? (
+                          <span className="health-chip">{t('car.corrected')}</span>
+                        ) : null}
+                        {r.unusual ? (
+                          <span className="budget-state budget-state--warning">
+                            {t('car.unusual')}
+                          </span>
+                        ) : null}
                       </span>
                       {r.note ? <small className="car-readings__note">{r.note}</small> : null}
                     </span>
@@ -434,7 +472,10 @@ export function CarScreen({ locale }: { readonly locale: Locale }): React.JSX.El
                   inputMode={key === 'year' ? 'numeric' : undefined}
                   placeholder={key === 'name' ? t('car.field.name_hint') : undefined}
                   onChange={(event) => {
-                    setVehicleForm({ ...vehicleForm, draft: { ...vehicleForm.draft, [key]: event.target.value } });
+                    setVehicleForm({
+                      ...vehicleForm,
+                      draft: { ...vehicleForm.draft, [key]: event.target.value },
+                    });
                   }}
                 />
               </Field>
@@ -446,7 +487,10 @@ export function CarScreen({ locale }: { readonly locale: Locale }): React.JSX.El
                   dir="ltr"
                   value={vehicleForm.draft.currentKm}
                   onChange={(event) => {
-                    setVehicleForm({ ...vehicleForm, draft: { ...vehicleForm.draft, currentKm: event.target.value } });
+                    setVehicleForm({
+                      ...vehicleForm,
+                      draft: { ...vehicleForm.draft, currentKm: event.target.value },
+                    });
                   }}
                 />
               </Field>
@@ -527,7 +571,15 @@ export function CarScreen({ locale }: { readonly locale: Locale }): React.JSX.El
       >
         {photo ? (
           <div className="car-photo-view">
-            <StoredReceipt locale={locale} receipt={{ id: photo, original_name: 'odometer.jpg', mime_type: 'image/jpeg', size_bytes: 0 }} />
+            <StoredReceipt
+              locale={locale}
+              receipt={{
+                id: photo,
+                original_name: 'odometer.jpg',
+                mime_type: 'image/jpeg',
+                size_bytes: 0,
+              }}
+            />
           </div>
         ) : null}
       </Modal>

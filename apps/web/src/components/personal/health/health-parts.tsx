@@ -40,7 +40,12 @@ export function HealthHeader({
       </header>
       <nav className="fin-tabs" aria-label={t('personal.nav.health')}>
         {tabs.map((tab) => (
-          <Link key={tab.href} href={tab.href} className="fin-tab" aria-current={pathname === tab.href ? 'page' : undefined}>
+          <Link
+            key={tab.href}
+            href={tab.href}
+            className="fin-tab"
+            aria-current={pathname === tab.href ? 'page' : undefined}
+          >
             {tab.label}
           </Link>
         ))}
@@ -50,7 +55,13 @@ export function HealthHeader({
 }
 
 /** A document's first page, fetched privately through the API. */
-function Cover({ locale, id }: { readonly locale: Locale; readonly id: string | null }): React.JSX.Element {
+function Cover({
+  locale,
+  id,
+}: {
+  readonly locale: Locale;
+  readonly id: string | null;
+}): React.JSX.Element {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!id) return;
@@ -93,10 +104,15 @@ export function DocumentCard({
       <button type="button" className="health-card__open" onClick={onOpen}>
         <Cover locale={locale} id={doc.cover_id} />
         <span className="health-card__body">
-          <span className={`health-chip health-chip--${doc.category}`}>{t(`health.category.${doc.category}`)}</span>
+          <span className={`health-chip health-chip--${doc.category}`}>
+            {t(`health.category.${doc.category}`)}
+          </span>
           <strong>{doc.title}</strong>
           <small>
-            {[doc.document_date ? documentDay(doc.document_date, locale) : null, t('health.page_count', { count: String(doc.page_count) })]
+            {[
+              doc.document_date ? documentDay(doc.document_date, locale) : null,
+              t('health.page_count', { count: String(doc.page_count) }),
+            ]
               .filter(Boolean)
               .join(' · ')}
           </small>

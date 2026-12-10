@@ -13,7 +13,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { locale } = await params;
   if (!isLocale(locale)) return {};
   const t = createTranslator(locale);
-  return { title: `${t('finance.tabs.transactions')} · ${t('personal.nav.expenses')} · 1to1OS Personal` };
+  return {
+    title: `${t('finance.tabs.transactions')} · ${t('personal.nav.expenses')} · 1to1OS Personal`,
+  };
 }
 
 export default async function Page({ params }: PageProps): Promise<React.JSX.Element> {

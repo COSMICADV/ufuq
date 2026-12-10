@@ -35,7 +35,14 @@ export const MEDICAL_PERMISSIONS = [
 export type MedicalPermissionKey = (typeof MEDICAL_PERMISSIONS)[number];
 export type MedicalScope = 'all' | 'assigned';
 
-export const CLINICAL_ROLES = ['doctor', 'nurse', 'technician', 'reception', 'finance', 'administration'] as const;
+export const CLINICAL_ROLES = [
+  'doctor',
+  'nurse',
+  'technician',
+  'reception',
+  'finance',
+  'administration',
+] as const;
 export type ClinicalRoleKey = (typeof CLINICAL_ROLES)[number];
 
 /** Company roles that hold every medical permission over every patient. */
@@ -46,7 +53,9 @@ export const MEDICAL_ADMIN_ROLES: readonly string[] = ['admin', 'super_admin'];
  * the admin sees it, can change it, and nothing is granted until saved.
  * Reception and finance get no clinical notes, documents or imaging.
  */
-export const ROLE_PRESETS: Readonly<Record<ClinicalRoleKey, readonly (readonly [MedicalPermissionKey, MedicalScope])[]>> = {
+export const ROLE_PRESETS: Readonly<
+  Record<ClinicalRoleKey, readonly (readonly [MedicalPermissionKey, MedicalScope])[]>
+> = {
   doctor: [
     ['patients.view', 'assigned'],
     ['patients.manage', 'assigned'],
@@ -86,7 +95,10 @@ export const ROLE_PRESETS: Readonly<Record<ClinicalRoleKey, readonly (readonly [
 };
 
 /** The wider of two scopes. */
-export function widest(a: MedicalScope | undefined, b: MedicalScope | undefined): MedicalScope | undefined {
+export function widest(
+  a: MedicalScope | undefined,
+  b: MedicalScope | undefined,
+): MedicalScope | undefined {
   if (a === 'all' || b === 'all') return 'all';
   return a ?? b;
 }

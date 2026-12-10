@@ -18,7 +18,9 @@ export function CategoriesScreen({ locale }: { readonly locale: Locale }): React
   const [kind, setKind] = useState<Kind>('expense');
   const [categories, setCategories] = useState<readonly Category[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [editing, setEditing] = useState<{ category: Category | null; parentId: string } | null>(null);
+  const [editing, setEditing] = useState<{ category: Category | null; parentId: string } | null>(
+    null,
+  );
   const [name, setName] = useState('');
   const [parentId, setParentId] = useState('');
   const [error, setError] = useState('');
@@ -73,7 +75,9 @@ export function CategoriesScreen({ locale }: { readonly locale: Locale }): React
       await load();
     } catch (failure) {
       setError(
-        failure instanceof ApiError && failure.fields['name'] ? t('finance.error.name') : t('finance.error.generic'),
+        failure instanceof ApiError && failure.fields['name']
+          ? t('finance.error.name')
+          : t('finance.error.generic'),
       );
     } finally {
       setSaving(false);
@@ -85,15 +89,23 @@ export function CategoriesScreen({ locale }: { readonly locale: Locale }): React
     await load();
   };
   const restore = async (category: Category): Promise<void> => {
-    await sendNoContent(`/personal/finance/categories/${category.id}/restore`, { locale, method: 'POST' });
+    await sendNoContent(`/personal/finance/categories/${category.id}/restore`, {
+      locale,
+      method: 'POST',
+    });
     await load();
   };
 
   const row = (category: Category, sub: boolean): React.JSX.Element => (
-    <li key={category.id} className={`fin-cat-row${sub ? ' is-sub' : ''}${category.archived ? ' is-archived' : ''}`}>
+    <li
+      key={category.id}
+      className={`fin-cat-row${sub ? ' is-sub' : ''}${category.archived ? ' is-archived' : ''}`}
+    >
       <span className="fin-cat-row__name">
         {categoryLabel(category, t)}
-        {category.archived ? <span className="fin-archived">{t('finance.category.archived')}</span> : null}
+        {category.archived ? (
+          <span className="fin-archived">{t('finance.category.archived')}</span>
+        ) : null}
       </span>
       <span className="fin-cat-row__actions">
         {category.archived ? (

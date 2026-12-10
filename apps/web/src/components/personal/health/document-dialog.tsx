@@ -44,7 +44,11 @@ export function DocumentDialog({
   const [notes, setNotes] = useState('');
   const [pages, setPages] = useState<readonly Page[]>([]);
   const [stored, setStored] = useState<readonly HealthPage[]>([]);
-  const [editor, setEditor] = useState<{ file: File; replace: string | null; camera: boolean } | null>(null);
+  const [editor, setEditor] = useState<{
+    file: File;
+    replace: string | null;
+    camera: boolean;
+  } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [confirmTrash, setConfirmTrash] = useState(false);
@@ -114,7 +118,10 @@ export function DocumentDialog({
       try {
         next.push(await toPage(file));
       } catch (error) {
-        problem = error instanceof Error && error.message === 'too_large' ? t('capture.error_size') : t('capture.error_type');
+        problem =
+          error instanceof Error && error.message === 'too_large'
+            ? t('capture.error_size')
+            : t('capture.error_type');
       }
     }
     if (files.length > room) problem = t('health.error.page_limit', { max: String(MAX_PAGES) });
@@ -126,7 +133,8 @@ export function DocumentDialog({
     event.preventDefault();
     const next: Record<string, string> = {};
     if (!title.trim()) next.title = t('health.error.title');
-    if (documentId === null && stored.length + pages.length === 0) next.pages = t('health.error.no_pages');
+    if (documentId === null && stored.length + pages.length === 0)
+      next.pages = t('health.error.no_pages');
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     setSaving(true);
@@ -134,7 +142,11 @@ export function DocumentDialog({
       const body = { title: title.trim(), category, notes, document_date: date };
       const id = savedId.current;
       const saved = id
-        ? await fetchOne<HealthDocument>(`/personal/health/documents/${id}`, { locale, method: 'PATCH', body })
+        ? await fetchOne<HealthDocument>(`/personal/health/documents/${id}`, {
+            locale,
+            method: 'PATCH',
+            body,
+          })
         : await fetchOne<HealthDocument>('/personal/health/documents', {
             locale,
             method: 'POST',
@@ -149,7 +161,13 @@ export function DocumentDialog({
         index += 1;
         try {
           // Neutral names: a medical file's name never says what it is.
-          await uploadPage(locale, 'health_document', saved.id, page, `page-${String(index)}.${page.pdf ? 'pdf' : 'jpg'}`);
+          await uploadPage(
+            locale,
+            'health_document',
+            saved.id,
+            page,
+            `page-${String(index)}.${page.pdf ? 'pdf' : 'jpg'}`,
+          );
           releasePage(page);
           left = left.filter((p) => p.key !== page.key);
         } catch {
@@ -164,7 +182,9 @@ export function DocumentDialog({
       close();
     } catch (error) {
       setErrors(
-        error instanceof ApiError && error.fields['title'] ? { title: t('health.error.title') } : { form: t('health.error.generic') },
+        error instanceof ApiError && error.fields['title']
+          ? { title: t('health.error.title') }
+          : { form: t('health.error.generic') },
       );
     } finally {
       setSaving(false);
@@ -226,7 +246,9 @@ export function DocumentDialog({
                 onRetake: () => {
                   setEditor(null);
                   setTimeout(() => {
-                    document.querySelector<HTMLInputElement>('.health-pages input[capture]')?.click();
+                    document
+                      .querySelector<HTMLInputElement>('.health-pages input[capture]')
+                      ?.click();
                   }, 60);
                 },
               }
@@ -306,7 +328,11 @@ export function DocumentDialog({
             {errors.form}
           </p>
         ) : null}
-        {inTrash ? <p className="fin-note">{t('health.trash.read_only', { days: String(doc?.days_left ?? 0) })}</p> : null}
+        {inTrash ? (
+          <p className="fin-note">
+            {t('health.trash.read_only', { days: String(doc?.days_left ?? 0) })}
+          </p>
+        ) : null}
 
         <section className="fin-receipts health-pages" aria-label={t('health.pages')}>
           <div className="fin-receipts__head">
@@ -377,7 +403,11 @@ export function DocumentDialog({
           ) : null}
         </section>
 
-        <Field label={t('health.field.title')} required {...(errors.title ? { error: errors.title } : {})}>
+        <Field
+          label={t('health.field.title')}
+          required
+          {...(errors.title ? { error: errors.title } : {})}
+        >
           <Input
             value={title}
             maxLength={160}

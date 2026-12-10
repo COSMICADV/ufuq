@@ -30,7 +30,10 @@ export function ReceiptPreview({
   const t = createTranslator(locale);
   const name = displayName({ ...identity, company_name: companyName }, locale);
   const other = locale === 'ar' ? identity.name_en : identity.name_ar;
-  const address = locale === 'ar' ? (identity.address_ar ?? identity.address_en) : (identity.address_en ?? identity.address_ar);
+  const address =
+    locale === 'ar'
+      ? (identity.address_ar ?? identity.address_en)
+      : (identity.address_en ?? identity.address_ar);
   const money = (amount: string): string => formatMoney(amount, 'EGP', { locale });
   const items: readonly (readonly [string, number, string])[] = [
     [t('brand.receipt.sample_item_1'), 2, '90.00'],
@@ -38,7 +41,10 @@ export function ReceiptPreview({
   ];
   const showLogo = printLogo && thermalUrl !== null;
   return (
-    <figure className={`receipt receipt--${String(paper)}`} aria-label={t('brand.receipt.label', { paper: String(paper) })}>
+    <figure
+      className={`receipt receipt--${String(paper)}`}
+      aria-label={t('brand.receipt.label', { paper: String(paper) })}
+    >
       <div className="receipt__paper">
         <header className="receipt__head">
           {showLogo ? <img src={thermalUrl} alt="" className="receipt__logo" /> : null}
@@ -69,7 +75,9 @@ export function ReceiptPreview({
         <footer className="receipt__foot">
           <span>{t('brand.receipt.thanks')}</span>
           {identity.whatsapp ? <span dir="ltr">WhatsApp {identity.whatsapp}</span> : null}
-          {identity.website ? <span dir="ltr">{identity.website.replace(/^https?:\/\//, '')}</span> : null}
+          {identity.website ? (
+            <span dir="ltr">{identity.website.replace(/^https?:\/\//, '')}</span>
+          ) : null}
         </footer>
       </div>
       <figcaption>

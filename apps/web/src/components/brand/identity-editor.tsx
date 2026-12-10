@@ -52,7 +52,8 @@ export function changesOf(identity: Identity, draft: Draft): Partial<IdentityTex
   for (const key of Object.keys(draft) as (keyof Draft)[]) {
     let value = draft[key].trim();
     if (value && urlFields.has(key) && !/^https?:\/\//i.test(value)) value = `https://${value}`;
-    if (value && (key === 'primary_color' || key === 'secondary_color')) value = value.toUpperCase();
+    if (value && (key === 'primary_color' || key === 'secondary_color'))
+      value = value.toUpperCase();
     const current = identity[key] ?? '';
     if (value !== current) out[key] = value === '' ? null : value;
   }
@@ -81,7 +82,8 @@ export function textOf(draft: Draft): IdentityText {
 export function fieldErrors(t: Translator, error: unknown): Readonly<Record<string, string>> {
   if (!(error instanceof ApiError)) return { form: t('brand.error.save') };
   const fields = Object.keys(error.fields);
-  if (fields.length === 0) return { form: error.status === 403 ? t('brand.error.forbidden') : t('brand.error.save') };
+  if (fields.length === 0)
+    return { form: error.status === 403 ? t('brand.error.forbidden') : t('brand.error.save') };
   const kind = (f: string): string =>
     f.includes('color')
       ? 'color'
@@ -156,7 +158,13 @@ export function LogoSection({
         const thermal = await makeThermal(image, width, height);
         const blob = new Blob([text], { type: 'image/svg+xml' });
         setPrintLogo(thermal.suitable);
-        setPending({ blob, name: 'logo.svg', previewUrl: URL.createObjectURL(blob), thermal, svg: true });
+        setPending({
+          blob,
+          name: 'logo.svg',
+          previewUrl: URL.createObjectURL(blob),
+          thermal,
+          svg: true,
+        });
       } catch {
         setError(t('brand.error.logo_invalid'));
       }
@@ -177,7 +185,13 @@ export function LogoSection({
     }
     const thermal = await makeThermal(result.canvas, result.canvas.width, result.canvas.height);
     setPrintLogo(thermal.suitable);
-    setPending({ blob: result.blob, name: 'logo.png', previewUrl: URL.createObjectURL(result.blob), thermal, svg: false });
+    setPending({
+      blob: result.blob,
+      name: 'logo.png',
+      previewUrl: URL.createObjectURL(result.blob),
+      thermal,
+      svg: false,
+    });
   };
 
   const upload = async (): Promise<void> => {
@@ -185,7 +199,9 @@ export function LogoSection({
     setBusy(true);
     setError(null);
     try {
-      onChange(await uploadLogo(locale, pending.blob, pending.name, pending.thermal.blob, printLogo));
+      onChange(
+        await uploadLogo(locale, pending.blob, pending.name, pending.thermal.blob, printLogo),
+      );
       setPending(null);
     } catch (failure) {
       setError(
@@ -215,7 +231,13 @@ export function LogoSection({
     return (
       <div className="brand-logo">
         <p className="brand-note">{t('brand.logo.crop_help')}</p>
-        <PhotoEditor locale={locale} file={raw} mode="logo" onUse={(r) => void cropped(r)} onCancel={() => setRaw(null)} />
+        <PhotoEditor
+          locale={locale}
+          file={raw}
+          mode="logo"
+          onUse={(r) => void cropped(r)}
+          onCancel={() => setRaw(null)}
+        />
       </div>
     );
   }
@@ -247,11 +269,24 @@ export function LogoSection({
             <div className="brand-logo__tile brand-logo__tile--paper">
               <img src={pending.thermal.url} alt={t('brand.logo.thermal')} />
             </div>
-            <p className={pending.thermal.suitable ? 'brand-note' : 'brand-warn'} role={pending.thermal.suitable ? undefined : 'status'}>
-              {t(pending.thermal.suitable ? 'brand.logo.thermal_ok' : pending.thermal.ink < 0.02 ? 'brand.logo.thermal_faint' : 'brand.logo.thermal_dark')}
+            <p
+              className={pending.thermal.suitable ? 'brand-note' : 'brand-warn'}
+              role={pending.thermal.suitable ? undefined : 'status'}
+            >
+              {t(
+                pending.thermal.suitable
+                  ? 'brand.logo.thermal_ok'
+                  : pending.thermal.ink < 0.02
+                    ? 'brand.logo.thermal_faint'
+                    : 'brand.logo.thermal_dark',
+              )}
             </p>
             <label className="brand-check">
-              <input type="checkbox" checked={printLogo} onChange={(e) => setPrintLogo(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={printLogo}
+                onChange={(e) => setPrintLogo(e.target.checked)}
+              />
               <span>{t('brand.logo.print_on_receipts')}</span>
             </label>
           </div>
@@ -259,13 +294,19 @@ export function LogoSection({
       ) : (
         <div className="brand-logo__current">
           <div className="brand-logo__tile brand-logo__tile--checker">
-            {current ? <img src={current} alt={t('brand.logo.current')} /> : <span className="brand-muted">{t('brand.logo.none')}</span>}
+            {current ? (
+              <img src={current} alt={t('brand.logo.current')} />
+            ) : (
+              <span className="brand-muted">{t('brand.logo.none')}</span>
+            )}
           </div>
           <div className="brand-logo__meta">
             <p className="brand-note">{t('brand.logo.help')}</p>
             {identity.logo ? (
               <p className="brand-note">
-                {identity.print_logo ? t('brand.logo.receipts_logo') : t('brand.logo.receipts_text')}
+                {identity.print_logo
+                  ? t('brand.logo.receipts_logo')
+                  : t('brand.logo.receipts_text')}
               </p>
             ) : null}
             {currentThermal && identity.logo ? (
@@ -297,7 +338,12 @@ export function LogoSection({
               {t(identity.logo ? 'brand.logo.replace' : 'brand.logo.upload')}
             </Button>
             {identity.logo ? (
-              <Button variant="ghost" loading={busy} onClick={() => void remove()} disabled={disabled}>
+              <Button
+                variant="ghost"
+                loading={busy}
+                onClick={() => void remove()}
+                disabled={disabled}
+              >
                 {t('brand.logo.remove')}
               </Button>
             ) : null}
@@ -332,7 +378,10 @@ function ColorField({
   const shown = isHexColor(value) ? value : fallback;
   const low = isHexColor(value) && contrastRatio(value, '#FFFFFF') < 3;
   return (
-    <Field label={label} {...(error ? { error } : low ? { helper: t('brand.color.low_contrast') } : {})}>
+    <Field
+      label={label}
+      {...(error ? { error } : low ? { helper: t('brand.color.low_contrast') } : {})}
+    >
       <span className="brand-color">
         <input
           type="color"
@@ -341,7 +390,14 @@ function ColorField({
           disabled={disabled}
           onChange={(e) => onChange(e.target.value.toUpperCase())}
         />
-        <Input value={value} placeholder={fallback} dir="ltr" maxLength={7} disabled={disabled} onChange={(e) => onChange(e.target.value)} />
+        <Input
+          value={value}
+          placeholder={fallback}
+          dir="ltr"
+          maxLength={7}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value)}
+        />
       </span>
     </Field>
   );
@@ -363,20 +419,51 @@ export function DetailsFields({
   readonly set: Setter;
 }): React.JSX.Element {
   const t = createTranslator(locale);
-  const err = (k: string): { error: string } | Record<string, never> => (errors[k] ? { error: errors[k] } : {});
+  const err = (k: string): { error: string } | Record<string, never> =>
+    errors[k] ? { error: errors[k] } : {};
   return (
     <div className="brand-form">
       <div className="brand-form__row">
         <Field label={t('brand.field.name_ar')} {...err('name_ar')}>
-          <Input value={draft.name_ar} dir="rtl" lang="ar" maxLength={120} disabled={disabled} onChange={(e) => set('name_ar', e.target.value)} />
+          <Input
+            value={draft.name_ar}
+            dir="rtl"
+            lang="ar"
+            maxLength={120}
+            disabled={disabled}
+            onChange={(e) => set('name_ar', e.target.value)}
+          />
         </Field>
         <Field label={t('brand.field.name_en')} {...err('name_en')}>
-          <Input value={draft.name_en} dir="ltr" lang="en" maxLength={120} disabled={disabled} onChange={(e) => set('name_en', e.target.value)} />
+          <Input
+            value={draft.name_en}
+            dir="ltr"
+            lang="en"
+            maxLength={120}
+            disabled={disabled}
+            onChange={(e) => set('name_en', e.target.value)}
+          />
         </Field>
       </div>
       <div className="brand-form__row">
-        <ColorField t={t} label={t('brand.field.primary_color')} value={draft.primary_color} fallback={DEFAULT_PRIMARY} error={errors.primary_color} disabled={disabled} onChange={(v) => set('primary_color', v)} />
-        <ColorField t={t} label={t('brand.field.secondary_color')} value={draft.secondary_color} fallback={DEFAULT_SECONDARY} error={errors.secondary_color} disabled={disabled} onChange={(v) => set('secondary_color', v)} />
+        <ColorField
+          t={t}
+          label={t('brand.field.primary_color')}
+          value={draft.primary_color}
+          fallback={DEFAULT_PRIMARY}
+          error={errors.primary_color}
+          disabled={disabled}
+          onChange={(v) => set('primary_color', v)}
+        />
+        <ColorField
+          t={t}
+          label={t('brand.field.secondary_color')}
+          value={draft.secondary_color}
+          fallback={DEFAULT_SECONDARY}
+          error={errors.secondary_color}
+          disabled={disabled}
+          onChange={(v) => set('secondary_color', v)}
+        />
       </div>
     </div>
   );
@@ -396,9 +483,17 @@ export function ContactFields({
   readonly set: Setter;
 }): React.JSX.Element {
   const t = createTranslator(locale);
-  const field = (key: keyof Draft, props: React.InputHTMLAttributes<HTMLInputElement> = {}): React.JSX.Element => (
+  const field = (
+    key: keyof Draft,
+    props: React.InputHTMLAttributes<HTMLInputElement> = {},
+  ): React.JSX.Element => (
     <Field label={t(`brand.field.${key}`)} {...(errors[key] ? { error: errors[key] } : {})}>
-      <Input value={draft[key]} disabled={disabled} onChange={(e) => set(key, e.target.value)} {...props} />
+      <Input
+        value={draft[key]}
+        disabled={disabled}
+        onChange={(e) => set(key, e.target.value)}
+        {...props}
+      />
     </Field>
   );
   return (
@@ -409,16 +504,36 @@ export function ContactFields({
       </div>
       <div className="brand-form__row">
         {field('email', { dir: 'ltr', type: 'email', maxLength: 254 })}
-        {field('website', { dir: 'ltr', inputMode: 'url', maxLength: 300, placeholder: 'example.com' })}
+        {field('website', {
+          dir: 'ltr',
+          inputMode: 'url',
+          maxLength: 300,
+          placeholder: 'example.com',
+        })}
       </div>
       <div className="brand-form__row">
         {field('address_ar', { dir: 'rtl', maxLength: 300 })}
         {field('address_en', { dir: 'ltr', maxLength: 300 })}
       </div>
       <div className="brand-form__row brand-form__row--3">
-        {field('instagram', { dir: 'ltr', inputMode: 'url', maxLength: 300, placeholder: 'instagram.com/…' })}
-        {field('facebook', { dir: 'ltr', inputMode: 'url', maxLength: 300, placeholder: 'facebook.com/…' })}
-        {field('tiktok', { dir: 'ltr', inputMode: 'url', maxLength: 300, placeholder: 'tiktok.com/@…' })}
+        {field('instagram', {
+          dir: 'ltr',
+          inputMode: 'url',
+          maxLength: 300,
+          placeholder: 'instagram.com/…',
+        })}
+        {field('facebook', {
+          dir: 'ltr',
+          inputMode: 'url',
+          maxLength: 300,
+          placeholder: 'facebook.com/…',
+        })}
+        {field('tiktok', {
+          dir: 'ltr',
+          inputMode: 'url',
+          maxLength: 300,
+          placeholder: 'tiktok.com/@…',
+        })}
       </div>
     </div>
   );
@@ -441,7 +556,9 @@ export function PreviewPanel({
   const text = textOf(draft);
   const primary = text.primary_color ?? DEFAULT_PRIMARY;
   const secondary = text.secondary_color ?? DEFAULT_SECONDARY;
-  const name = (locale === 'ar' ? (text.name_ar ?? text.name_en) : (text.name_en ?? text.name_ar)) ?? identity.company_name;
+  const name =
+    (locale === 'ar' ? (text.name_ar ?? text.name_en) : (text.name_en ?? text.name_ar)) ??
+    identity.company_name;
   return (
     <div className="brand-preview">
       <span className="brand-label">{t('brand.preview.header')}</span>

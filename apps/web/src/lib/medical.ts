@@ -55,10 +55,24 @@ export const PERMISSION_GROUPS: readonly (readonly [string, readonly MedicalPerm
   ['admin', ['staff.manage']],
 ];
 
-export const CLINICAL_ROLES = ['doctor', 'nurse', 'technician', 'reception', 'finance', 'administration'] as const;
+export const CLINICAL_ROLES = [
+  'doctor',
+  'nurse',
+  'technician',
+  'reception',
+  'finance',
+  'administration',
+] as const;
 export type ClinicalRole = (typeof CLINICAL_ROLES)[number];
 
-export const VISIT_STATUSES = ['scheduled', 'waiting', 'in_progress', 'completed', 'cancelled', 'no_show'] as const;
+export const VISIT_STATUSES = [
+  'scheduled',
+  'waiting',
+  'in_progress',
+  'completed',
+  'cancelled',
+  'no_show',
+] as const;
 export type VisitStatus = (typeof VISIT_STATUSES)[number];
 
 export interface MedicalMe {
@@ -88,7 +102,9 @@ export interface StaffMember extends PersonRef {
 
 export interface StaffList {
   readonly staff: readonly StaffMember[];
-  readonly presets: Readonly<Record<ClinicalRole, readonly (readonly [MedicalPermission, MedicalScope])[]>>;
+  readonly presets: Readonly<
+    Record<ClinicalRole, readonly (readonly [MedicalPermission, MedicalScope])[]>
+  >;
 }
 
 export interface Patient {
@@ -124,7 +140,11 @@ export interface PatientDetail extends Patient {
 
 export interface Visit {
   readonly id: string;
-  readonly patient: { readonly id: string; readonly full_name: string; readonly file_number: string };
+  readonly patient: {
+    readonly id: string;
+    readonly full_name: string;
+    readonly file_number: string;
+  };
   readonly doctor: PersonRef | null;
   readonly visit_at: string;
   readonly reason: string | null;
@@ -169,7 +189,12 @@ export function loadMedicalMe(locale: Locale, signal?: AbortSignal): Promise<Med
 
 export function listPatients(
   locale: Locale,
-  query: { readonly q: string; readonly mine: boolean; readonly archived: boolean; readonly page: number },
+  query: {
+    readonly q: string;
+    readonly mine: boolean;
+    readonly archived: boolean;
+    readonly page: number;
+  },
   signal?: AbortSignal,
 ): Promise<CollectionResult<Patient>> {
   return fetchMany<Patient>('/medical/patients', {
@@ -185,11 +210,22 @@ export function listPatients(
   });
 }
 
-export function loadPatient(locale: Locale, id: string, signal?: AbortSignal): Promise<PatientDetail> {
-  return fetchOne<PatientDetail>(`/medical/patients/${id}`, { locale, ...(signal ? { signal } : {}) });
+export function loadPatient(
+  locale: Locale,
+  id: string,
+  signal?: AbortSignal,
+): Promise<PatientDetail> {
+  return fetchOne<PatientDetail>(`/medical/patients/${id}`, {
+    locale,
+    ...(signal ? { signal } : {}),
+  });
 }
 
-export function savePatient(locale: Locale, id: string | null, body: PatientInput): Promise<PatientDetail> {
+export function savePatient(
+  locale: Locale,
+  id: string | null,
+  body: PatientInput,
+): Promise<PatientDetail> {
   return fetchOne<PatientDetail>(id ? `/medical/patients/${id}` : '/medical/patients', {
     locale,
     method: id ? 'PATCH' : 'POST',
@@ -198,25 +234,51 @@ export function savePatient(locale: Locale, id: string | null, body: PatientInpu
 }
 
 export function setArchived(locale: Locale, id: string, archived: boolean): Promise<PatientDetail> {
-  return fetchOne<PatientDetail>(`/medical/patients/${id}/${archived ? 'archive' : 'restore'}`, { locale, method: 'POST' });
+  return fetchOne<PatientDetail>(`/medical/patients/${id}/${archived ? 'archive' : 'restore'}`, {
+    locale,
+    method: 'POST',
+  });
 }
 
-export function setCareTeam(locale: Locale, id: string, employeeIds: readonly string[]): Promise<PatientDetail> {
-  return fetchOne<PatientDetail>(`/medical/patients/${id}/team`, { locale, method: 'PUT', body: { employee_ids: employeeIds } });
+export function setCareTeam(
+  locale: Locale,
+  id: string,
+  employeeIds: readonly string[],
+): Promise<PatientDetail> {
+  return fetchOne<PatientDetail>(`/medical/patients/${id}/team`, {
+    locale,
+    method: 'PUT',
+    body: { employee_ids: employeeIds },
+  });
 }
 
 export function loadStaffOptions(locale: Locale, signal?: AbortSignal): Promise<PersonRef[]> {
   return fetchOne<PersonRef[]>('/medical/staff/options', { locale, ...(signal ? { signal } : {}) });
 }
 
-export function loadPatientVisits(locale: Locale, id: string, signal?: AbortSignal): Promise<Visit[]> {
-  return fetchOne<Visit[]>(`/medical/patients/${id}/visits`, { locale, ...(signal ? { signal } : {}) });
+export function loadPatientVisits(
+  locale: Locale,
+  id: string,
+  signal?: AbortSignal,
+): Promise<Visit[]> {
+  return fetchOne<Visit[]>(`/medical/patients/${id}/visits`, {
+    locale,
+    ...(signal ? { signal } : {}),
+  });
 }
 
-export function saveVisit(locale: Locale, target: { patientId: string } | { visitId: string }, body: VisitInput): Promise<Visit> {
+export function saveVisit(
+  locale: Locale,
+  target: { patientId: string } | { visitId: string },
+  body: VisitInput,
+): Promise<Visit> {
   return 'visitId' in target
     ? fetchOne<Visit>(`/medical/visits/${target.visitId}`, { locale, method: 'PATCH', body })
-    : fetchOne<Visit>(`/medical/patients/${target.patientId}/visits`, { locale, method: 'POST', body });
+    : fetchOne<Visit>(`/medical/patients/${target.patientId}/visits`, {
+        locale,
+        method: 'POST',
+        body,
+      });
 }
 
 export function loadStaff(locale: Locale, signal?: AbortSignal): Promise<StaffList> {
@@ -226,7 +288,11 @@ export function loadStaff(locale: Locale, signal?: AbortSignal): Promise<StaffLi
 export function saveStaff(
   locale: Locale,
   employeeId: string,
-  body: { readonly clinical_role: ClinicalRole | null; readonly specialty?: string | null; readonly permissions: readonly Grant[] },
+  body: {
+    readonly clinical_role: ClinicalRole | null;
+    readonly specialty?: string | null;
+    readonly permissions: readonly Grant[];
+  },
 ): Promise<StaffMember> {
   return fetchOne<StaffMember>(`/medical/staff/${employeeId}`, { locale, method: 'PUT', body });
 }
@@ -256,7 +322,12 @@ export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 
 /** Files a page may be: the attachment store checks the bytes again. */
 export const PAGE_ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp';
-export const PAGE_TYPES: readonly string[] = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+export const PAGE_TYPES: readonly string[] = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+];
 export const MAX_PAGE_BYTES = 10 * 1024 * 1024;
 export const MAX_PAGES = 30;
 
@@ -291,7 +362,12 @@ export interface MedicalDocument {
   readonly created_by: string;
   readonly created_at: string;
   readonly updated_at: string;
-  readonly can: { readonly upload: boolean; readonly edit: boolean; readonly archive: boolean; readonly delete: boolean };
+  readonly can: {
+    readonly upload: boolean;
+    readonly edit: boolean;
+    readonly archive: boolean;
+    readonly delete: boolean;
+  };
 }
 
 export interface DocumentList {
@@ -309,16 +385,28 @@ export interface DocumentInput {
   readonly notes?: string | null;
 }
 
-export function categoryInput(category: DocumentCategory): Pick<DocumentInput, 'category_key' | 'custom_category_id'> {
+export function categoryInput(
+  category: DocumentCategory,
+): Pick<DocumentInput, 'category_key' | 'custom_category_id'> {
   return category.custom ? { custom_category_id: category.id } : { category_key: category.id };
 }
 
 export function loadCategories(locale: Locale, signal?: AbortSignal): Promise<DocumentCategory[]> {
-  return fetchOne<DocumentCategory[]>('/medical/document-categories', { locale, ...(signal ? { signal } : {}) });
+  return fetchOne<DocumentCategory[]>('/medical/document-categories', {
+    locale,
+    ...(signal ? { signal } : {}),
+  });
 }
 
-export function createCategory(locale: Locale, body: { name_ar: string; name_en: string; kind: DocumentKind }): Promise<DocumentCategory> {
-  return fetchOne<DocumentCategory>('/medical/document-categories', { locale, method: 'POST', body });
+export function createCategory(
+  locale: Locale,
+  body: { name_ar: string; name_en: string; kind: DocumentKind },
+): Promise<DocumentCategory> {
+  return fetchOne<DocumentCategory>('/medical/document-categories', {
+    locale,
+    method: 'POST',
+    body,
+  });
 }
 
 export function updateCategory(
@@ -326,7 +414,11 @@ export function updateCategory(
   id: string,
   body: { name_ar?: string; name_en?: string; archived?: boolean },
 ): Promise<DocumentCategory> {
-  return fetchOne<DocumentCategory>(`/medical/document-categories/${id}`, { locale, method: 'PATCH', body });
+  return fetchOne<DocumentCategory>(`/medical/document-categories/${id}`, {
+    locale,
+    method: 'PATCH',
+    body,
+  });
 }
 
 export function loadDocuments(
@@ -337,7 +429,10 @@ export function loadDocuments(
 ): Promise<DocumentList> {
   return fetchOne<DocumentList>(`/medical/patients/${patientId}/documents`, {
     locale,
-    query: { ...(filter.kind ? { kind: filter.kind } : {}), ...(filter.archived ? { archived: 'true' } : {}) },
+    query: {
+      ...(filter.kind ? { kind: filter.kind } : {}),
+      ...(filter.archived ? { archived: 'true' } : {}),
+    },
     ...(signal ? { signal } : {}),
   });
 }
@@ -345,24 +440,48 @@ export function loadDocuments(
 export function createDocument(
   locale: Locale,
   patientId: string,
-  body: DocumentInput & { readonly patient_file_number: string; readonly title: string; readonly source?: 'upload' | 'camera' },
+  body: DocumentInput & {
+    readonly patient_file_number: string;
+    readonly title: string;
+    readonly source?: 'upload' | 'camera';
+  },
 ): Promise<MedicalDocument> {
-  return fetchOne<MedicalDocument>(`/medical/patients/${patientId}/documents`, { locale, method: 'POST', body });
+  return fetchOne<MedicalDocument>(`/medical/patients/${patientId}/documents`, {
+    locale,
+    method: 'POST',
+    body,
+  });
 }
 
-export function updateDocument(locale: Locale, id: string, body: DocumentInput): Promise<MedicalDocument> {
+export function updateDocument(
+  locale: Locale,
+  id: string,
+  body: DocumentInput,
+): Promise<MedicalDocument> {
   return fetchOne<MedicalDocument>(`/medical/documents/${id}`, { locale, method: 'PATCH', body });
 }
 
-export function setDocumentArchived(locale: Locale, id: string, archived: boolean): Promise<MedicalDocument> {
-  return fetchOne<MedicalDocument>(`/medical/documents/${id}/${archived ? 'archive' : 'restore'}`, { locale, method: 'POST' });
+export function setDocumentArchived(
+  locale: Locale,
+  id: string,
+  archived: boolean,
+): Promise<MedicalDocument> {
+  return fetchOne<MedicalDocument>(`/medical/documents/${id}/${archived ? 'archive' : 'restore'}`, {
+    locale,
+    method: 'POST',
+  });
 }
 
 export function deleteDocument(locale: Locale, id: string): Promise<void> {
   return sendNoContent(`/medical/documents/${id}`, { locale, method: 'DELETE' });
 }
 
-export function uploadDocumentPage(locale: Locale, documentId: string, file: Blob, name: string): Promise<DocumentPage> {
+export function uploadDocumentPage(
+  locale: Locale,
+  documentId: string,
+  file: Blob,
+  name: string,
+): Promise<DocumentPage> {
   const form = new FormData();
   form.append('related_type', 'medical_document');
   form.append('related_id', documentId);
@@ -379,13 +498,26 @@ export async function pageBlob(locale: Locale, pageId: string): Promise<Blob> {
 // Reception (phase C1)
 // ---------------------------------------------------------------------------
 
-export function loadQueue(locale: Locale, doctorId: string | null, signal?: AbortSignal): Promise<Queue> {
-  return fetchOne<Queue>('/medical/queue', { locale, query: doctorId ? { doctor_id: doctorId } : {}, ...(signal ? { signal } : {}) });
+export function loadQueue(
+  locale: Locale,
+  doctorId: string | null,
+  signal?: AbortSignal,
+): Promise<Queue> {
+  return fetchOne<Queue>('/medical/queue', {
+    locale,
+    query: doctorId ? { doctor_id: doctorId } : {},
+    ...(signal ? { signal } : {}),
+  });
 }
 
 export function checkIn(
   locale: Locale,
-  body: { readonly patient_id: string; readonly doctor_id: string; readonly visit_id?: string; readonly reason?: string | null },
+  body: {
+    readonly patient_id: string;
+    readonly doctor_id: string;
+    readonly visit_id?: string;
+    readonly reason?: string | null;
+  },
 ): Promise<Visit> {
   return fetchOne<Visit>('/medical/queue/check-in', { locale, method: 'POST', body });
 }
@@ -394,6 +526,10 @@ export function nextPatient(locale: Locale): Promise<Visit | null> {
   return fetchOne<Visit | null>('/medical/queue/next', { locale, method: 'POST', body: {} });
 }
 
-export function advanceVisit(locale: Locale, id: string, to: 'start' | 'finish' | 'no-show'): Promise<Visit> {
+export function advanceVisit(
+  locale: Locale,
+  id: string,
+  to: 'start' | 'finish' | 'no-show',
+): Promise<Visit> {
   return fetchOne<Visit>(`/medical/visits/${id}/${to}`, { locale, method: 'POST' });
 }

@@ -33,10 +33,17 @@ export class SubscriptionGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<Request>();
     const ctx = request.authContext;
     if (!ctx) return true;
-    const sub = await withTenant(this.prisma, ctx.companyId, (tx) => loadSubscription(tx, ctx.companyId));
+    const sub = await withTenant(this.prisma, ctx.companyId, (tx) =>
+      loadSubscription(tx, ctx.companyId),
+    );
     if (!sub) return true;
     const state = stateOf(sub, new Date()).state;
-    const decision = decideAccess(areaOf(request.path, API_PREFIX), request.method, state, sub.plan.features);
+    const decision = decideAccess(
+      areaOf(request.path, API_PREFIX),
+      request.method,
+      state,
+      sub.plan.features,
+    );
     if (decision === 'locked') throw new AppException(ERROR_CODES.SUBSCRIPTION_LOCKED, 402);
     if (decision === 'feature') throw new AppException(ERROR_CODES.PLAN_FEATURE_REQUIRED, 402);
     return true;

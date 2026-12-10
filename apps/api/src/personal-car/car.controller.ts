@@ -1,4 +1,16 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import type { Locale } from '@ufuq/i18n';
 
 import type { AuthContext } from '../auth/auth-context.js';
@@ -9,7 +21,12 @@ import type { SingleResponse } from '../common/envelope.js';
 import { RequestLocale } from '../common/request-locale.js';
 
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- NestJS reads DTO classes via emitDecoratorMetadata at runtime; `import type` would erase them from `design:paramtypes`.
-import { CreateReadingDto, CreateVehicleDto, UpdateReadingDto, UpdateVehicleDto } from './car.dto.js';
+import {
+  CreateReadingDto,
+  CreateVehicleDto,
+  UpdateReadingDto,
+  UpdateVehicleDto,
+} from './car.dto.js';
 import { PersonalCarService } from './car.service.js';
 import type { ReadingPayload, VehicleDetailPayload, VehiclePayload } from './car.service.js';
 
@@ -72,7 +89,10 @@ export class PersonalCarController {
 
   @Post('vehicles/:id/restore')
   @HttpCode(204)
-  async restoreVehicle(@CurrentUser() ctx: AuthContext, @Param('id', uuid) id: string): Promise<void> {
+  async restoreVehicle(
+    @CurrentUser() ctx: AuthContext,
+    @Param('id', uuid) id: string,
+  ): Promise<void> {
     await this.car.restoreVehicle(ctx, id);
   }
 
@@ -98,7 +118,10 @@ export class PersonalCarController {
 
   @Delete('readings/:id')
   @HttpCode(204)
-  async removeReading(@CurrentUser() ctx: AuthContext, @Param('id', uuid) id: string): Promise<void> {
+  async removeReading(
+    @CurrentUser() ctx: AuthContext,
+    @Param('id', uuid) id: string,
+  ): Promise<void> {
     await this.car.removeReading(ctx, id);
   }
 }

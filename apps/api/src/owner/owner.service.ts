@@ -43,7 +43,14 @@ export class OwnerService {
     const outcome = await this.audit.withTenant(companyId, async (tx) => {
       const company = await tx.company.findUnique({
         where: { id: companyId },
-        select: { id: true, name: true, status: true, createdBy: true, defaultLocale: true, kind: true },
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          createdBy: true,
+          defaultLocale: true,
+          kind: true,
+        },
       });
       if (company === null) throw new AppException(ERROR_CODES.NOT_FOUND, 404);
       if (company.status !== 'pending_approval') throw new AppException(ERROR_CODES.CONFLICT, 409);

@@ -24,7 +24,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: t('business.description'),
     alternates: {
       canonical: `/${locale}/business`,
-      languages: Object.fromEntries([...LOCALES.map((l) => [l, `/${l}/business`]), ['x-default', '/ar/business']]),
+      languages: Object.fromEntries([
+        ...LOCALES.map((l) => [l, `/${l}/business`]),
+        ['x-default', '/ar/business'],
+      ]),
     },
     openGraph: {
       ...base.openGraph,

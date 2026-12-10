@@ -100,14 +100,20 @@ export interface BudgetStatus {
  * Where spending stands against a limit. A limit that rollover has pushed to
  * zero or below is "over" as soon as anything is spent.
  */
-export function budgetStatus(spent: string, limit: string, thresholds: readonly number[]): BudgetStatus {
+export function budgetStatus(
+  spent: string,
+  limit: string,
+  thresholds: readonly number[],
+): BudgetStatus {
   const used = Decimal.parse(spent, SCALE);
   const cap = Decimal.parse(limit, SCALE);
   if (!cap.isPositive()) {
     const over = used.isPositive() || cap.isNegative();
     return { percent: over ? 100 : 0, level: over ? 100 : null, state: over ? 'over' : 'ok' };
   }
-  const percent = Number(used.multiplyByInteger(100).divide(cap, 'down').rescale(0, 'down').toString());
+  const percent = Number(
+    used.multiplyByInteger(100).divide(cap, 'down').rescale(0, 'down').toString(),
+  );
   const reached = [...thresholds].sort((a, b) => a - b).filter((t) => percent >= t);
   const level = reached.length > 0 ? (reached[reached.length - 1] ?? null) : null;
   const over = used.compare(cap) > 0;

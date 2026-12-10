@@ -106,7 +106,9 @@ export function money(amount: string, currency: string, locale: Locale): string 
  * decimal mark included — into the API's form ("1234.5"), or null.
  */
 export function readAmount(input: string): string | null {
-  const text = normaliseDigits(input.trim()).replace(/[\s,،](?=\d{3}\b)/g, '').replace(/[٫,]/g, '.');
+  const text = normaliseDigits(input.trim())
+    .replace(/[\s,،](?=\d{3}\b)/g, '')
+    .replace(/[٫,]/g, '.');
   if (!/^\d{1,13}(\.\d{1,2})?$/.test(text)) return null;
   if (/^0+(\.0+)?$/.test(text)) return null;
   return text;
@@ -169,7 +171,8 @@ export interface BudgetList {
 /** A budget's title: its own name, else its category, else "overall". */
 export function budgetTitle(budget: Budget, t: (key: string) => string): string {
   if (budget.name) return budget.name;
-  if (budget.category_id) return categoryLabel({ key: budget.category_key, name: budget.category_name }, t);
+  if (budget.category_id)
+    return categoryLabel({ key: budget.category_key, name: budget.category_name }, t);
   return t('finance.budget.overall');
 }
 

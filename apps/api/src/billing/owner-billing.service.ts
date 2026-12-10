@@ -19,7 +19,14 @@ import { AuditDispatcher } from '../auth/audit-dispatcher.js';
 import { PRISMA_CLIENT } from '../common/db.tokens.js';
 import { fieldError, notFound } from '../company-structure/tenant-scoped.service.js';
 
-import { addDays, chargeFor, computeState, isFreePlan, piastersToAmount, toPiasters } from './billing-rules.js';
+import {
+  addDays,
+  chargeFor,
+  computeState,
+  isFreePlan,
+  piastersToAmount,
+  toPiasters,
+} from './billing-rules.js';
 import type { AssignSubscriptionDto, ManualPaymentDto, PlanDto } from './billing.dto.js';
 import {
   applyPaid,
@@ -43,7 +50,9 @@ export class OwnerBillingService {
 
   listPlans(): Promise<Record<string, unknown>[]> {
     return withPlatformContext(this.prisma, async (tx) => {
-      const plans = await tx.subscriptionPlan.findMany({ orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] });
+      const plans = await tx.subscriptionPlan.findMany({
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      });
       return plans.map((p) => presentPlan(p, null));
     });
   }
@@ -55,15 +64,22 @@ export class OwnerBillingService {
       ...(dto.description_ar !== undefined ? { descriptionAr: dto.description_ar } : {}),
       ...(dto.description_en !== undefined ? { descriptionEn: dto.description_en } : {}),
       ...(dto.pricing !== undefined ? { pricing: dto.pricing } : {}),
-      ...(dto.monthly_price !== undefined ? { monthlyPrice: piastersToAmount(toPiasters(dto.monthly_price)) } : {}),
+      ...(dto.monthly_price !== undefined
+        ? { monthlyPrice: piastersToAmount(toPiasters(dto.monthly_price)) }
+        : {}),
       ...(dto.yearly_price !== undefined
-        ? { yearlyPrice: dto.yearly_price === null ? null : piastersToAmount(toPiasters(dto.yearly_price)) }
+        ? {
+            yearlyPrice:
+              dto.yearly_price === null ? null : piastersToAmount(toPiasters(dto.yearly_price)),
+          }
         : {}),
       ...(dto.max_users !== undefined ? { maxUsers: dto.max_users } : {}),
       ...(dto.trial_days !== undefined ? { trialDays: dto.trial_days } : {}),
       ...(dto.active !== undefined ? { active: dto.active } : {}),
       ...(dto.sort_order !== undefined ? { sortOrder: dto.sort_order } : {}),
-      ...(dto.features !== undefined ? { features: Array.from(new Set(['hr', ...dto.features])) } : {}),
+      ...(dto.features !== undefined
+        ? { features: Array.from(new Set(['hr', ...dto.features])) }
+        : {}),
     };
   }
 
@@ -75,7 +91,11 @@ export class OwnerBillingService {
     if (Object.keys(missing).length > 0) throw fieldError(missing);
     return withPlatformContext(this.prisma, async (tx) => {
       const id = generateId();
-      if (dto.is_default) await tx.subscriptionPlan.updateMany({ where: { isDefault: true }, data: { isDefault: false } });
+      if (dto.is_default)
+        await tx.subscriptionPlan.updateMany({
+          where: { isDefault: true },
+          data: { isDefault: false },
+        });
       const created = await tx.subscriptionPlan.create({
         data: {
           ...(this.planData(dto) as Prisma.SubscriptionPlanUncheckedCreateInput),
@@ -95,11 +115,17 @@ export class OwnerBillingService {
       const existing = await tx.subscriptionPlan.findUnique({ where: { id } });
       if (!existing) throw notFound();
       if (dto.is_default === true) {
-        await tx.subscriptionPlan.updateMany({ where: { isDefault: true, id: { not: id } }, data: { isDefault: false } });
+        await tx.subscriptionPlan.updateMany({
+          where: { isDefault: true, id: { not: id } },
+          data: { isDefault: false },
+        });
       }
       const updated = await tx.subscriptionPlan.update({
         where: { id },
-        data: { ...this.planData(dto), ...(dto.is_default !== undefined ? { isDefault: dto.is_default } : {}) },
+        data: {
+          ...this.planData(dto),
+          ...(dto.is_default !== undefined ? { isDefault: dto.is_default } : {}),
+        },
       });
       return presentPlan(updated, null);
     });
@@ -110,7 +136,10 @@ export class OwnerBillingService {
   async listSubscriptions(): Promise<Record<string, unknown>[]> {
     const now = new Date();
     return withPlatformContext(this.prisma, async (tx) => {
-      const [rows, plans] = await Promise.all([listSubscriptions(tx), tx.subscriptionPlan.findMany()]);
+      const [rows, plans] = await Promise.all([
+        listSubscriptions(tx),
+        tx.subscriptionPlan.findMany(),
+      ]);
       const byId = new Map(plans.map((p) => [p.id, p]));
       return rows.map((r) => {
         const plan = r.planId ? byId.get(r.planId) : undefined;
@@ -145,7 +174,9 @@ export class OwnerBillingService {
           due_at: state?.dueAt?.toISOString() ?? null,
           lock_at: state?.lockAt?.toISOString() ?? null,
           last_paid_at: r.lastPaidAt?.toISOString() ?? null,
-          charge_monthly: plan ? piastersToAmount(chargeFor(planPrice(plan), 'monthly', r.activeUsers)) : null,
+          charge_monthly: plan
+            ? piastersToAmount(chargeFor(planPrice(plan), 'monthly', r.activeUsers))
+            : null,
         };
       });
     });
@@ -164,8 +195,17 @@ export class OwnerBillingService {
       if (!plan) throw fieldError({ plan_id: ['not_found'] });
       const before = await loadSubscription(tx, companyId);
       const trialEndsAt =
-        dto.trial_days === undefined ? undefined : dto.trial_days === 0 ? null : addDays(now, dto.trial_days);
-      const paidUntil = dto.paid_until === undefined ? undefined : dto.paid_until === null ? null : new Date(dto.paid_until);
+        dto.trial_days === undefined
+          ? undefined
+          : dto.trial_days === 0
+            ? null
+            : addDays(now, dto.trial_days);
+      const paidUntil =
+        dto.paid_until === undefined
+          ? undefined
+          : dto.paid_until === null
+            ? null
+            : new Date(dto.paid_until);
       const data = {
         planId: plan.id,
         ...(dto.period !== undefined ? { period: dto.period } : {}),
@@ -211,7 +251,10 @@ export class OwnerBillingService {
       const sub = await loadSubscription(tx, companyId);
       if (!sub) throw fieldError({ plan_id: ['required'] });
       const users = await countActiveUsers(tx, companyId);
-      const cents = dto.amount === undefined ? chargeFor(planPrice(sub.plan), dto.period, users) : toPiasters(dto.amount);
+      const cents =
+        dto.amount === undefined
+          ? chargeFor(planPrice(sub.plan), dto.period, users)
+          : toPiasters(dto.amount);
       const actor = await this.systemActor.resolve(tx, companyId);
       const id = generateId();
       const payment = await tx.subscriptionPayment.create({

@@ -3,7 +3,11 @@
 import { IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 import { PaginationQueryDto } from '../company-structure/dto/pagination.dto.js';
-import { IsCalendarDate, NoControlCharacters, TrimmedText } from '../company-structure/validation.js';
+import {
+  IsCalendarDate,
+  NoControlCharacters,
+  TrimmedText,
+} from '../company-structure/validation.js';
 
 import { DOCUMENT_CATEGORIES } from './health-rules.js';
 import type { DocumentCategory } from './health-rules.js';

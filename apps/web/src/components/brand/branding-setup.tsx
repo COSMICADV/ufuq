@@ -11,7 +11,15 @@ import { Button, Card, EmptyState } from '../design-system';
 import { ErrorState, LoadingState } from '../settings/screen-states';
 import { useResource } from '../settings/use-resource';
 
-import { changesOf, ContactFields, DetailsFields, draftOf, fieldErrors, LogoSection, PreviewPanel } from './identity-editor';
+import {
+  changesOf,
+  ContactFields,
+  DetailsFields,
+  draftOf,
+  fieldErrors,
+  LogoSection,
+  PreviewPanel,
+} from './identity-editor';
 import type { Draft } from './identity-editor';
 
 const STEPS = ['logo', 'details', 'contact', 'review'] as const;
@@ -30,27 +38,37 @@ export function BrandingSetup({ locale }: { readonly locale: Locale }): React.JS
   return (
     <div className="employees brand-setup">
       <main className="employees__content">
-      <header className="page-heading">
-        <div>
-          <h1>{t('brand.setup.title')}</h1>
-          <p>{t('brand.setup.help')}</p>
-        </div>
-      </header>
-      {resource.state.status === 'loading' ? (
-        <LoadingState t={t} rows={6} />
-      ) : resource.state.status === 'error' ? (
-        <ErrorState t={t} error={resource.state.error} onRetry={resource.reload} />
-      ) : !resource.state.value.can_edit ? (
-        <EmptyState title={t('brand.setup.no_access_title')} description={t('brand.setup.no_access_help')} action={null} />
-      ) : (
-        <Wizard locale={locale} initial={resource.state.value} />
-      )}
+        <header className="page-heading">
+          <div>
+            <h1>{t('brand.setup.title')}</h1>
+            <p>{t('brand.setup.help')}</p>
+          </div>
+        </header>
+        {resource.state.status === 'loading' ? (
+          <LoadingState t={t} rows={6} />
+        ) : resource.state.status === 'error' ? (
+          <ErrorState t={t} error={resource.state.error} onRetry={resource.reload} />
+        ) : !resource.state.value.can_edit ? (
+          <EmptyState
+            title={t('brand.setup.no_access_title')}
+            description={t('brand.setup.no_access_help')}
+            action={null}
+          />
+        ) : (
+          <Wizard locale={locale} initial={resource.state.value} />
+        )}
       </main>
     </div>
   );
 }
 
-function Wizard({ locale, initial }: { readonly locale: Locale; readonly initial: Identity }): React.JSX.Element {
+function Wizard({
+  locale,
+  initial,
+}: {
+  readonly locale: Locale;
+  readonly initial: Identity;
+}): React.JSX.Element {
   const t = createTranslator(locale);
   const router = useRouter();
   const [step, setStep] = useState<Step>('logo');
@@ -108,7 +126,11 @@ function Wizard({ locale, initial }: { readonly locale: Locale; readonly initial
     <>
       <ol className="brand-steps" aria-label={t('brand.setup.steps')}>
         {STEPS.map((s, i) => (
-          <li key={s} aria-current={s === step ? 'step' : undefined} data-done={i < index ? 'true' : undefined}>
+          <li
+            key={s}
+            aria-current={s === step ? 'step' : undefined}
+            data-done={i < index ? 'true' : undefined}
+          >
             <span className="brand-steps__num">{i + 1}</span>
             <span>{t(`brand.setup.step_${s}`)}</span>
           </li>
@@ -118,11 +140,28 @@ function Wizard({ locale, initial }: { readonly locale: Locale; readonly initial
         <div className="brand-layout__main">
           <Card title={t(`brand.setup.step_${step}`)}>
             {step === 'logo' ? (
-              <LogoSection locale={locale} identity={identity} disabled={busy} onChange={setIdentity} />
+              <LogoSection
+                locale={locale}
+                identity={identity}
+                disabled={busy}
+                onChange={setIdentity}
+              />
             ) : step === 'details' ? (
-              <DetailsFields locale={locale} draft={draft} errors={errors} disabled={busy} set={set} />
+              <DetailsFields
+                locale={locale}
+                draft={draft}
+                errors={errors}
+                disabled={busy}
+                set={set}
+              />
             ) : step === 'contact' ? (
-              <ContactFields locale={locale} draft={draft} errors={errors} disabled={busy} set={set} />
+              <ContactFields
+                locale={locale}
+                draft={draft}
+                errors={errors}
+                disabled={busy}
+                set={set}
+              />
             ) : (
               <div className="brand-review">
                 <p className="brand-note">{t('brand.setup.review_help')}</p>
@@ -145,7 +184,11 @@ function Wizard({ locale, initial }: { readonly locale: Locale; readonly initial
             </Button>
             <span className="brand-actions">
               {index > 0 ? (
-                <Button variant="secondary" onClick={() => setStep(STEPS[index - 1] as Step)} disabled={busy}>
+                <Button
+                  variant="secondary"
+                  onClick={() => setStep(STEPS[index - 1] as Step)}
+                  disabled={busy}
+                >
                   {t('brand.setup.back')}
                 </Button>
               ) : null}

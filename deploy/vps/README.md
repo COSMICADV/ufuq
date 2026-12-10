@@ -12,40 +12,40 @@ Browser → Cloudflare (DNS · proxy · SSL "Full (strict)")
         → backup     daily DB dump + files archive → deploy/vps/backups
 ```
 
-| URL                         | Serves        |
-| --------------------------- | ------------- |
-| `https://1to1os.com`        | Public site   |
-| `https://1to1os.com/login`  | Login         |
-| `https://1to1os.com/admin`  | Admin ERP     |
-| `https://1to1os.com/app`    | Employee app  |
-| `https://www.1to1os.com/*`  | → redirect to `https://1to1os.com/*` |
+| URL                        | Serves                               |
+| -------------------------- | ------------------------------------ |
+| `https://1to1os.com`       | Public site                          |
+| `https://1to1os.com/login` | Login                                |
+| `https://1to1os.com/admin` | Admin ERP                            |
+| `https://1to1os.com/app`   | Employee app                         |
+| `https://www.1to1os.com/*` | → redirect to `https://1to1os.com/*` |
 
 ## 1. Create the VM (Oracle Cloud console)
 
 **Compute → Instances → Create instance**
 
-| Setting              | Pick                                                              |
-| -------------------- | ----------------------------------------------------------------- |
-| Name                 | `ufuq`                                                            |
-| Placement            | any availability domain (try another if one says "out of capacity") |
-| Image                | **Canonical Ubuntu 24.04** (the aarch64 build is picked automatically for Ampere) |
-| Shape                | **Ampere → VM.Standard.A1.Flex**, **4 OCPUs**, **24 GB memory**   |
-| Networking           | **Create new virtual cloud network** + **new public subnet**, **Assign a public IPv4 address: Yes** |
-| SSH keys             | **Generate a key pair for me** → download *both* keys (or paste your own `~/.ssh/id_ed25519.pub`) |
-| Boot volume          | **Specify a custom boot volume size: 150 GB** (Always Free allows 200 GB total) |
+| Setting     | Pick                                                                                                |
+| ----------- | --------------------------------------------------------------------------------------------------- |
+| Name        | `ufuq`                                                                                              |
+| Placement   | any availability domain (try another if one says "out of capacity")                                 |
+| Image       | **Canonical Ubuntu 24.04** (the aarch64 build is picked automatically for Ampere)                   |
+| Shape       | **Ampere → VM.Standard.A1.Flex**, **4 OCPUs**, **24 GB memory**                                     |
+| Networking  | **Create new virtual cloud network** + **new public subnet**, **Assign a public IPv4 address: Yes** |
+| SSH keys    | **Generate a key pair for me** → download _both_ keys (or paste your own `~/.ssh/id_ed25519.pub`)   |
+| Boot volume | **Specify a custom boot volume size: 150 GB** (Always Free allows 200 GB total)                     |
 
 Every value above stays inside Always Free ("Always Free-eligible" label).
 
 After it is running:
 
-1. **Open ports 80 and 443.** Instance → *Subnet* link → *Security Lists* →
-   *Default Security List* → **Add Ingress Rules** (twice):
+1. **Open ports 80 and 443.** Instance → _Subnet_ link → _Security Lists_ →
+   _Default Security List_ → **Add Ingress Rules** (twice):
    - Source CIDR `0.0.0.0/0`, IP protocol TCP, destination port `80`
    - Source CIDR `0.0.0.0/0`, IP protocol TCP, destination port `443`
-2. **Keep the IP fixed (recommended).** Instance → *Attached VNICs* → VNIC →
-   *IPv4 Addresses* → ⋮ → **Edit** → *Reserved public IP* → create one. Free.
+2. **Keep the IP fixed (recommended).** Instance → _Attached VNICs_ → VNIC →
+   _IPv4 Addresses_ → ⋮ → **Edit** → _Reserved public IP_ → create one. Free.
 3. **Avoid idle shutdown (optional).** Oracle may reclaim Always Free VMs that
-   stay almost idle for 7 days. Upgrading the account to *Pay As You Go*
+   stay almost idle for 7 days. Upgrading the account to _Pay As You Go_
    removes that rule; you still pay $0 inside the Always Free limits.
 
 Note the **public IP** — it is used below as `<SERVER_IP>`.
@@ -91,16 +91,16 @@ Open `https://1to1os.com`. Demo admin login:
 
 ## Day-to-day
 
-| Task                    | Command (in `~/ufuq/deploy/vps`)                                  |
-| ----------------------- | ----------------------------------------------------------------- |
-| Ship new code           | Mac: `push-from-mac.sh …` → server: `docker compose up -d --build` |
-| Status / health         | `docker compose ps`                                               |
-| Logs                    | `docker compose logs -f app` (or `caddy`, `postgres`, `backup`)   |
-| Restart everything      | `docker compose restart`                                          |
-| Stop / start            | `docker compose down` / `docker compose up -d` (data is kept)     |
-| Backup now              | `docker compose restart backup`                                   |
-| Restore                 | `bash restore.sh backups/db/ufuq-….dump backups/files/files-….tar.gz` |
-| Read captured mail      | Mac: `ssh -L 8025:127.0.0.1:8025 ubuntu@<SERVER_IP>` → http://localhost:8025 |
+| Task               | Command (in `~/ufuq/deploy/vps`)                                             |
+| ------------------ | ---------------------------------------------------------------------------- |
+| Ship new code      | Mac: `push-from-mac.sh …` → server: `docker compose up -d --build`           |
+| Status / health    | `docker compose ps`                                                          |
+| Logs               | `docker compose logs -f app` (or `caddy`, `postgres`, `backup`)              |
+| Restart everything | `docker compose restart`                                                     |
+| Stop / start       | `docker compose down` / `docker compose up -d` (data is kept)                |
+| Backup now         | `docker compose restart backup`                                              |
+| Restore            | `bash restore.sh backups/db/ufuq-….dump backups/files/files-….tar.gz`        |
+| Read captured mail | Mac: `ssh -L 8025:127.0.0.1:8025 ubuntu@<SERVER_IP>` → http://localhost:8025 |
 
 - Every container restarts automatically (`restart: unless-stopped`), and
   Docker starts on boot, so the stack comes back after a server reboot.

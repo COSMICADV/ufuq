@@ -19,7 +19,7 @@
 
 import { Inject, Injectable } from '@nestjs/common';
 import { generateId } from '@ufuq/db';
-import type { PrismaClient, TenantClient , Prisma } from '@ufuq/db';
+import type { PrismaClient, TenantClient, Prisma } from '@ufuq/db';
 import type { Locale } from '@ufuq/i18n';
 import { Decimal } from '@ufuq/money';
 

@@ -63,7 +63,13 @@ export function PatientDialog({
       const fields = error instanceof ApiError ? error.fields : {};
       const mapped: Record<string, string> = {};
       for (const field of Object.keys(fields)) {
-        mapped[field] = t(field === 'phone' ? 'medical.error.phone' : field === 'date_of_birth' ? 'medical.error.birth' : 'medical.error.field');
+        mapped[field] = t(
+          field === 'phone'
+            ? 'medical.error.phone'
+            : field === 'date_of_birth'
+              ? 'medical.error.birth'
+              : 'medical.error.field',
+        );
       }
       setErrors(Object.keys(mapped).length > 0 ? mapped : { form: t('medical.error.save') });
     } finally {
@@ -88,16 +94,41 @@ export function PatientDialog({
         </>
       }
     >
-      <form id="patient-form" className="medical-form" onSubmit={(event) => void submit(event)} noValidate>
-        <Field label={t('medical.field.full_name')} required {...(errors.full_name ? { error: errors.full_name } : {})}>
-          <Input value={name} maxLength={160} autoComplete="off" onChange={(e) => setName(e.target.value)} />
+      <form
+        id="patient-form"
+        className="medical-form"
+        onSubmit={(event) => void submit(event)}
+        noValidate
+      >
+        <Field
+          label={t('medical.field.full_name')}
+          required
+          {...(errors.full_name ? { error: errors.full_name } : {})}
+        >
+          <Input
+            value={name}
+            maxLength={160}
+            autoComplete="off"
+            onChange={(e) => setName(e.target.value)}
+          />
         </Field>
         <div className="medical-form__row">
-          <Field label={t('medical.field.birth')} {...(errors.date_of_birth ? { error: errors.date_of_birth } : {})}>
-            <Input type="date" value={birth} max={today} onChange={(e) => setBirth(e.target.value)} />
+          <Field
+            label={t('medical.field.birth')}
+            {...(errors.date_of_birth ? { error: errors.date_of_birth } : {})}
+          >
+            <Input
+              type="date"
+              value={birth}
+              max={today}
+              onChange={(e) => setBirth(e.target.value)}
+            />
           </Field>
           <Field label={t('medical.field.gender')}>
-            <Select value={gender} onChange={(e) => setGender(e.target.value as '' | 'male' | 'female')}>
+            <Select
+              value={gender}
+              onChange={(e) => setGender(e.target.value as '' | 'male' | 'female')}
+            >
               <option value="">{t('medical.unspecified')}</option>
               <option value="female">{t('medical.gender.female')}</option>
               <option value="male">{t('medical.gender.male')}</option>
@@ -105,11 +136,28 @@ export function PatientDialog({
           </Field>
         </div>
         <div className="medical-form__row">
-          <Field label={t('medical.field.phone')} {...(errors.phone ? { error: errors.phone } : {})}>
-            <Input value={phone} dir="ltr" inputMode="tel" maxLength={40} onChange={(e) => setPhone(e.target.value)} />
+          <Field
+            label={t('medical.field.phone')}
+            {...(errors.phone ? { error: errors.phone } : {})}
+          >
+            <Input
+              value={phone}
+              dir="ltr"
+              inputMode="tel"
+              maxLength={40}
+              onChange={(e) => setPhone(e.target.value)}
+            />
           </Field>
-          <Field label={t('medical.field.national_id')} {...(errors.national_id ? { error: errors.national_id } : {})}>
-            <Input value={nationalId} dir="ltr" maxLength={30} onChange={(e) => setNationalId(e.target.value)} />
+          <Field
+            label={t('medical.field.national_id')}
+            {...(errors.national_id ? { error: errors.national_id } : {})}
+          >
+            <Input
+              value={nationalId}
+              dir="ltr"
+              maxLength={30}
+              onChange={(e) => setNationalId(e.target.value)}
+            />
           </Field>
         </div>
         {canAssign ? (
@@ -131,9 +179,18 @@ export function PatientDialog({
           </Field>
         ) : null}
         <Field label={t('medical.field.file_notes')} helper={t('medical.file_notes_help')}>
-          <Textarea value={notes} rows={3} maxLength={2000} onChange={(e) => setNotes(e.target.value)} />
+          <Textarea
+            value={notes}
+            rows={3}
+            maxLength={2000}
+            onChange={(e) => setNotes(e.target.value)}
+          />
         </Field>
-        {errors.form ? <p className="medical-form__error" role="alert">{errors.form}</p> : null}
+        {errors.form ? (
+          <p className="medical-form__error" role="alert">
+            {errors.form}
+          </p>
+        ) : null}
       </form>
     </Modal>
   );

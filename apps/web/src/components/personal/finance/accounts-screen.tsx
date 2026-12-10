@@ -80,7 +80,11 @@ export function AccountsScreen({ locale }: { readonly locale: Locale }): React.J
       if (editing === 'new') {
         await fetchOne('/personal/finance/accounts', { locale, method: 'POST', body });
       } else if (editing) {
-        await fetchOne(`/personal/finance/accounts/${editing.id}`, { locale, method: 'PATCH', body });
+        await fetchOne(`/personal/finance/accounts/${editing.id}`, {
+          locale,
+          method: 'PATCH',
+          body,
+        });
       }
       setEditing(null);
       setNotice(t('finance.saved'));
@@ -99,16 +103,22 @@ export function AccountsScreen({ locale }: { readonly locale: Locale }): React.J
   };
 
   const archive = async (account: Account): Promise<void> => {
-    const result = await fetchOne<{ archived: boolean }>(`/personal/finance/accounts/${account.id}`, {
-      locale,
-      method: 'DELETE',
-    });
+    const result = await fetchOne<{ archived: boolean }>(
+      `/personal/finance/accounts/${account.id}`,
+      {
+        locale,
+        method: 'DELETE',
+      },
+    );
     setNotice(result.archived ? t('finance.account.archived_note') : t('finance.account.removed'));
     await load();
   };
 
   const restore = async (account: Account): Promise<void> => {
-    await sendNoContent(`/personal/finance/accounts/${account.id}/restore`, { locale, method: 'POST' });
+    await sendNoContent(`/personal/finance/accounts/${account.id}/restore`, {
+      locale,
+      method: 'POST',
+    });
     await load();
   };
 
@@ -153,7 +163,9 @@ export function AccountsScreen({ locale }: { readonly locale: Locale }): React.J
                 <span className={`fin-type-badge fin-type-badge--${a.type}`}>
                   {t(`finance.account_type.${a.type}`)}
                 </span>
-                {a.archived ? <span className="fin-archived">{t('finance.account.archived')}</span> : null}
+                {a.archived ? (
+                  <span className="fin-archived">{t('finance.account.archived')}</span>
+                ) : null}
               </div>
               <h2>{a.name}</h2>
               <strong className={a.balance.startsWith('-') ? 'fin-minus' : ''} dir="ltr">
@@ -189,7 +201,9 @@ export function AccountsScreen({ locale }: { readonly locale: Locale }): React.J
                         void archive(a);
                       }}
                     >
-                      {a.transaction_count > 0 ? t('finance.account.archive') : t('finance.account.delete')}
+                      {a.transaction_count > 0
+                        ? t('finance.account.archive')
+                        : t('finance.account.delete')}
                     </Button>
                   </>
                 )}
@@ -219,7 +233,11 @@ export function AccountsScreen({ locale }: { readonly locale: Locale }): React.J
               {errors.form}
             </p>
           ) : null}
-          <Field label={t('finance.account.name')} required {...(errors.name ? { error: errors.name } : {})}>
+          <Field
+            label={t('finance.account.name')}
+            required
+            {...(errors.name ? { error: errors.name } : {})}
+          >
             <Input
               value={name}
               maxLength={80}
@@ -261,7 +279,9 @@ export function AccountsScreen({ locale }: { readonly locale: Locale }): React.J
             </Select>
           </Field>
           <Field
-            label={type === 'credit_card' ? t('finance.account.owed') : t('finance.account.opening')}
+            label={
+              type === 'credit_card' ? t('finance.account.owed') : t('finance.account.opening')
+            }
             {...(errors.opening ? { error: errors.opening } : {})}
           >
             <Input

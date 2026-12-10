@@ -24,7 +24,11 @@ import { AppException } from '../common/app-exception.js';
 import { PRISMA_CLIENT } from '../common/db.tokens.js';
 import { ERROR_CODES } from '../common/errors.js';
 import type { RequestOrigin } from '../common/request-context.js';
-import { TenantScopedService, fieldError, notFound } from '../company-structure/tenant-scoped.service.js';
+import {
+  TenantScopedService,
+  fieldError,
+  notFound,
+} from '../company-structure/tenant-scoped.service.js';
 
 import { chargeFor, isFreePlan, piastersToAmount, toPiasters } from './billing-rules.js';
 import type { CheckoutDto, SwitchPlanDto } from './billing.dto.js';
@@ -59,8 +63,14 @@ export class BillingService extends TenantScopedService {
     super(prisma, audit);
   }
 
-  private async companyOf(tx: TenantClient, companyId: string): Promise<{ name: string; timezone: string }> {
-    const company = await tx.company.findUnique({ where: { id: companyId }, select: { name: true, timezone: true } });
+  private async companyOf(
+    tx: TenantClient,
+    companyId: string,
+  ): Promise<{ name: string; timezone: string }> {
+    const company = await tx.company.findUnique({
+      where: { id: companyId },
+      select: { name: true, timezone: true },
+    });
     return company ?? { name: '', timezone: 'Africa/Cairo' };
   }
 
@@ -120,7 +130,10 @@ export class BillingService extends TenantScopedService {
         this.companyOf(tx, ctx.companyId),
         loadSubscription(tx, ctx.companyId),
         countActiveUsers(tx, ctx.companyId),
-        tx.subscriptionPlan.findMany({ where: { active: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }),
+        tx.subscriptionPlan.findMany({
+          where: { active: true },
+          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+        }),
         tx.subscriptionPayment.findMany({
           where: { companyId: ctx.companyId, status: { not: 'canceled' } },
           include: { plan: true },
@@ -144,7 +157,10 @@ export class BillingService extends TenantScopedService {
   payment(ctx: AuthContext, id: string): Promise<Record<string, unknown>> {
     if (!this.canManage(ctx)) throw forbidden();
     return this.tenant(ctx, async (tx) => {
-      const row = await tx.subscriptionPayment.findUnique({ where: { id }, include: { plan: true } });
+      const row = await tx.subscriptionPayment.findUnique({
+        where: { id },
+        include: { plan: true },
+      });
       if (!row) throw notFound();
       return presentPayment(row);
     });
@@ -166,10 +182,14 @@ export class BillingService extends TenantScopedService {
       if (!plan || !plan.active) throw fieldError({ plan_id: ['not_found'] });
       if (isFreePlan(planPrice(plan))) throw fieldError({ plan_id: ['invalid'] });
       const users = await countActiveUsers(tx, ctx.companyId);
-      if (plan.maxUsers !== null && users > plan.maxUsers) throw new AppException(ERROR_CODES.PLAN_USER_LIMIT, 409);
+      if (plan.maxUsers !== null && users > plan.maxUsers)
+        throw new AppException(ERROR_CODES.PLAN_USER_LIMIT, 409);
       const cents = chargeFor(planPrice(plan), dto.period, users);
       const [user, employee, company] = await Promise.all([
-        tx.user.findUnique({ where: { id: ctx.userId }, select: { email: true, displayName: true } }),
+        tx.user.findUnique({
+          where: { id: ctx.userId },
+          select: { email: true, displayName: true },
+        }),
         ctx.callerEmployeeId
           ? tx.employee.findUnique({
               where: { id: ctx.callerEmployeeId },
@@ -199,7 +219,12 @@ export class BillingService extends TenantScopedService {
         action: 'SUBSCRIPTION_PAYMENT_STARTED',
         entityType: 'subscription_payment',
         entityId: id,
-        newValues: { plan_id: plan.id, period: dto.period, amount: piastersToAmount(cents), currency: plan.currency },
+        newValues: {
+          plan_id: plan.id,
+          period: dto.period,
+          amount: piastersToAmount(cents),
+          currency: plan.currency,
+        },
         ipAddress: origin.ipAddress,
         userAgent: origin.userAgent,
       });
@@ -236,7 +261,10 @@ export class BillingService extends TenantScopedService {
           locale: locale === 'ar' ? 'ar' : 'en',
         });
         await this.tenant(ctx, (tx) =>
-          tx.subscriptionPayment.update({ where: { id: prepared.id }, data: { xpaySessionId: session.sessionId.slice(0, 100) } }),
+          tx.subscriptionPayment.update({
+            where: { id: prepared.id },
+            data: { xpaySessionId: session.sessionId.slice(0, 100) },
+          }),
         );
         return { payment_id: prepared.id, checkout_url: session.checkoutUrl };
       }
@@ -262,7 +290,9 @@ export class BillingService extends TenantScopedService {
       );
       return { payment_id: prepared.id, checkout_url: intention.checkoutUrl };
     } catch (error) {
-      this.logger.error(`${provider} checkout failed for payment ${prepared.id}: ${error instanceof Error ? error.message : 'error'}`);
+      this.logger.error(
+        `${provider} checkout failed for payment ${prepared.id}: ${error instanceof Error ? error.message : 'error'}`,
+      );
       await this.tenant(ctx, (tx) =>
         tx.subscriptionPayment.update({ where: { id: prepared.id }, data: { status: 'canceled' } }),
       );
@@ -271,14 +301,20 @@ export class BillingService extends TenantScopedService {
   }
 
   /** Move to a free plan (paid plans change only by paying). */
-  switchPlan(ctx: AuthContext, dto: SwitchPlanDto, origin: RequestOrigin): Promise<Record<string, unknown>> {
+  switchPlan(
+    ctx: AuthContext,
+    dto: SwitchPlanDto,
+    origin: RequestOrigin,
+  ): Promise<Record<string, unknown>> {
     if (!this.canManage(ctx)) throw forbidden();
     return this.tenant(ctx, async (tx) => {
       const plan = await tx.subscriptionPlan.findUnique({ where: { id: dto.plan_id } });
       if (!plan || !plan.active) throw fieldError({ plan_id: ['not_found'] });
       if (!isFreePlan(planPrice(plan))) throw fieldError({ plan_id: ['invalid'] });
       if (plan.maxUsers !== null) {
-        const used = await tx.user.count({ where: { companyId: ctx.companyId, status: { in: ['active', 'invited'] } } });
+        const used = await tx.user.count({
+          where: { companyId: ctx.companyId, status: { in: ['active', 'invited'] } },
+        });
         if (used > plan.maxUsers) throw new AppException(ERROR_CODES.PLAN_USER_LIMIT, 409);
       }
       const before = await loadSubscription(tx, ctx.companyId);
@@ -311,14 +347,18 @@ export class BillingService extends TenantScopedService {
   async handleCallback(body: unknown, hmac: string): Promise<'applied' | 'ignored'> {
     const config = this.env.paymob ?? null;
     if (!config) throw new AppException(ERROR_CODES.NOT_FOUND, 404);
-    const transaction = typeof body === 'object' && body !== null ? (body as { obj?: unknown }).obj : undefined;
+    const transaction =
+      typeof body === 'object' && body !== null ? (body as { obj?: unknown }).obj : undefined;
     if (!transaction || !verifyTransactionHmac(transaction, hmac, config.hmacSecret)) {
       throw new AppException(ERROR_CODES.UNAUTHENTICATED, 401);
     }
     const facts = readTransaction(transaction);
-    if (facts.outcome === 'pending' || !facts.reference || !UUID.test(facts.reference)) return 'ignored';
+    if (facts.outcome === 'pending' || !facts.reference || !UUID.test(facts.reference))
+      return 'ignored';
     const reference = facts.reference;
-    const companyId = await withPlatformContext(this.prisma, (tx) => lookupSubscriptionPaymentCompany(tx, reference));
+    const companyId = await withPlatformContext(this.prisma, (tx) =>
+      lookupSubscriptionPaymentCompany(tx, reference),
+    );
     if (!companyId) return 'ignored';
 
     return this.audit.withTenant(companyId, async (tx) => {
@@ -341,18 +381,27 @@ export class BillingService extends TenantScopedService {
           action: 'SUBSCRIPTION_PAYMENT_FAILED',
           entityType: 'subscription_payment',
           entityId: payment.id,
-          newValues: { reason, ...(transactionId ? { transaction_id: transactionId.toString() } : {}) },
+          newValues: {
+            reason,
+            ...(transactionId ? { transaction_id: transactionId.toString() } : {}),
+          },
         });
         return 'applied';
       };
 
       if (facts.outcome === 'failed') return fail('declined');
-      if (facts.amountCents !== toPiasters(payment.amount.toString()) || facts.currency !== payment.currency) {
+      if (
+        facts.amountCents !== toPiasters(payment.amount.toString()) ||
+        facts.currency !== payment.currency
+      ) {
         this.logger.error(`Paymob amount mismatch on payment ${payment.id}`);
         return fail('amount_mismatch');
       }
       if (transactionId) {
-        const used = await tx.subscriptionPayment.findUnique({ where: { paymobTransactionId: transactionId }, select: { id: true } });
+        const used = await tx.subscriptionPayment.findUnique({
+          where: { paymobTransactionId: transactionId },
+          select: { id: true },
+        });
         if (used) return 'ignored';
       }
       await applyPaid(
@@ -395,8 +444,16 @@ export class BillingService extends TenantScopedService {
     }
     const facts = readEvent(event);
     const reference = facts.paymentId;
-    if (facts.outcome === 'other' || facts.outcome === 'pending' || !reference || !UUID.test(reference)) return 'ignored';
-    const companyId = await withPlatformContext(this.prisma, (tx) => lookupSubscriptionPaymentCompany(tx, reference));
+    if (
+      facts.outcome === 'other' ||
+      facts.outcome === 'pending' ||
+      !reference ||
+      !UUID.test(reference)
+    )
+      return 'ignored';
+    const companyId = await withPlatformContext(this.prisma, (tx) =>
+      lookupSubscriptionPaymentCompany(tx, reference),
+    );
     if (!companyId) return 'ignored';
 
     return this.audit.withTenant(companyId, async (tx) => {
@@ -406,9 +463,15 @@ export class BillingService extends TenantScopedService {
       if (!facts.sessionId || payment.xpaySessionId !== facts.sessionId) return 'ignored';
       const actor = await this.systemActor.resolve(tx, companyId);
 
-      const close = async (status: 'failed' | 'canceled', reason: string): Promise<'applied' | 'ignored'> => {
+      const close = async (
+        status: 'failed' | 'canceled',
+        reason: string,
+      ): Promise<'applied' | 'ignored'> => {
         if (payment.status !== 'pending') return 'ignored';
-        await tx.subscriptionPayment.update({ where: { id: payment.id }, data: { status, note: reason } });
+        await tx.subscriptionPayment.update({
+          where: { id: payment.id },
+          data: { status, note: reason },
+        });
         await this.audit.record(tx, {
           companyId,
           userId: actor,
@@ -422,7 +485,10 @@ export class BillingService extends TenantScopedService {
 
       if (facts.outcome === 'expired') return close('canceled', 'expired');
       if (facts.outcome === 'failed') return close('failed', 'declined');
-      if (facts.amountCents !== toPiasters(payment.amount.toString()) || facts.currency !== payment.currency) {
+      if (
+        facts.amountCents !== toPiasters(payment.amount.toString()) ||
+        facts.currency !== payment.currency
+      ) {
         this.logger.error(`XPay amount mismatch on payment ${payment.id}`);
         return close('failed', 'amount_mismatch');
       }

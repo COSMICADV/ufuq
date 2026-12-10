@@ -5,13 +5,27 @@ import type { Locale } from '@ufuq/i18n';
 import { useCallback, useEffect, useState } from 'react';
 
 import { ApiError } from '../../lib/api-client';
-import { ageFrom, loadPatient, loadPatientVisits, loadStaffOptions, setArchived, setCareTeam } from '../../lib/medical';
+import {
+  ageFrom,
+  loadPatient,
+  loadPatientVisits,
+  loadStaffOptions,
+  setArchived,
+  setCareTeam,
+} from '../../lib/medical';
 import type { PatientDetail, PersonRef, Visit } from '../../lib/medical';
 import { Badge, Button, Card, EmptyState, Modal } from '../design-system';
 import { ErrorState, LoadingState, Ltr } from '../settings/screen-states';
 import { useResource } from '../settings/use-resource';
 
-import { day, MedicalPage, medicalBase, personLabel, VisitStatusBadge, when } from './medical-parts';
+import {
+  day,
+  MedicalPage,
+  medicalBase,
+  personLabel,
+  VisitStatusBadge,
+  when,
+} from './medical-parts';
 import type { Surface } from './medical-parts';
 import { PatientDialog } from './patient-dialog';
 import { PatientDocuments } from './patient-documents';
@@ -29,7 +43,10 @@ export function PatientProfile({
 }): React.JSX.Element {
   const t = createTranslator(locale);
   const base = medicalBase(locale, surface);
-  const load = useCallback((signal: AbortSignal) => loadPatient(locale, patientId, signal), [locale, patientId]);
+  const load = useCallback(
+    (signal: AbortSignal) => loadPatient(locale, patientId, signal),
+    [locale, patientId],
+  );
   const patient = useResource(load);
   const [staff, setStaff] = useState<readonly PersonRef[]>([]);
   const [editing, setEditing] = useState(false);
@@ -39,7 +56,8 @@ export function PatientProfile({
   const value = patient.state.status === 'ready' ? patient.state.value : null;
 
   const loadVisits = useCallback(
-    (signal: AbortSignal) => (value?.can.view_visits ? loadPatientVisits(locale, patientId, signal) : Promise.resolve([])),
+    (signal: AbortSignal) =>
+      value?.can.view_visits ? loadPatientVisits(locale, patientId, signal) : Promise.resolve([]),
     [value?.can.view_visits, locale, patientId],
   );
   const visits = useResource(loadVisits);
@@ -52,14 +70,23 @@ export function PatientProfile({
 
   const crumbs = [{ label: t('medical.patients'), href: `${base}/patients` }];
   if (patient.state.status === 'loading') {
-    return <MedicalPage t={t} crumbs={crumbs} title={t('medical.patients')}><LoadingState t={t} rows={6} /></MedicalPage>;
+    return (
+      <MedicalPage t={t} crumbs={crumbs} title={t('medical.patients')}>
+        <LoadingState t={t} rows={6} />
+      </MedicalPage>
+    );
   }
   if (patient.state.status === 'error') {
-    const missing = patient.state.error instanceof ApiError && [403, 404].includes(patient.state.error.status);
+    const missing =
+      patient.state.error instanceof ApiError && [403, 404].includes(patient.state.error.status);
     return (
       <MedicalPage t={t} crumbs={crumbs} title={t('medical.patients')}>
         {missing ? (
-          <EmptyState title={t('medical.not_found_title')} description={t('medical.not_found_help')} action={null} />
+          <EmptyState
+            title={t('medical.not_found_title')}
+            description={t('medical.not_found_help')}
+            action={null}
+          />
         ) : (
           <ErrorState t={t} error={patient.state.error} onRetry={patient.reload} />
         )}
@@ -106,7 +133,9 @@ export function PatientProfile({
       <section className="medical-summary" aria-label={t('medical.summary')}>
         <div>
           <span>{t('medical.column.file')}</span>
-          <strong><Ltr>{p.file_number}</Ltr></strong>
+          <strong>
+            <Ltr>{p.file_number}</Ltr>
+          </strong>
         </div>
         <div>
           <span>{t('medical.column.age')}</span>
@@ -172,7 +201,9 @@ export function PatientProfile({
                 <span>{personLabel(t, member)}</span>
               </li>
             ))}
-            {!p.primary_doctor && p.care_team.length === 0 ? <li className="medical-muted">{t('medical.no_team')}</li> : null}
+            {!p.primary_doctor && p.care_team.length === 0 ? (
+              <li className="medical-muted">{t('medical.no_team')}</li>
+            ) : null}
           </ul>
         </Card>
       </div>
@@ -213,7 +244,9 @@ export function PatientProfile({
                     {v.doctor ? <span className="medical-muted"> · {v.doctor.name}</span> : null}
                   </p>
                   {v.notes !== undefined ? (
-                    v.notes ? <p className="medical-pre medical-clinical">{v.notes}</p> : null
+                    v.notes ? (
+                      <p className="medical-pre medical-clinical">{v.notes}</p>
+                    ) : null
                   ) : null}
                 </li>
               ))}
@@ -292,7 +325,9 @@ function CareTeamDialog({
   readonly onSaved: (patient: PatientDetail) => void;
 }): React.JSX.Element {
   const t = createTranslator(locale);
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set(patient.care_team.map((m) => m.id)));
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(
+    new Set(patient.care_team.map((m) => m.id)),
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const candidates = staff.filter((s) => s.id !== patient.primary_doctor?.id);
@@ -348,7 +383,11 @@ function CareTeamDialog({
           ))}
         </ul>
       )}
-      {error ? <p className="medical-form__error" role="alert">{error}</p> : null}
+      {error ? (
+        <p className="medical-form__error" role="alert">
+          {error}
+        </p>
+      ) : null}
     </Modal>
   );
 }

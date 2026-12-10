@@ -63,7 +63,9 @@ export function DocumentCategories({ locale }: { readonly locale: Locale }): Rea
           {list.state.value.map((c) => (
             <li key={c.id} data-archived={c.archived ? 'true' : undefined}>
               <span>{categoryLabel(t, locale, c)}</span>
-              <Badge tone={c.kind === 'imaging' ? 'info' : c.kind === 'lab' ? 'warning' : 'wfh'}>{t(`medical.doc.kind.${c.kind}`)}</Badge>
+              <Badge tone={c.kind === 'imaging' ? 'info' : c.kind === 'lab' ? 'warning' : 'wfh'}>
+                {t(`medical.doc.kind.${c.kind}`)}
+              </Badge>
               {c.custom ? (
                 <Button variant="ghost" size="sm" onClick={() => void toggle(c)}>
                   {t(c.archived ? 'medical.categories.restore' : 'medical.categories.hide')}
@@ -77,10 +79,20 @@ export function DocumentCategories({ locale }: { readonly locale: Locale }): Rea
       )}
       <div className="doc-categories__add">
         <Field label={t('medical.categories.name_ar')}>
-          <Input value={nameAr} dir="rtl" maxLength={80} onChange={(e) => setNameAr(e.target.value)} />
+          <Input
+            value={nameAr}
+            dir="rtl"
+            maxLength={80}
+            onChange={(e) => setNameAr(e.target.value)}
+          />
         </Field>
         <Field label={t('medical.categories.name_en')}>
-          <Input value={nameEn} dir="ltr" maxLength={80} onChange={(e) => setNameEn(e.target.value)} />
+          <Input
+            value={nameEn}
+            dir="ltr"
+            maxLength={80}
+            onChange={(e) => setNameEn(e.target.value)}
+          />
         </Field>
         <Field label={t('medical.categories.kind')} helper={t('medical.categories.kind_help')}>
           <Select value={kind} onChange={(e) => setKind(e.target.value as DocumentKind)}>

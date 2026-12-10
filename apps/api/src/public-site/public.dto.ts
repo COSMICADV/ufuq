@@ -23,7 +23,16 @@ const phoneInput = ({ value }: { value: unknown }): unknown =>
 // eslint-disable-next-line no-control-regex -- refuse control characters in public fields
 const singleLine = /^[^\x00-\x1f\x7f<>]+$/u;
 /** The activities on the Business page; the `companies_business_activity_check` constraint lists the same. */
-export const BUSINESS_ACTIVITIES = ['medical', 'food', 'clothing', 'perfume', 'fitness', 'beauty', 'retail', 'other'] as const;
+export const BUSINESS_ACTIVITIES = [
+  'medical',
+  'food',
+  'clothing',
+  'perfume',
+  'fitness',
+  'beauty',
+  'retail',
+  'other',
+] as const;
 export type BusinessActivity = (typeof BUSINESS_ACTIVITIES)[number];
 
 export class PublicSubmissionDto {

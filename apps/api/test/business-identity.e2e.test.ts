@@ -104,7 +104,6 @@ function week(): unknown[] {
   );
 }
 
-
 function server(): Parameters<typeof request>[0] {
   return app.getHttpServer() as Parameters<typeof request>[0];
 }
@@ -190,7 +189,14 @@ async function seedFixtures(): Promise<void> {
     }
     for (const role of SYSTEM_ROLES) {
       const row = await tx.role.create({
-        data: { id: generateId(), companyId: null, key: role.key, nameEn: role.nameEn, nameAr: role.nameAr, isSystem: true },
+        data: {
+          id: generateId(),
+          companyId: null,
+          key: role.key,
+          nameEn: role.nameEn,
+          nameAr: role.nameAr,
+          isSystem: true,
+        },
       });
       roleIdByKey.set(role.key, row.id);
     }
@@ -222,7 +228,14 @@ async function seedFixtures(): Promise<void> {
         },
       });
       await tx.user.create({
-        data: { id: generateId(), companyId, email: admin.email, passwordHash, roleId: adminRoleId, status: 'active' },
+        data: {
+          id: generateId(),
+          companyId,
+          email: admin.email,
+          passwordHash,
+          roleId: adminRoleId,
+          status: 'active',
+        },
       });
     });
   }
@@ -294,7 +307,6 @@ afterAll(async () => {
   await pglite.close();
 });
 
-
 // ---------------------------------------------------------------------------
 
 function png(width: number, height: number, extra = 64): Buffer {
@@ -306,8 +318,10 @@ function png(width: number, height: number, extra = 64): Buffer {
   b.writeUInt32BE(height, 20);
   return b;
 }
-const SAFE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 120"><rect width="300" height="120" fill="#0B1E4B"/></svg>';
-const EVIL_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script>fetch("/x")</script></svg>';
+const SAFE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 120"><rect width="300" height="120" fill="#0B1E4B"/></svg>';
+const EVIL_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script>fetch("/x")</script></svg>';
 
 function brandKeys(company: string): string[] {
   return [...storage.objects.keys()].filter((k) => k.startsWith(`companies/${company}/brand/`));
@@ -341,7 +355,10 @@ describe('business identity — reading', () => {
     expect(cashier).toMatch(/^[0-9a-f-]{36}$/);
     const cash = await (await api(CASHIER)).get('/business-identity');
     expect(cash.status).toBe(200);
-    expect(cash.body.data).toMatchObject({ can_edit: false, onboarding: { applies: true, pending: false } });
+    expect(cash.body.data).toMatchObject({
+      can_edit: false,
+      onboarding: { applies: true, pending: false },
+    });
   });
 });
 
@@ -359,7 +376,11 @@ describe('business identity — details', () => {
       address_ar: 'الزمالك، القاهرة',
     });
     expect(res.status).toBe(200);
-    expect(res.body.data).toMatchObject({ name_ar: 'كافيه النيل', name_en: 'Nile Café', primary_color: '#1E7AFF' });
+    expect(res.body.data).toMatchObject({
+      name_ar: 'كافيه النيل',
+      name_en: 'Nile Café',
+      primary_color: '#1E7AFF',
+    });
   });
 
   it('refuses bad values', async () => {
@@ -380,9 +401,13 @@ describe('business identity — details', () => {
   it('an employee without settings.update cannot change anything', async () => {
     const cash = await api(CASHIER);
     expect((await cash.patch('/business-identity').send({ name_en: 'Hacked' })).status).toBe(403);
-    expect((await cash.post('/business-identity/logo').attach('logo', png(400, 200), 'l.png')).status).toBe(403);
+    expect(
+      (await cash.post('/business-identity/logo').attach('logo', png(400, 200), 'l.png')).status,
+    ).toBe(403);
     expect((await cash.delete('/business-identity/logo')).status).toBe(403);
-    expect((await cash.post('/business-identity/onboarding').send({ action: 'skip' })).status).toBe(403);
+    expect((await cash.post('/business-identity/onboarding').send({ action: 'skip' })).status).toBe(
+      403,
+    );
     expect(brandKeys(CAFE)).toEqual([]);
   });
 });
@@ -397,7 +422,13 @@ describe('business identity — logo', () => {
       .attach('logo', logo, { filename: 'logo.png', contentType: 'image/png' })
       .attach('thermal', png(576, 288), { filename: 't.png', contentType: 'image/png' });
     expect(res.status).toBe(200);
-    expect(res.body.data.logo).toEqual({ type: 'png', width: 800, height: 400, version: 1, has_thermal: true });
+    expect(res.body.data.logo).toEqual({
+      type: 'png',
+      width: 800,
+      height: 400,
+      version: 1,
+      has_thermal: true,
+    });
     expect(res.body.data.print_logo).toBe(true);
     expect(brandKeys(CAFE)).toHaveLength(2);
     const got = await binary((await api(CASHIER)).get('/business-identity/logo'));
@@ -406,18 +437,30 @@ describe('business identity — logo', () => {
     expect(got.headers['x-content-type-options']).toBe('nosniff');
     expect(got.headers['content-security-policy']).toContain("default-src 'none'");
     expect(asBuffer(got).equals(logo)).toBe(true);
-    const thermal = await binary((await api(CASHIER)).get('/business-identity/logo?variant=thermal'));
+    const thermal = await binary(
+      (await api(CASHIER)).get('/business-identity/logo?variant=thermal'),
+    );
     expect(thermal.status).toBe(200);
   });
 
   it('judges the file by its bytes: unsafe SVG, other types and oversize are refused', async () => {
     const admin = await api(ADMIN);
-    const evil = await admin.post('/business-identity/logo').attach('logo', Buffer.from(EVIL_SVG), { filename: 'logo.svg', contentType: 'image/svg+xml' });
+    const evil = await admin.post('/business-identity/logo').attach('logo', Buffer.from(EVIL_SVG), {
+      filename: 'logo.svg',
+      contentType: 'image/svg+xml',
+    });
     expect(evil.status).toBe(422);
     expect(evil.body.error.fields.logo).toEqual(['invalid']);
-    const disguised = await admin.post('/business-identity/logo').attach('logo', Buffer.from('GIF89a......'), { filename: 'logo.png', contentType: 'image/png' });
+    const disguised = await admin
+      .post('/business-identity/logo')
+      .attach('logo', Buffer.from('GIF89a......'), {
+        filename: 'logo.png',
+        contentType: 'image/png',
+      });
     expect(disguised.status).toBe(422);
-    const huge = await admin.post('/business-identity/logo').attach('logo', png(800, 400, 2 * 1024 * 1024), 'big.png');
+    const huge = await admin
+      .post('/business-identity/logo')
+      .attach('logo', png(800, 400, 2 * 1024 * 1024), 'big.png');
     expect(huge.status).toBe(422);
     const badThermal = await admin
       .post('/business-identity/logo')
@@ -429,9 +472,20 @@ describe('business identity — logo', () => {
 
   it('a safe SVG replaces the PNG; the old objects leave storage; no thermal means text receipts', async () => {
     const before = brandKeys(CAFE);
-    const res = await (await api(ADMIN)).post('/business-identity/logo').attach('logo', Buffer.from(SAFE_SVG), { filename: 'logo.svg', contentType: 'image/svg+xml' });
+    const res = await (await api(ADMIN))
+      .post('/business-identity/logo')
+      .attach('logo', Buffer.from(SAFE_SVG), {
+        filename: 'logo.svg',
+        contentType: 'image/svg+xml',
+      });
     expect(res.status).toBe(200);
-    expect(res.body.data.logo).toMatchObject({ type: 'svg', width: 300, height: 120, version: 2, has_thermal: false });
+    expect(res.body.data.logo).toMatchObject({
+      type: 'svg',
+      width: 300,
+      height: 120,
+      version: 2,
+      has_thermal: false,
+    });
     expect(res.body.data.print_logo).toBe(false);
     const after = brandKeys(CAFE);
     expect(after).toHaveLength(1);
@@ -464,7 +518,9 @@ describe('business identity — logo', () => {
 
 describe('business identity — onboarding and audit', () => {
   it('skipping the step stops asking; details are kept', async () => {
-    const res = await (await api(ADMIN)).post('/business-identity/onboarding').send({ action: 'skip' });
+    const res = await (await api(ADMIN))
+      .post('/business-identity/onboarding')
+      .send({ action: 'skip' });
     expect(res.status).toBe(200);
     expect(res.body.data.onboarding.pending).toBe(false);
     expect(res.body.data.name_en).toBe('Nile Café');
@@ -472,7 +528,9 @@ describe('business identity — onboarding and audit', () => {
 
   it('changes are audited', async () => {
     const rows = await withTenant(prisma, CAFE, (tx) =>
-      tx.auditLog.findMany({ where: { action: { in: ['BUSINESS_IDENTITY_UPDATED', 'BUSINESS_IDENTITY_LOGO_CHANGED'] } } }),
+      tx.auditLog.findMany({
+        where: { action: { in: ['BUSINESS_IDENTITY_UPDATED', 'BUSINESS_IDENTITY_LOGO_CHANGED'] } },
+      }),
     );
     expect(rows.filter((r) => r.action === 'BUSINESS_IDENTITY_UPDATED')).toHaveLength(1);
     expect(rows.filter((r) => r.action === 'BUSINESS_IDENTITY_LOGO_CHANGED')).toHaveLength(3);

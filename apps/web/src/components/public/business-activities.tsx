@@ -35,7 +35,9 @@ export function BusinessActivities({
       const found = activityById(saved?.activity);
       if (found) {
         setSelected(found.id);
-        setSubtype(saved?.subtype && found.subtypes?.includes(saved.subtype) ? saved.subtype : null);
+        setSubtype(
+          saved?.subtype && found.subtypes?.includes(saved.subtype) ? saved.subtype : null,
+        );
       }
     } catch {
       // Storage unavailable: start fresh.
@@ -46,7 +48,8 @@ export function BusinessActivities({
 
   const remember = (activity: ActivityId | null, sub: string | null): void => {
     try {
-      if (activity) sessionStorage.setItem(ONBOARDING_KEY, JSON.stringify({ activity, subtype: sub }));
+      if (activity)
+        sessionStorage.setItem(ONBOARDING_KEY, JSON.stringify({ activity, subtype: sub }));
       else sessionStorage.removeItem(ONBOARDING_KEY);
     } catch {
       // Not essential: the choice also travels in the link.
@@ -67,7 +70,11 @@ export function BusinessActivities({
   };
 
   return (
-    <section id="activities" className="biz-sections biz-activities" aria-labelledby="biz-activities-title">
+    <section
+      id="activities"
+      className="biz-sections biz-activities"
+      aria-labelledby="biz-activities-title"
+    >
       <h2 id="biz-activities-title">{t('activity.title')}</h2>
       <p className="biz-activities__lead">{t('activity.subtitle')}</p>
 
@@ -106,7 +113,11 @@ export function BusinessActivities({
         ) : step === 'subtype' && config.subtypes ? (
           <div className="biz-activity-panel">
             <h3>{t(`activity.${config.id}.subtype_question`)}</h3>
-            <div className="biz-subtypes" role="radiogroup" aria-label={t(`activity.${config.id}.subtype_question`)}>
+            <div
+              className="biz-subtypes"
+              role="radiogroup"
+              aria-label={t(`activity.${config.id}.subtype_question`)}
+            >
               {config.subtypes.map((s) => (
                 <button
                   key={s}

@@ -17,7 +17,11 @@ import { calendarDateIn, instantAt, parseCalendarDate } from '../attendance/zone
 import type { CalendarDate } from '../attendance/zoned-time.js';
 import type { AuthContext } from '../auth/auth-context.js';
 import { PRISMA_CLIENT } from '../common/db.tokens.js';
-import { fieldError, notFound, TenantScopedService } from '../company-structure/tenant-scoped.service.js';
+import {
+  fieldError,
+  notFound,
+  TenantScopedService,
+} from '../company-structure/tenant-scoped.service.js';
 
 import {
   addMonths,
@@ -112,7 +116,13 @@ function toCalendar(value: string): CalendarDate {
 }
 
 function nextDay(value: string): CalendarDate {
-  const d = new Date(Date.UTC(Number(value.slice(0, 4)), Number(value.slice(5, 7)) - 1, Number(value.slice(8, 10)) + 1));
+  const d = new Date(
+    Date.UTC(
+      Number(value.slice(0, 4)),
+      Number(value.slice(5, 7)) - 1,
+      Number(value.slice(8, 10)) + 1,
+    ),
+  );
   return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
 }
 
@@ -167,7 +177,12 @@ export class PersonalBudgetsService extends TenantScopedService {
         const current = await this.customPeriod(tx, row, company.timezone);
         return [current];
       }
-      const results = await this.monthlyRun(tx, row, this.thisMonth(company.timezone), company.timezone);
+      const results = await this.monthlyRun(
+        tx,
+        row,
+        this.thisMonth(company.timezone),
+        company.timezone,
+      );
       return results.reverse();
     });
   }
@@ -183,7 +198,9 @@ export class PersonalBudgetsService extends TenantScopedService {
       let startDate: string;
       let endDate: string | null = null;
       if (dto.period === 'monthly') {
-        const start = (dto.start_month ? parseMonth(dto.start_month) : null) ?? this.thisMonth(company.timezone);
+        const start =
+          (dto.start_month ? parseMonth(dto.start_month) : null) ??
+          this.thisMonth(company.timezone);
         startDate = `${formatMonth(start)}-01`;
         await this.checkDuplicate(tx, categoryId, currency, null);
       } else {
@@ -232,7 +249,9 @@ export class PersonalBudgetsService extends TenantScopedService {
         data: {
           ...(dto.name === undefined ? {} : { name: dto.name || null }),
           ...(dto.amount === undefined ? {} : { amount: dto.amount }),
-          ...(custom && dto.start_date !== undefined ? { startDate: dateOnly(dto.start_date) } : {}),
+          ...(custom && dto.start_date !== undefined
+            ? { startDate: dateOnly(dto.start_date) }
+            : {}),
           ...(custom && dto.end_date !== undefined ? { endDate: dateOnly(dto.end_date) } : {}),
           ...(!custom && dto.rollover !== undefined ? { rollover: dto.rollover } : {}),
           ...(dto.alert_thresholds === undefined
@@ -252,7 +271,10 @@ export class PersonalBudgetsService extends TenantScopedService {
         where: { id, archivedAt: null },
         data: { archivedAt: new Date() },
       });
-      if (updated.count === 0 && !(await tx.financeBudget.findUnique({ where: { id }, select: { id: true } }))) {
+      if (
+        updated.count === 0 &&
+        !(await tx.financeBudget.findUnique({ where: { id }, select: { id: true } }))
+      ) {
         throw notFound();
       }
     });
@@ -263,14 +285,18 @@ export class PersonalBudgetsService extends TenantScopedService {
       const row = await tx.financeBudget.findUnique({ where: { id } });
       if (!row) throw notFound();
       if (row.archivedAt === null) return;
-      if (row.period === 'monthly') await this.checkDuplicate(tx, row.categoryId, row.currency, row.id);
+      if (row.period === 'monthly')
+        await this.checkDuplicate(tx, row.categoryId, row.currency, row.id);
       await tx.financeBudget.update({ where: { id }, data: { archivedAt: null } });
     });
   }
 
   // ---- Internals -----------------------------------------------------------
 
-  private async company(tx: TenantClient, ctx: AuthContext): Promise<{ currency: string; timezone: string }> {
+  private async company(
+    tx: TenantClient,
+    ctx: AuthContext,
+  ): Promise<{ currency: string; timezone: string }> {
     return tx.company.findUniqueOrThrow({
       where: { id: ctx.companyId },
       select: { currency: true, timezone: true },
@@ -359,7 +385,11 @@ export class PersonalBudgetsService extends TenantScopedService {
     });
   }
 
-  private async customPeriod(tx: TenantClient, row: BudgetRow, timeZone: string): Promise<BudgetPeriodPayload> {
+  private async customPeriod(
+    tx: TenantClient,
+    row: BudgetRow,
+    timeZone: string,
+  ): Promise<BudgetPeriodPayload> {
     const from = day(row.startDate);
     const to = row.endDate ? day(row.endDate) : from;
     const spent = await this.spent(tx, row, from, to, timeZone);
@@ -376,7 +406,12 @@ export class PersonalBudgetsService extends TenantScopedService {
     };
   }
 
-  private async payload(tx: TenantClient, row: BudgetRow, month: Month, timeZone: string): Promise<BudgetPayload> {
+  private async payload(
+    tx: TenantClient,
+    row: BudgetRow,
+    month: Month,
+    timeZone: string,
+  ): Promise<BudgetPayload> {
     let current: BudgetPeriodPayload | null = null;
     if (row.period === 'monthly') {
       if (compareMonths(month, monthOf(row.startDate)) >= 0) {

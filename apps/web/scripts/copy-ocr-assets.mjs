@@ -14,7 +14,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, '..', 'public', 'ocr');
 const require = createRequire(import.meta.url);
 const tesseract = dirname(require.resolve('tesseract.js/package.json'));
-const core = dirname(createRequire(join(tesseract, 'package.json')).resolve('tesseract.js-core/package.json'));
+const core = dirname(
+  createRequire(join(tesseract, 'package.json')).resolve('tesseract.js-core/package.json'),
+);
 const eng = dirname(require.resolve('@tesseract.js-data/eng/package.json'));
 const ara = dirname(require.resolve('@tesseract.js-data/ara/package.json'));
 
@@ -32,6 +34,12 @@ for (const file of [
     // relaxed-SIMD builds exist only in newer cores; the others are enough.
   }
 }
-copyFileSync(join(eng, '4.0.0_best_int', 'eng.traineddata.gz'), join(out, 'lang', 'eng.traineddata.gz'));
-copyFileSync(join(ara, '4.0.0_best_int', 'ara.traineddata.gz'), join(out, 'lang', 'ara.traineddata.gz'));
+copyFileSync(
+  join(eng, '4.0.0_best_int', 'eng.traineddata.gz'),
+  join(out, 'lang', 'eng.traineddata.gz'),
+);
+copyFileSync(
+  join(ara, '4.0.0_best_int', 'ara.traineddata.gz'),
+  join(out, 'lang', 'ara.traineddata.gz'),
+);
 console.log('OCR assets copied to public/ocr');

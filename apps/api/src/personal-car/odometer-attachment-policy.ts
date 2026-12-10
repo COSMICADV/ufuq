@@ -20,7 +20,10 @@ export class OdometerAttachmentPolicy implements AttachmentPolicy {
 
   async canView(tx: TenantClient, ctx: AuthContext, readingId: string): Promise<boolean> {
     if (!ctx.permissions.has('personal.car')) return false;
-    return (await tx.odometerReading.findFirst({ where: { id: readingId }, select: { id: true } })) !== null;
+    return (
+      (await tx.odometerReading.findFirst({ where: { id: readingId }, select: { id: true } })) !==
+      null
+    );
   }
 
   async canUpload(tx: TenantClient, ctx: AuthContext, readingId: string): Promise<boolean> {

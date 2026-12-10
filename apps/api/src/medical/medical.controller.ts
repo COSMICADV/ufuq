@@ -1,4 +1,16 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
 import type { Locale } from '@ufuq/i18n';
 
 import type { AuthContext } from '../auth/auth-context.js';
@@ -48,17 +60,26 @@ export class MedicalController {
   constructor(@Inject(MedicalService) private readonly medical: MedicalService) {}
 
   @Get('me')
-  async me(@CurrentUser() ctx: AuthContext, @RequestLocale() locale: Locale): Promise<SingleResponse<MedicalMePayload>> {
+  async me(
+    @CurrentUser() ctx: AuthContext,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<MedicalMePayload>> {
     return single(await this.medical.me(ctx), { locale });
   }
 
   @Get('staff')
-  async staff(@CurrentUser() ctx: AuthContext, @RequestLocale() locale: Locale): Promise<SingleResponse<StaffListPayload>> {
+  async staff(
+    @CurrentUser() ctx: AuthContext,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<StaffListPayload>> {
     return single(await this.medical.staff(ctx), { locale });
   }
 
   @Get('staff/options')
-  async staffOptions(@CurrentUser() ctx: AuthContext, @RequestLocale() locale: Locale): Promise<SingleResponse<PersonRef[]>> {
+  async staffOptions(
+    @CurrentUser() ctx: AuthContext,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<PersonRef[]>> {
     return single(await this.medical.staffOptions(ctx), { locale });
   }
 
@@ -177,7 +198,15 @@ export class MedicalController {
     @Query() query: ListVisitsQueryDto,
     @RequestLocale() locale: Locale,
   ): Promise<SingleResponse<VisitPayload[]>> {
-    return single(await this.medical.visits(ctx, new Date(query.from), new Date(query.to), query.mine === 'true'), { locale });
+    return single(
+      await this.medical.visits(
+        ctx,
+        new Date(query.from),
+        new Date(query.to),
+        query.mine === 'true',
+      ),
+      { locale },
+    );
   }
 
   @Patch('visits/:id')

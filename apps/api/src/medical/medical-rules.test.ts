@@ -10,7 +10,15 @@ describe('medical rules', () => {
   it('keeps clinical content away from reception and finance by default', () => {
     for (const role of ['reception', 'finance', 'administration'] as const) {
       const keys = ROLE_PRESETS[role].map(([k]) => k);
-      expect(keys.filter((k) => k.startsWith('documents') || k === 'visits.clinical' || k === 'imaging.view' || k === 'labs.view')).toEqual([]);
+      expect(
+        keys.filter(
+          (k) =>
+            k.startsWith('documents') ||
+            k === 'visits.clinical' ||
+            k === 'imaging.view' ||
+            k === 'labs.view',
+        ),
+      ).toEqual([]);
     }
   });
   it('presets only name known permissions; a doctor works on assigned patients', () => {

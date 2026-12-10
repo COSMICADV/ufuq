@@ -364,16 +364,23 @@
   border: 2px solid transparent;
   border-radius: 26px;
   background: #fff;
-  box-shadow: 0 10px 28px rgb(30 122 255 / 0.08), 0 2px 6px rgb(11 30 75 / 0.04);
+  box-shadow:
+    0 10px 28px rgb(30 122 255 / 0.08),
+    0 2px 6px rgb(11 30 75 / 0.04);
   color: #0b1e4b;
   font-family: var(--font-ui);
   text-align: center;
   cursor: pointer;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
 }
 .biz-activity:hover {
   transform: translateY(-2px);
-  box-shadow: 0 14px 32px rgb(30 122 255 / 0.12), 0 2px 6px rgb(11 30 75 / 0.05);
+  box-shadow:
+    0 14px 32px rgb(30 122 255 / 0.12),
+    0 2px 6px rgb(11 30 75 / 0.05);
 }
 .biz-activity:focus-visible {
   outline: 3px solid rgb(30 122 255 / 0.35);

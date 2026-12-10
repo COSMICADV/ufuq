@@ -87,7 +87,10 @@ const CATEGORY_HINTS: readonly (readonly [string, RegExp])[] = [
     'entertainment',
     /cinema|سينما|vox|فوكس|theater|مسرح|bowling|بولينج|ملاهي|amusement|ticket|تذكرة/i,
   ],
-  ['education', /school|مدرسة|university|جامعة|academy|أكاديمية|course|كورس|دورة|مكتبة|bookstore|books/i],
+  [
+    'education',
+    /school|مدرسة|university|جامعة|academy|أكاديمية|course|كورس|دورة|مكتبة|bookstore|books/i,
+  ],
   [
     'shopping',
     /mall|مول|zara|زارا|h&m|defacto|ديفاكتو|lc\s*waikiki|amazon|أمازون|امازون|noon|نون|jumia|جوميا|ikea|ايكيا|b\.tech|بي\s*تك|2b|fashion|ملابس|أحذية|احذية|electronics/i,
@@ -98,7 +101,9 @@ const CATEGORY_HINTS: readonly (readonly [string, RegExp])[] = [
 export function amountsIn(line: string): string[] {
   const text = normaliseDigits(line).replace(/٫/g, '.').replace(/٬/g, ',');
   const found: string[] = [];
-  for (const match of text.matchAll(/(?<![\d/:-])(\d{1,3}(?:[,\s]\d{3})+|\d+)(?:[.,](\d{1,2}))?(?![\d/:])/g)) {
+  for (const match of text.matchAll(
+    /(?<![\d/:-])(\d{1,3}(?:[,\s]\d{3})+|\d+)(?:[.,](\d{1,2}))?(?![\d/:])/g,
+  )) {
     const whole = (match[1] ?? '').replace(/[,\s]/g, '');
     const cents = match[2];
     if (whole.length > 9) continue;
@@ -142,7 +147,9 @@ export function findDate(text: string): string | null {
 }
 
 function findTime(text: string): string | null {
-  const match = /\b([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?\s*(am|pm|ص|م)?/i.exec(normaliseDigits(text));
+  const match = /\b([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?\s*(am|pm|ص|م)?/i.exec(
+    normaliseDigits(text),
+  );
   if (!match) return null;
   let hour = Number(match[1]);
   const suffix = match[3]?.toLowerCase();
@@ -205,9 +212,12 @@ export function readReceipt(text: string): ReceiptReading {
     const candidate =
       amounts.filter((a) => a.includes('.')).pop() ??
       amounts.pop() ??
-      amountsIn(lines[i + 1] ?? '').filter((a) => a.includes('.')).pop() ??
+      amountsIn(lines[i + 1] ?? '')
+        .filter((a) => a.includes('.'))
+        .pop() ??
       null;
-    if (candidate !== null && (total === null || Number(candidate) < Number(total))) tax = candidate;
+    if (candidate !== null && (total === null || Number(candidate) < Number(total)))
+      tax = candidate;
   }
 
   let currency: string | null = null;

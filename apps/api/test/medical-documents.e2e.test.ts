@@ -113,7 +113,6 @@ function week(): unknown[] {
   );
 }
 
-
 function server(): Parameters<typeof request>[0] {
   return app.getHttpServer() as Parameters<typeof request>[0];
 }
@@ -199,7 +198,14 @@ async function seedFixtures(): Promise<void> {
     }
     for (const role of SYSTEM_ROLES) {
       const row = await tx.role.create({
-        data: { id: generateId(), companyId: null, key: role.key, nameEn: role.nameEn, nameAr: role.nameAr, isSystem: true },
+        data: {
+          id: generateId(),
+          companyId: null,
+          key: role.key,
+          nameEn: role.nameEn,
+          nameAr: role.nameAr,
+          isSystem: true,
+        },
       });
       roleIdByKey.set(role.key, row.id);
     }
@@ -232,7 +238,14 @@ async function seedFixtures(): Promise<void> {
         },
       });
       await tx.user.create({
-        data: { id: generateId(), companyId, email: admin.email, passwordHash, roleId: adminRoleId, status: 'active' },
+        data: {
+          id: generateId(),
+          companyId,
+          email: admin.email,
+          passwordHash,
+          roleId: adminRoleId,
+          status: 'active',
+        },
       });
     });
   }
@@ -307,7 +320,6 @@ afterAll(async () => {
   await pglite.close();
 });
 
-
 // ---------------------------------------------------------------------------
 // `finance` / FINANCE is set up here as the clinic's nurse (Sami).
 
@@ -343,15 +355,25 @@ describe('medical documents — setup', () => {
       [finance, 'nurse'],
     ] as const) {
       const permissions = (presets[role] ?? []).map(([key, scope]) => ({ key, scope }));
-      expect((await admin.put(`/medical/staff/${id}`).send({ clinical_role: role, permissions })).status).toBe(200);
+      expect(
+        (await admin.put(`/medical/staff/${id}`).send({ clinical_role: role, permissions })).status,
+      ).toBe(200);
     }
-    const a = await admin.post('/medical/patients').send({ full_name: 'Hoda Kamal', primary_doctor_id: doctor1 });
+    const a = await admin
+      .post('/medical/patients')
+      .send({ full_name: 'Hoda Kamal', primary_doctor_id: doctor1 });
     p1 = a.body.data.id as string;
     p1File = a.body.data.file_number as string;
-    const b = await admin.post('/medical/patients').send({ full_name: 'Karim Youssef', primary_doctor_id: doctor2 });
+    const b = await admin
+      .post('/medical/patients')
+      .send({ full_name: 'Karim Youssef', primary_doctor_id: doctor2 });
     p2 = b.body.data.id as string;
-    expect((await admin.put(`/medical/patients/${p1}/team`).send({ employee_ids: [finance] })).status).toBe(200);
-    const v = await admin.post(`/medical/patients/${p2}/visits`).send({ visit_at: '2026-11-25T08:00:00.000Z', doctor_id: doctor2 });
+    expect(
+      (await admin.put(`/medical/patients/${p1}/team`).send({ employee_ids: [finance] })).status,
+    ).toBe(200);
+    const v = await admin
+      .post(`/medical/patients/${p2}/visits`)
+      .send({ visit_at: '2026-11-25T08:00:00.000Z', doctor_id: doctor2 });
     p2Visit = v.body.data.id as string;
     const cats = await admin.get('/medical/document-categories');
     expect(cats.body.data.filter((c: { custom: boolean }) => !c.custom)).toHaveLength(10);
@@ -361,7 +383,9 @@ describe('medical documents — setup', () => {
 describe('medical documents — filing', () => {
   it('refuses a file number that is not this patient’s, and a visit of another patient', async () => {
     const doc = await api(DOCTOR_1);
-    const wrong = await doc.post(`/medical/patients/${p1}/documents`).send({ patient_file_number: 'P-000002', category_key: 'prescription', title: 'Rx' });
+    const wrong = await doc
+      .post(`/medical/patients/${p1}/documents`)
+      .send({ patient_file_number: 'P-000002', category_key: 'prescription', title: 'Rx' });
     expect(wrong.status).toBe(422);
     expect(wrong.body.error.fields.patient_file_number).toEqual(['mismatch']);
     const visit = await (await api(ADMIN)).post(`/medical/patients/${p1}/documents`).send({
@@ -377,7 +401,9 @@ describe('medical documents — filing', () => {
   it('the doctor files a prescription, a lab result and an X-ray with pages', async () => {
     const doc = await api(DOCTOR_1);
     const make = async (category_key: string, title: string): Promise<string> => {
-      const res = await doc.post(`/medical/patients/${p1}/documents`).send({ patient_file_number: p1File, category_key, title, document_date: '2026-11-20' });
+      const res = await doc
+        .post(`/medical/patients/${p1}/documents`)
+        .send({ patient_file_number: p1File, category_key, title, document_date: '2026-11-20' });
       expect(res.status).toBe(201);
       return res.body.data.id as string;
     };
@@ -395,7 +421,13 @@ describe('medical documents — filing', () => {
 
   it('a doctor cannot move a document into a patient file they do not reach', async () => {
     const other = await api(DOCTOR_2);
-    expect((await other.post(`/medical/patients/${p1}/documents`).send({ patient_file_number: p1File, category_key: 'prescription', title: 'x' })).status).toBe(404);
+    expect(
+      (
+        await other
+          .post(`/medical/patients/${p1}/documents`)
+          .send({ patient_file_number: p1File, category_key: 'prescription', title: 'x' })
+      ).status,
+    ).toBe(404);
     expect((await upload(DOCTOR_2, prescription)).status).toBe(404);
   });
 });
@@ -406,7 +438,9 @@ describe('medical documents — who sees what', () => {
     const list = await nurse.get(`/medical/patients/${p1}/documents`);
     expect(list.status).toBe(200);
     expect(list.body.data.kinds).toEqual(['document', 'lab']);
-    expect(list.body.data.documents.map((d: { id: string }) => d.id).sort()).toEqual([prescription, lab].sort());
+    expect(list.body.data.documents.map((d: { id: string }) => d.id).sort()).toEqual(
+      [prescription, lab].sort(),
+    );
     expect((await nurse.get(`/medical/documents/${xray}`)).status).toBe(404);
     expect((await nurse.get(`/attachments/${xrayPage}`)).status).toBe(404);
     expect((await nurse.get(`/attachments/${rxPage}`)).status).toBe(200);
@@ -420,7 +454,13 @@ describe('medical documents — who sees what', () => {
       expect((await who.get(`/medical/documents/${prescription}`)).status, account.email).toBe(404);
       expect((await who.get(`/attachments/${rxPage}`)).status, account.email).toBe(404);
     }
-    expect((await (await api(RECEPTION)).post(`/medical/patients/${p1}/documents`).send({ patient_file_number: p1File, category_key: 'prescription', title: 'x' })).status).toBe(403);
+    expect(
+      (
+        await (await api(RECEPTION))
+          .post(`/medical/patients/${p1}/documents`)
+          .send({ patient_file_number: p1File, category_key: 'prescription', title: 'x' })
+      ).status,
+    ).toBe(403);
   });
 
   it('a document cannot be moved to a kind its editor cannot see', async () => {
@@ -428,10 +468,20 @@ describe('medical documents — who sees what', () => {
     // The nurse preset has no documents.edit at all.
     expect((await nurse.patch(`/medical/documents/${lab}`).send({ title: 'x' })).status).toBe(403);
     const admin = await api(ADMIN);
-    const custom = await admin.post('/medical/document-categories').send({ name_ar: 'أشعة أسنان', name_en: 'Dental imaging', kind: 'imaging' });
+    const custom = await admin
+      .post('/medical/document-categories')
+      .send({ name_ar: 'أشعة أسنان', name_en: 'Dental imaging', kind: 'imaging' });
     expect(custom.status).toBe(201);
-    expect((await (await api(DOCTOR_1)).post('/medical/document-categories').send({ name_ar: 'x', name_en: 'x', kind: 'document' })).status).toBe(403);
-    const moved = await (await api(DOCTOR_1)).patch(`/medical/documents/${lab}`).send({ custom_category_id: custom.body.data.id });
+    expect(
+      (
+        await (await api(DOCTOR_1))
+          .post('/medical/document-categories')
+          .send({ name_ar: 'x', name_en: 'x', kind: 'document' })
+      ).status,
+    ).toBe(403);
+    const moved = await (await api(DOCTOR_1))
+      .patch(`/medical/documents/${lab}`)
+      .send({ custom_category_id: custom.body.data.id });
     expect(moved.status).toBe(200);
     expect(moved.body.data.category).toMatchObject({ custom: true, kind: 'imaging' });
     // Now imaging: the nurse no longer sees it.
@@ -441,7 +491,9 @@ describe('medical documents — who sees what', () => {
 
 describe('medical documents — archive and delete', () => {
   it('archive needs its permission; an archived document takes no pages', async () => {
-    expect((await (await api(DOCTOR_1)).post(`/medical/documents/${prescription}/archive`)).status).toBe(403);
+    expect(
+      (await (await api(DOCTOR_1)).post(`/medical/documents/${prescription}/archive`)).status,
+    ).toBe(403);
     const archived = await (await api(ADMIN)).post(`/medical/documents/${prescription}/archive`);
     expect(archived.status).toBe(200);
     expect(archived.body.data.archived).toBe(true);
@@ -456,7 +508,9 @@ describe('medical documents — archive and delete', () => {
     expect((await (await api(ADMIN)).delete(`/medical/documents/${xray}`)).status).toBe(204);
     expect((await (await api(DOCTOR_1)).get(`/medical/documents/${xray}`)).status).toBe(404);
     expect((await (await api(DOCTOR_1)).get(`/attachments/${xrayPage}`)).status).toBe(404);
-    const kept = await withTenant(prisma, CLINIC, (tx) => tx.medicalDocument.findUnique({ where: { id: xray } }));
+    const kept = await withTenant(prisma, CLINIC, (tx) =>
+      tx.medicalDocument.findUnique({ where: { id: xray } }),
+    );
     expect(kept?.deletedAt).not.toBeNull();
   });
 
@@ -465,16 +519,29 @@ describe('medical documents — archive and delete', () => {
       tx.auditLog.findMany({
         where: {
           action: {
-            in: ['MEDICAL_DOCUMENT_CREATED', 'MEDICAL_DOCUMENT_UPDATED', 'MEDICAL_DOCUMENT_ARCHIVED', 'MEDICAL_DOCUMENT_DELETED', 'ATTACHMENT_ACCESSED'],
+            in: [
+              'MEDICAL_DOCUMENT_CREATED',
+              'MEDICAL_DOCUMENT_UPDATED',
+              'MEDICAL_DOCUMENT_ARCHIVED',
+              'MEDICAL_DOCUMENT_DELETED',
+              'ATTACHMENT_ACCESSED',
+            ],
           },
         },
       }),
     );
     const actions = new Set(rows.map((r) => r.action));
-    for (const a of ['MEDICAL_DOCUMENT_CREATED', 'MEDICAL_DOCUMENT_UPDATED', 'MEDICAL_DOCUMENT_ARCHIVED', 'MEDICAL_DOCUMENT_DELETED', 'ATTACHMENT_ACCESSED']) {
+    for (const a of [
+      'MEDICAL_DOCUMENT_CREATED',
+      'MEDICAL_DOCUMENT_UPDATED',
+      'MEDICAL_DOCUMENT_ARCHIVED',
+      'MEDICAL_DOCUMENT_DELETED',
+      'ATTACHMENT_ACCESSED',
+    ]) {
       expect(actions.has(a as never), a).toBe(true);
     }
     const text = JSON.stringify(rows.map((r) => [r.oldValues, r.newValues]));
-    for (const secret of ['Antibiotic', 'CBC', 'Chest', 'page.png']) expect(text).not.toContain(secret);
+    for (const secret of ['Antibiotic', 'CBC', 'Chest', 'page.png'])
+      expect(text).not.toContain(secret);
   });
 });

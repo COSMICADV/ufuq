@@ -5,7 +5,13 @@ import { SystemActorService } from '../attendance/system-actor.service.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { OwnerKeyGuard } from '../owner/owner-key.guard.js';
 
-import { BillingController, OwnerBillingController, PaymobWebhookController, PublicPlansController, XpayWebhookController } from './billing.controller.js';
+import {
+  BillingController,
+  OwnerBillingController,
+  PaymobWebhookController,
+  PublicPlansController,
+  XpayWebhookController,
+} from './billing.controller.js';
 import { BillingReminderService, BillingScheduler } from './billing-reminders.js';
 import { BillingService } from './billing.service.js';
 import { OwnerBillingService } from './owner-billing.service.js';
@@ -20,7 +26,13 @@ export class BillingModule {
     return {
       module: BillingModule,
       imports: [AuthModule],
-      controllers: [PublicPlansController, BillingController, PaymobWebhookController, XpayWebhookController, OwnerBillingController],
+      controllers: [
+        PublicPlansController,
+        BillingController,
+        PaymobWebhookController,
+        XpayWebhookController,
+        OwnerBillingController,
+      ],
       providers: [
         BillingService,
         OwnerBillingService,

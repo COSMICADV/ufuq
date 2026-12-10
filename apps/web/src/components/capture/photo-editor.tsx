@@ -71,16 +71,18 @@ export function PhotoEditor({
   }, [file, rotation]);
 
   const turn = (by: 90 | -90): void => {
-    setRotation((r) => (((r + by + 360) % 360) as Rotation));
+    setRotation((r) => ((r + by + 360) % 360) as Rotation);
     setCrop(FULL_CROP);
   };
 
-  const onPointerDown = (handle: Handle) => (event: React.PointerEvent): void => {
-    event.preventDefault();
-    event.stopPropagation();
-    (event.target as Element).setPointerCapture(event.pointerId);
-    drag.current = { handle, x: event.clientX, y: event.clientY, start: crop };
-  };
+  const onPointerDown =
+    (handle: Handle) =>
+    (event: React.PointerEvent): void => {
+      event.preventDefault();
+      event.stopPropagation();
+      (event.target as Element).setPointerCapture(event.pointerId);
+      drag.current = { handle, x: event.clientX, y: event.clientY, start: crop };
+    };
 
   const onPointerMove = (event: React.PointerEvent): void => {
     const active = drag.current;

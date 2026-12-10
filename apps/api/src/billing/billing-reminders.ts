@@ -49,7 +49,9 @@ export class BillingReminderService {
       try {
         if (await this.remindOne(row.companyId, now)) sent += 1;
       } catch (error) {
-        this.logger.error(`Billing reminder for ${row.companyId} failed: ${error instanceof Error ? error.message : 'error'}`);
+        this.logger.error(
+          `Billing reminder for ${row.companyId} failed: ${error instanceof Error ? error.message : 'error'}`,
+        );
       }
     }
     return sent;
@@ -69,7 +71,10 @@ export class BillingReminderService {
       if (!company) return null;
       // The administrator who registered the company, or else the longest-standing active one.
       const creator = company.createdBy
-        ? await tx.user.findFirst({ where: { id: company.createdBy, status: 'active' }, select: { email: true, locale: true } })
+        ? await tx.user.findFirst({
+            where: { id: company.createdBy, status: 'active' },
+            select: { email: true, locale: true },
+          })
         : null;
       const admin =
         creator ??
@@ -103,7 +108,8 @@ export class BillingReminderService {
     await withTenant(this.prisma, companyId, (tx) =>
       tx.companySubscription.update({
         where: { companyId },
-        data: plan.kind === 'upcoming' ? { remindedFor: plan.dueAt } : { remindedDueFor: plan.dueAt },
+        data:
+          plan.kind === 'upcoming' ? { remindedFor: plan.dueAt } : { remindedDueFor: plan.dueAt },
       }),
     );
     return true;

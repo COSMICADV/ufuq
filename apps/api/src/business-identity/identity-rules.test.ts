@@ -13,10 +13,34 @@ function png(width: number, height: number): Buffer {
 }
 
 function jpeg(width: number, height: number): Buffer {
-  return Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x00, 0x00, 0xff, 0xc0, 0x00, 0x11, 0x08, height >> 8, height & 255, width >> 8, width & 255, 0x03, 0, 0, 0, 0]);
+  return Buffer.from([
+    0xff,
+    0xd8,
+    0xff,
+    0xe0,
+    0x00,
+    0x04,
+    0x00,
+    0x00,
+    0xff,
+    0xc0,
+    0x00,
+    0x11,
+    0x08,
+    height >> 8,
+    height & 255,
+    width >> 8,
+    width & 255,
+    0x03,
+    0,
+    0,
+    0,
+    0,
+  ]);
 }
 
-const svg = (body: string): Buffer => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">${body}</svg>`);
+const svg = (body: string): Buffer =>
+  Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">${body}</svg>`);
 
 describe('logo inspection', () => {
   it('reads PNG and JPEG sizes from the bytes', () => {
@@ -28,9 +52,15 @@ describe('logo inspection', () => {
     expect(inspectLogo(png(32, 32))).toBe('too_small');
   });
   it('accepts a plain SVG and reads its viewBox', () => {
-    expect(inspectLogo(svg('<circle cx="50" cy="50" r="40" fill="#1E7AFF"/>'))).toEqual({ type: 'svg', width: 200, height: 100 });
+    expect(inspectLogo(svg('<circle cx="50" cy="50" r="40" fill="#1E7AFF"/>'))).toEqual({
+      type: 'svg',
+      width: 200,
+      height: 100,
+    });
     expect(inspectLogo(svg('<use href="#a"/><g id="a"/>'))).toMatchObject({ type: 'svg' });
-    expect(inspectLogo(svg(`<rect fill="url('#g')"/><rect style="fill:url(#g)"/>`))).toMatchObject({ type: 'svg' });
+    expect(inspectLogo(svg(`<rect fill="url('#g')"/><rect style="fill:url(#g)"/>`))).toMatchObject({
+      type: 'svg',
+    });
   });
   it('refuses an SVG that runs code or loads from elsewhere', () => {
     for (const body of [

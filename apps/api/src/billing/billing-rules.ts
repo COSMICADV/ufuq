@@ -65,7 +65,9 @@ export function isFreePlan(plan: PlanPrice): boolean {
 export function chargeFor(plan: PlanPrice, period: BillingPeriod, activeUsers: number): number {
   const users = plan.pricing === 'flat' ? 1 : Math.max(1, Math.floor(activeUsers));
   const perMonth =
-    period === 'yearly' ? toPiasters(plan.yearlyPrice ?? plan.monthlyPrice) : toPiasters(plan.monthlyPrice);
+    period === 'yearly'
+      ? toPiasters(plan.yearlyPrice ?? plan.monthlyPrice)
+      : toPiasters(plan.monthlyPrice);
   return perMonth * users * (period === 'yearly' ? 12 : 1);
 }
 
@@ -75,7 +77,9 @@ export function addMonths(date: Date, months: number): Date {
   const day = result.getUTCDate();
   result.setUTCDate(1);
   result.setUTCMonth(result.getUTCMonth() + months);
-  const last = new Date(Date.UTC(result.getUTCFullYear(), result.getUTCMonth() + 1, 0)).getUTCDate();
+  const last = new Date(
+    Date.UTC(result.getUTCFullYear(), result.getUTCMonth() + 1, 0),
+  ).getUTCDate();
   result.setUTCDate(Math.min(day, last));
   return result;
 }
@@ -102,7 +106,9 @@ export interface StateResult {
 }
 
 /** The end of what is covered: the later of the trial and the paid period. */
-export function coveredUntil(s: Pick<SubscriptionDates, 'trialEndsAt' | 'paidUntil' | 'startedAt'>): Date {
+export function coveredUntil(
+  s: Pick<SubscriptionDates, 'trialEndsAt' | 'paidUntil' | 'startedAt'>,
+): Date {
   const ends = [s.trialEndsAt, s.paidUntil].filter((d): d is Date => d !== null);
   if (ends.length === 0) return s.startedAt;
   return new Date(Math.max(...ends.map((d) => d.getTime())));
@@ -115,7 +121,8 @@ export function computeState(s: SubscriptionDates, now: Date): StateResult {
   const t = now.getTime();
   const covered = s.trialEndsAt !== null || s.paidUntil !== null;
   if (covered && t < dueAt.getTime()) {
-    const paidPastTrial = s.paidUntil !== null && (s.trialEndsAt === null || s.paidUntil >= s.trialEndsAt);
+    const paidPastTrial =
+      s.paidUntil !== null && (s.trialEndsAt === null || s.paidUntil >= s.trialEndsAt);
     return { state: paidPastTrial ? 'active' : 'trialing', dueAt, lockAt };
   }
   if (t < lockAt.getTime()) return { state: 'past_due', dueAt, lockAt };
@@ -147,7 +154,8 @@ export function reminderDue(
   const due = state.dueAt.getTime();
   const t = now.getTime();
   if (t >= due) return sent.remindedDueFor?.getTime() === due ? null : 'due';
-  if (t >= due - REMIND_DAYS_BEFORE * DAY_MS) return sent.remindedFor?.getTime() === due ? null : 'upcoming';
+  if (t >= due - REMIND_DAYS_BEFORE * DAY_MS)
+    return sent.remindedFor?.getTime() === due ? null : 'upcoming';
   return null;
 }
 

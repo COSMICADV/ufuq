@@ -93,7 +93,10 @@ export function ReadingDialog({
     }
   }, [open, editing, withCamera]);
 
-  const read = async (prepared: { blob: Blob; canvas: HTMLCanvasElement }, original: File): Promise<void> => {
+  const read = async (
+    prepared: { blob: Blob; canvas: HTMLCanvasElement },
+    original: File,
+  ): Promise<void> => {
     setPage(await toPage(original, prepared));
     setFile(null);
     setStep('reading');
@@ -132,7 +135,11 @@ export function ReadingDialog({
         ...(confirmUnusual ? { confirm_unusual: true } : {}),
       };
       const saved = editing
-        ? await fetchOne<OdometerReading>(`/personal/car/readings/${editing.id}`, { locale, method: 'PATCH', body })
+        ? await fetchOne<OdometerReading>(`/personal/car/readings/${editing.id}`, {
+            locale,
+            method: 'PATCH',
+            body,
+          })
         : await fetchOne<OdometerReading>(`/personal/car/vehicles/${vehicle.id}/readings`, {
             locale,
             method: 'POST',
@@ -149,7 +156,11 @@ export function ReadingDialog({
       onClose();
     } catch (failure) {
       const issue =
-        failure instanceof ApiError ? (failure.fields['reading_km']?.[0] ?? failure.fields['kind']?.[0] ?? failure.fields['read_at']?.[0]) : undefined;
+        failure instanceof ApiError
+          ? (failure.fields['reading_km']?.[0] ??
+            failure.fields['kind']?.[0] ??
+            failure.fields['read_at']?.[0])
+          : undefined;
       if (issue === 'unusual') {
         setUnusual(true);
         setError(t('car.error.unusual'));
@@ -178,7 +189,12 @@ export function ReadingDialog({
 
   if (file) {
     return (
-      <Modal open={open} title={t('car.crop_title')} closeLabel={t('finance.close')} onClose={onClose}>
+      <Modal
+        open={open}
+        title={t('car.crop_title')}
+        closeLabel={t('finance.close')}
+        onClose={onClose}
+      >
         <p className="fin-note">{t('car.crop_help')}</p>
         <PhotoEditor
           locale={locale}
@@ -246,7 +262,9 @@ export function ReadingDialog({
             void save(event);
           }}
         >
-          {page?.url ? <img className="car-photo-preview" src={page.url} alt={t('car.photo_alt')} /> : null}
+          {page?.url ? (
+            <img className="car-photo-preview" src={page.url} alt={t('car.photo_alt')} />
+          ) : null}
           {page ? (
             candidates.length > 0 ? (
               <div className="car-candidates">

@@ -304,7 +304,9 @@ function loadPaymob(raw: RawEnv, issues: string[]): NonNullable<Env['paymob']> |
   const present = [secretKey, publicKey, hmacSecret, card].filter((v) => v !== null).length;
   if (present === 0) return null;
   if (present < 4) {
-    issues.push('PAYMOB_SECRET_KEY, PAYMOB_PUBLIC_KEY, PAYMOB_HMAC_SECRET and PAYMOB_CARD_INTEGRATION_ID must be set together');
+    issues.push(
+      'PAYMOB_SECRET_KEY, PAYMOB_PUBLIC_KEY, PAYMOB_HMAC_SECRET and PAYMOB_CARD_INTEGRATION_ID must be set together',
+    );
     return null;
   }
   const integration = (key: string, value: string | null): number | null => {
@@ -321,8 +323,14 @@ function loadPaymob(raw: RawEnv, issues: string[]): NonNullable<Env['paymob']> |
     publicKey: publicKey as string,
     hmacSecret: hmacSecret as string,
     cardIntegrationId: cardId ?? 0,
-    walletIntegrationId: integration('PAYMOB_WALLET_INTEGRATION_ID', optionalString(raw, 'PAYMOB_WALLET_INTEGRATION_ID')),
-    apiBase: (optionalString(raw, 'PAYMOB_API_BASE') ?? 'https://accept.paymob.com').replace(/\/$/, ''),
+    walletIntegrationId: integration(
+      'PAYMOB_WALLET_INTEGRATION_ID',
+      optionalString(raw, 'PAYMOB_WALLET_INTEGRATION_ID'),
+    ),
+    apiBase: (optionalString(raw, 'PAYMOB_API_BASE') ?? 'https://accept.paymob.com').replace(
+      /\/$/,
+      '',
+    ),
   };
 }
 
@@ -334,8 +342,10 @@ function loadXpay(raw: RawEnv, issues: string[]): NonNullable<Env['xpay']> | nul
     issues.push('XPAY_SECRET_KEY and XPAY_WEBHOOK_SECRET must be set together');
     return null;
   }
-  if (!/^(sk|rk)_(test|live)_/.test(secretKey)) issues.push('XPAY_SECRET_KEY must be an XPay secret key (sk_test_… or sk_live_…)');
-  if (!webhookSecret.startsWith('whsec_')) issues.push('XPAY_WEBHOOK_SECRET must be the endpoint signing secret (whsec_…)');
+  if (!/^(sk|rk)_(test|live)_/.test(secretKey))
+    issues.push('XPAY_SECRET_KEY must be an XPay secret key (sk_test_… or sk_live_…)');
+  if (!webhookSecret.startsWith('whsec_'))
+    issues.push('XPAY_WEBHOOK_SECRET must be the endpoint signing secret (whsec_…)');
   return {
     secretKey,
     webhookSecret,

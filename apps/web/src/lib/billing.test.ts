@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { bannerFor, sectionAllowed, yearlySaving } from './billing';
 import type { BillingStatus } from './billing';
 
-const base: BillingStatus = { billed: true, state: 'active', can_manage: true, timezone: 'Africa/Cairo', features: ['hr'] };
+const base: BillingStatus = {
+  billed: true,
+  state: 'active',
+  can_manage: true,
+  timezone: 'Africa/Cairo',
+  features: ['hr'],
+};
 
 describe('billing helpers', () => {
   it('computes the yearly saving in whole percent', () => {
@@ -21,8 +27,12 @@ describe('billing helpers', () => {
   });
   it('shows the trial strip only in the last week, and always when overdue', () => {
     const now = new Date('2026-11-26T00:00:00Z');
-    expect(bannerFor({ ...base, state: 'trialing', due_at: '2026-12-20T00:00:00Z' }, now)).toBe(null);
-    expect(bannerFor({ ...base, state: 'trialing', due_at: '2026-12-01T00:00:00Z' }, now)).toBe('trial');
+    expect(bannerFor({ ...base, state: 'trialing', due_at: '2026-12-20T00:00:00Z' }, now)).toBe(
+      null,
+    );
+    expect(bannerFor({ ...base, state: 'trialing', due_at: '2026-12-01T00:00:00Z' }, now)).toBe(
+      'trial',
+    );
     expect(bannerFor({ ...base, state: 'past_due' }, now)).toBe('due');
     expect(bannerFor({ ...base, billed: false, state: null }, now)).toBe(null);
   });

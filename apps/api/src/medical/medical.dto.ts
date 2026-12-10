@@ -15,7 +15,11 @@ import {
 } from 'class-validator';
 
 import { PaginationQueryDto } from '../company-structure/dto/pagination.dto.js';
-import { IsCalendarDate, NoControlCharacters, TrimmedText } from '../company-structure/validation.js';
+import {
+  IsCalendarDate,
+  NoControlCharacters,
+  TrimmedText,
+} from '../company-structure/validation.js';
 
 import { CLINICAL_ROLES, MEDICAL_PERMISSIONS } from './medical-rules.js';
 import type { ClinicalRoleKey, MedicalPermissionKey, MedicalScope } from './medical-rules.js';
@@ -115,7 +119,14 @@ export class CareTeamDto {
   employee_ids!: string[];
 }
 
-export const VISIT_STATUSES = ['scheduled', 'waiting', 'in_progress', 'completed', 'cancelled', 'no_show'] as const;
+export const VISIT_STATUSES = [
+  'scheduled',
+  'waiting',
+  'in_progress',
+  'completed',
+  'cancelled',
+  'no_show',
+] as const;
 
 class VisitFields {
   @IsOptional()

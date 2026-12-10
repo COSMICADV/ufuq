@@ -29,11 +29,7 @@ export interface Reading {
   readonly kind: 'normal' | 'reset' | 'replacement';
 }
 
-export type ReadingProblem =
-  | 'decreasing'
-  | 'exceeds_next'
-  | 'reset_not_latest'
-  | 'unusual';
+export type ReadingProblem = 'decreasing' | 'exceeds_next' | 'reset_not_latest' | 'unusual';
 
 /** Oldest first; for one instant, the earlier segment first. */
 export function sortReadings(readings: readonly Reading[]): Reading[] {
@@ -72,7 +68,11 @@ export function checkReading(
   if (!confirmedUnusual && previous && previous.segment === segment) {
     const km = candidate.km - previous.km;
     const days = (candidate.at.getTime() - previous.at.getTime()) / DAY_MS;
-    if (km > UNUSUAL_JUMP_KM || (days > 0 && km / Math.max(days, 1) > UNUSUAL_KM_PER_DAY) || (days <= 0 && km > UNUSUAL_KM_PER_DAY)) {
+    if (
+      km > UNUSUAL_JUMP_KM ||
+      (days > 0 && km / Math.max(days, 1) > UNUSUAL_KM_PER_DAY) ||
+      (days <= 0 && km > UNUSUAL_KM_PER_DAY)
+    ) {
       return { ok: false, problem: 'unusual', segment };
     }
   }
@@ -91,7 +91,10 @@ export interface DrivingStats {
   readonly readingsUsed: number;
   readonly spanDays: number;
   /** The latest stretch compared with the average: driving more, less, or the same. */
-  readonly trend: { readonly recentDailyTenths: number; readonly direction: 'up' | 'down' | 'steady' } | null;
+  readonly trend: {
+    readonly recentDailyTenths: number;
+    readonly direction: 'up' | 'down' | 'steady';
+  } | null;
   /** Readings that imply driving faster than {@link UNUSUAL_KM_PER_DAY}. */
   readonly unusual: readonly string[];
   readonly daysSinceLast: number | null;
@@ -121,12 +124,20 @@ export function drivingStats(readings: readonly Reading[], now: Date): DrivingSt
     const b = segment[i];
     if (!a || !b) continue;
     const ms = Math.max(b.at.getTime() - a.at.getTime(), DAY_MS);
-    if (b.km - a.km > UNUSUAL_JUMP_KM || tenthsPerDay(b.km - a.km, ms) > UNUSUAL_KM_PER_DAY * 10) unusual.push(b.id);
+    if (b.km - a.km > UNUSUAL_JUMP_KM || tenthsPerDay(b.km - a.km, ms) > UNUSUAL_KM_PER_DAY * 10)
+      unusual.push(b.id);
   }
 
   const empty = { dailyTenths: null, monthlyKm: null, trend: null, unusual };
   if (segment.length === 0) {
-    return { ...base, ...empty, status: 'insufficient', reason: 'no_readings', readingsUsed: 0, spanDays: 0 };
+    return {
+      ...base,
+      ...empty,
+      status: 'insufficient',
+      reason: 'no_readings',
+      readingsUsed: 0,
+      spanDays: 0,
+    };
   }
   const windowStart = (last?.at.getTime() ?? 0) - WINDOW_DAYS * DAY_MS;
   const recent = segment.filter((r) => r.at.getTime() >= windowStart);
@@ -136,10 +147,24 @@ export function drivingStats(readings: readonly Reading[], now: Date): DrivingSt
   const spanMs = first && end ? end.at.getTime() - first.at.getTime() : 0;
   const spanDays = Math.floor(spanMs / DAY_MS);
   if (used.length < MIN_READINGS) {
-    return { ...base, ...empty, status: 'insufficient', reason: 'need_readings', readingsUsed: used.length, spanDays };
+    return {
+      ...base,
+      ...empty,
+      status: 'insufficient',
+      reason: 'need_readings',
+      readingsUsed: used.length,
+      spanDays,
+    };
   }
   if (spanDays < MIN_SPAN_DAYS || !first || !end) {
-    return { ...base, ...empty, status: 'insufficient', reason: 'need_days', readingsUsed: used.length, spanDays };
+    return {
+      ...base,
+      ...empty,
+      status: 'insufficient',
+      reason: 'need_days',
+      readingsUsed: used.length,
+      spanDays,
+    };
   }
   const dailyTenths = tenthsPerDay(end.km - first.km, spanMs);
   // 30.44 days a month: tenths × 3044 / 1000 = km per month.
@@ -156,7 +181,8 @@ export function drivingStats(readings: readonly Reading[], now: Date): DrivingSt
         const recentDailyTenths = tenthsPerDay(end.km - start.km, ms);
         const diff = recentDailyTenths - dailyTenths;
         // ±15 % of the average counts as steady.
-        const direction = Math.abs(diff) * 100 <= dailyTenths * 15 ? 'steady' : diff > 0 ? 'up' : 'down';
+        const direction =
+          Math.abs(diff) * 100 <= dailyTenths * 15 ? 'steady' : diff > 0 ? 'up' : 'down';
         trend = { recentDailyTenths, direction };
       }
       break;

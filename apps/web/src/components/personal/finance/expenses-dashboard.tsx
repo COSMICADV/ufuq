@@ -7,7 +7,14 @@ import type { Locale } from '@ufuq/i18n';
 
 import { fetchOne } from '../../../lib/api-client';
 import { categoryLabel, money, PERIODS, share } from '../../../lib/finance';
-import type { Account, BudgetList, Category, Period, Summary, Transaction } from '../../../lib/finance';
+import type {
+  Account,
+  BudgetList,
+  Category,
+  Period,
+  Summary,
+  Transaction,
+} from '../../../lib/finance';
 import { budgetTitle } from '../../../lib/finance';
 import { BudgetBar, budgetAlert } from './budgets-screen';
 import { personalHref } from '../../../lib/personal';
@@ -66,7 +73,10 @@ export function ExpensesDashboard({ locale }: { readonly locale: Locale }): Reac
   const totalSpent = summary?.expense ?? '0';
   const top = (summary?.by_category ?? []).slice(0, 7);
   const rest = (summary?.by_category ?? []).slice(7);
-  const parts = top.map((c, i) => ({ value: share(c.amount, totalSpent), color: RING_COLORS[i] ?? '#9aa5b8' }));
+  const parts = top.map((c, i) => ({
+    value: share(c.amount, totalSpent),
+    color: RING_COLORS[i] ?? '#9aa5b8',
+  }));
   if (rest.length > 0) {
     const restShare = rest.reduce((sum, c) => sum + share(c.amount, totalSpent), 0);
     parts.push({ value: restShare, color: RING_COLORS[7] ?? '#9aa5b8' });
@@ -170,7 +180,8 @@ export function ExpensesDashboard({ locale }: { readonly locale: Locale }): Reac
               )}
               {summary.credit_owed.map((o) => (
                 <small key={o.currency}>
-                  {t('finance.kpi.owed')}: <bdi dir="ltr">{money(o.amount, o.currency, locale)}</bdi>
+                  {t('finance.kpi.owed')}:{' '}
+                  <bdi dir="ltr">{money(o.amount, o.currency, locale)}</bdi>
                 </small>
               ))}
             </div>
@@ -191,7 +202,9 @@ export function ExpensesDashboard({ locale }: { readonly locale: Locale }): Reac
               <strong dir="ltr">{money(summary.net, summary.currency, locale)}</strong>
             </div>
           </section>
-          {summary.other_currencies ? <p className="fin-note">{t('finance.other_currencies')}</p> : null}
+          {summary.other_currencies ? (
+            <p className="fin-note">{t('finance.other_currencies')}</p>
+          ) : null}
 
           <div className="fin-grid">
             <section className="fin-card" aria-labelledby="fin-cat">
@@ -226,7 +239,9 @@ export function ExpensesDashboard({ locale }: { readonly locale: Locale }): Reac
             <section className="fin-card" aria-labelledby="fin-recent">
               <div className="fin-card__head">
                 <h2 id="fin-recent">{t('finance.recent')}</h2>
-                <Link href={`${personalHref(locale, 'expenses')}/transactions`}>{t('finance.see_all')}</Link>
+                <Link href={`${personalHref(locale, 'expenses')}/transactions`}>
+                  {t('finance.see_all')}
+                </Link>
               </div>
               {summary.recent.length === 0 ? (
                 <p className="fin-muted">{t('finance.no_transactions')}</p>
@@ -250,12 +265,16 @@ export function ExpensesDashboard({ locale }: { readonly locale: Locale }): Reac
             <section className="fin-card" aria-labelledby="fin-budgets">
               <div className="fin-card__head">
                 <h2 id="fin-budgets">{t('finance.tabs.budgets')}</h2>
-                <Link href={`${personalHref(locale, 'expenses')}/budgets`}>{t('finance.manage')}</Link>
+                <Link href={`${personalHref(locale, 'expenses')}/budgets`}>
+                  {t('finance.manage')}
+                </Link>
               </div>
               {(budgets?.budgets ?? []).filter((b) => b.current !== null).length === 0 ? (
                 <p className="fin-muted">
                   {t('finance.budget.none_yet')}{' '}
-                  <Link href={`${personalHref(locale, 'expenses')}/budgets`}>{t('finance.budget.add')}</Link>
+                  <Link href={`${personalHref(locale, 'expenses')}/budgets`}>
+                    {t('finance.budget.add')}
+                  </Link>
                 </p>
               ) : (
                 <ul className="budget-mini">
@@ -271,11 +290,16 @@ export function ExpensesDashboard({ locale }: { readonly locale: Locale }): Reac
                           <div className="budget-mini__top">
                             <span>{budgetTitle(b, t)}</span>
                             <bdi dir="ltr">
-                              {money(c.spent, b.currency, locale)} / {money(c.limit, b.currency, locale)}
+                              {money(c.spent, b.currency, locale)} /{' '}
+                              {money(c.limit, b.currency, locale)}
                             </bdi>
                           </div>
                           <BudgetBar period={c} thresholds={b.alert_thresholds} />
-                          {alert ? <small className={`budget-mini__alert budget-mini__alert--${c.state}`}>{alert}</small> : null}
+                          {alert ? (
+                            <small className={`budget-mini__alert budget-mini__alert--${c.state}`}>
+                              {alert}
+                            </small>
+                          ) : null}
                         </li>
                       );
                     })}
@@ -286,7 +310,9 @@ export function ExpensesDashboard({ locale }: { readonly locale: Locale }): Reac
             <section className="fin-card" aria-labelledby="fin-accounts">
               <div className="fin-card__head">
                 <h2 id="fin-accounts">{t('finance.your_accounts')}</h2>
-                <Link href={`${personalHref(locale, 'expenses')}/accounts`}>{t('finance.manage')}</Link>
+                <Link href={`${personalHref(locale, 'expenses')}/accounts`}>
+                  {t('finance.manage')}
+                </Link>
               </div>
               <ul className="fin-accounts">
                 {accounts

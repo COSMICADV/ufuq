@@ -62,14 +62,23 @@ export function ReceiptReview({
         }
       : null,
     reading.merchant
-      ? { key: 'merchant', label: t('finance.field.merchant'), value: reading.merchant, hint: null, initial: true }
+      ? {
+          key: 'merchant',
+          label: t('finance.field.merchant'),
+          value: reading.merchant,
+          hint: null,
+          initial: true,
+        }
       : null,
     category
       ? {
           key: 'category',
           label: t('finance.field.category'),
           value: categoryLabel(category, t),
-          hint: categorySource === 'history' ? t('finance.receipt.from_history') : t('finance.receipt.from_receipt'),
+          hint:
+            categorySource === 'history'
+              ? t('finance.receipt.from_history')
+              : t('finance.receipt.from_receipt'),
           initial: true,
         }
       : null,
@@ -98,7 +107,8 @@ export function ReceiptReview({
     );
   }
 
-  const mismatch = reading.currency !== null && accountCurrency !== null && reading.currency !== accountCurrency;
+  const mismatch =
+    reading.currency !== null && accountCurrency !== null && reading.currency !== accountCurrency;
 
   return (
     <div className="receipt-review" role="group" aria-label={t('finance.receipt.review')}>
@@ -123,7 +133,9 @@ export function ReceiptReview({
         ))}
       </ul>
       {mismatch ? (
-        <p className="fin-note">{t('finance.receipt.currency_mismatch', { currency: reading.currency ?? '' })}</p>
+        <p className="fin-note">
+          {t('finance.receipt.currency_mismatch', { currency: reading.currency ?? '' })}
+        </p>
       ) : null}
       <div className="receipt-review__actions">
         <Button type="button" variant="ghost" size="sm" onClick={onDismiss}>
@@ -139,7 +151,9 @@ export function ReceiptReview({
               ...(picked.merchant && reading.merchant ? { merchant: reading.merchant } : {}),
               ...(picked.category && category ? { categoryId: category.id } : {}),
               ...(picked.tax && reading.tax
-                ? { taxNote: `${t('finance.receipt.tax')}: ${money(reading.tax, currency, locale)}` }
+                ? {
+                    taxNote: `${t('finance.receipt.tax')}: ${money(reading.tax, currency, locale)}`,
+                  }
                 : {}),
             });
           }}

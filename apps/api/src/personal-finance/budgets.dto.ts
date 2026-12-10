@@ -16,7 +16,11 @@ import {
   MaxLength,
 } from 'class-validator';
 
-import { IsCalendarDate, NoControlCharacters, TrimmedText } from '../company-structure/validation.js';
+import {
+  IsCalendarDate,
+  NoControlCharacters,
+  TrimmedText,
+} from '../company-structure/validation.js';
 import { DecimalString, IsAmount } from '../payroll/dto/payroll.dto.js';
 
 import { ALERT_CHOICES } from './budget-rules.js';

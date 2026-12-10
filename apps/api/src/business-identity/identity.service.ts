@@ -22,7 +22,11 @@ import { AppException } from '../common/app-exception.js';
 import { ERROR_CODES } from '../common/errors.js';
 import { PRISMA_CLIENT } from '../common/db.tokens.js';
 import type { RequestOrigin } from '../common/request-context.js';
-import { fieldError, notFound, TenantScopedService } from '../company-structure/tenant-scoped.service.js';
+import {
+  fieldError,
+  notFound,
+  TenantScopedService,
+} from '../company-structure/tenant-scoped.service.js';
 
 import type { UpdateIdentityDto } from './identity.dto.js';
 import { CONTENT_TYPES, inspectLogo, normaliseColor, thermalProblem } from './identity-rules.js';
@@ -109,7 +113,11 @@ export class IdentityService extends TenantScopedService {
     return this.tenant(ctx, async (tx) => this.payload(tx, ctx, await this.row(tx, ctx)));
   }
 
-  update(ctx: AuthContext, dto: UpdateIdentityDto, origin: RequestOrigin): Promise<IdentityPayload> {
+  update(
+    ctx: AuthContext,
+    dto: UpdateIdentityDto,
+    origin: RequestOrigin,
+  ): Promise<IdentityPayload> {
     return this.tenant(ctx, async (tx) => {
       const before = await this.editable(tx, ctx);
       const data: Record<string, string | boolean | null> = {};
@@ -120,7 +128,10 @@ export class IdentityService extends TenantScopedService {
         data[column] = value === null || value === '' ? null : value;
         changed.push(field);
       }
-      for (const [field, column] of [['primary_color', 'primaryColor'], ['secondary_color', 'secondaryColor']] as const) {
+      for (const [field, column] of [
+        ['primary_color', 'primaryColor'],
+        ['secondary_color', 'secondaryColor'],
+      ] as const) {
         const value = dto[field];
         if (value === undefined) continue;
         data[column] = value === null ? null : normaliseColor(value);
@@ -159,10 +170,12 @@ export class IdentityService extends TenantScopedService {
   ): Promise<IdentityPayload> {
     if (!logo) throw fieldError({ logo: ['required'] });
     const inspected = inspectLogo(logo.buffer);
-    if (typeof inspected === 'string') throw fieldError({ logo: [inspected === 'too_large' ? 'too_large' : 'invalid'] });
+    if (typeof inspected === 'string')
+      throw fieldError({ logo: [inspected === 'too_large' ? 'too_large' : 'invalid'] });
     if (thermal) {
       const problem = thermalProblem(thermal.buffer);
-      if (problem) throw fieldError({ thermal: [problem === 'too_large' ? 'too_large' : 'invalid'] });
+      if (problem)
+        throw fieldError({ thermal: [problem === 'too_large' ? 'too_large' : 'invalid'] });
     }
     // Permission first, before anything is written to storage.
     await this.tenant(ctx, async (tx) => {
@@ -172,9 +185,19 @@ export class IdentityService extends TenantScopedService {
     const ext = inspected.type === 'jpeg' ? 'jpg' : inspected.type;
     const logoKey = `${prefix}/${generateId()}.${ext}`;
     const thermalKey = thermal ? `${prefix}/${generateId()}-thermal.png` : null;
-    await this.storage.put({ key: logoKey, body: logo.buffer, contentType: CONTENT_TYPES[inspected.type], checksum: sha256(logo.buffer) });
+    await this.storage.put({
+      key: logoKey,
+      body: logo.buffer,
+      contentType: CONTENT_TYPES[inspected.type],
+      checksum: sha256(logo.buffer),
+    });
     if (thermal && thermalKey) {
-      await this.storage.put({ key: thermalKey, body: thermal.buffer, contentType: 'image/png', checksum: sha256(thermal.buffer) });
+      await this.storage.put({
+        key: thermalKey,
+        body: thermal.buffer,
+        contentType: 'image/png',
+        checksum: sha256(thermal.buffer),
+      });
     }
     let replaced: readonly (string | null)[] = [];
     try {
@@ -201,7 +224,12 @@ export class IdentityService extends TenantScopedService {
           action: 'BUSINESS_IDENTITY_LOGO_CHANGED',
           entityType: 'business_identity',
           entityId: ctx.companyId,
-          newValues: { type: inspected.type, width: inspected.width, height: inspected.height, thermal: thermalKey !== null },
+          newValues: {
+            type: inspected.type,
+            width: inspected.width,
+            height: inspected.height,
+            thermal: thermalKey !== null,
+          },
           ipAddress: origin.ipAddress,
           userAgent: origin.userAgent,
         });
@@ -223,7 +251,15 @@ export class IdentityService extends TenantScopedService {
       replaced = [before.logoKey, before.thermalKey];
       const row = await tx.businessIdentity.update({
         where: { companyId: ctx.companyId },
-        data: { logoKey: null, logoType: null, logoWidth: null, logoHeight: null, thermalKey: null, logoVersion: { increment: 1 }, updatedBy: ctx.userId },
+        data: {
+          logoKey: null,
+          logoType: null,
+          logoWidth: null,
+          logoHeight: null,
+          thermalKey: null,
+          logoVersion: { increment: 1 },
+          updatedBy: ctx.userId,
+        },
       });
       await this.audit.record(tx, {
         companyId: ctx.companyId,
@@ -271,7 +307,10 @@ export class IdentityService extends TenantScopedService {
 
   // -------------------------------------------------------------------------
 
-  private async businessCompany(tx: TenantClient, ctx: AuthContext): Promise<{ name: string; businessActivity: string | null }> {
+  private async businessCompany(
+    tx: TenantClient,
+    ctx: AuthContext,
+  ): Promise<{ name: string; businessActivity: string | null }> {
     const company = await tx.company.findUnique({
       where: { id: ctx.companyId },
       select: { name: true, businessActivity: true, kind: true },
@@ -291,7 +330,11 @@ export class IdentityService extends TenantScopedService {
     return row;
   }
 
-  private async payload(tx: TenantClient, ctx: AuthContext, row: BusinessIdentity | null): Promise<IdentityPayload> {
+  private async payload(
+    tx: TenantClient,
+    ctx: AuthContext,
+    row: BusinessIdentity | null,
+  ): Promise<IdentityPayload> {
     const company = await this.businessCompany(tx, ctx);
     const canEdit = ctx.permissions.has('settings.update');
     const applies = ONBOARDING_ACTIVITIES.includes(company.businessActivity ?? '');
@@ -338,7 +381,9 @@ export class IdentityService extends TenantScopedService {
       try {
         await this.storage.delete(key);
       } catch (error) {
-        this.logger.warn(`Could not delete replaced logo object: ${error instanceof Error ? error.message : String(error)}`);
+        this.logger.warn(
+          `Could not delete replaced logo object: ${error instanceof Error ? error.message : String(error)}`,
+        );
       }
     }
   }

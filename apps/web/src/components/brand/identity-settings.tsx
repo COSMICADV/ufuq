@@ -10,7 +10,15 @@ import { Button, Card } from '../design-system';
 import { ErrorState, LoadingState } from '../settings/screen-states';
 import { useResource } from '../settings/use-resource';
 
-import { changesOf, ContactFields, DetailsFields, draftOf, fieldErrors, LogoSection, PreviewPanel } from './identity-editor';
+import {
+  changesOf,
+  ContactFields,
+  DetailsFields,
+  draftOf,
+  fieldErrors,
+  LogoSection,
+  PreviewPanel,
+} from './identity-editor';
 import type { Draft } from './identity-editor';
 
 /** Settings → Business Identity: the logo, names, colours and contact details. */
@@ -19,11 +27,18 @@ export function IdentitySettings({ locale }: { readonly locale: Locale }): React
   const load = useCallback(() => loadIdentity(locale, true), [locale]);
   const resource = useResource(load);
   if (resource.state.status === 'loading') return <LoadingState t={t} rows={6} />;
-  if (resource.state.status === 'error') return <ErrorState t={t} error={resource.state.error} onRetry={resource.reload} />;
+  if (resource.state.status === 'error')
+    return <ErrorState t={t} error={resource.state.error} onRetry={resource.reload} />;
   return <Editor locale={locale} initial={resource.state.value} />;
 }
 
-function Editor({ locale, initial }: { readonly locale: Locale; readonly initial: Identity }): React.JSX.Element {
+function Editor({
+  locale,
+  initial,
+}: {
+  readonly locale: Locale;
+  readonly initial: Identity;
+}): React.JSX.Element {
   const t = createTranslator(locale);
   const [identity, setIdentity] = useState(initial);
   const [draft, setDraft] = useState<Draft>(() => draftOf(initial));
@@ -62,13 +77,30 @@ function Editor({ locale, initial }: { readonly locale: Locale; readonly initial
       <div className="brand-layout">
         <div className="brand-layout__main">
           <Card title={t('brand.section.logo')}>
-            <LogoSection locale={locale} identity={identity} disabled={disabled} onChange={setIdentity} />
+            <LogoSection
+              locale={locale}
+              identity={identity}
+              disabled={disabled}
+              onChange={setIdentity}
+            />
           </Card>
           <Card title={t('brand.section.details')}>
-            <DetailsFields locale={locale} draft={draft} errors={errors} disabled={disabled} set={set} />
+            <DetailsFields
+              locale={locale}
+              draft={draft}
+              errors={errors}
+              disabled={disabled}
+              set={set}
+            />
           </Card>
           <Card title={t('brand.section.contact')}>
-            <ContactFields locale={locale} draft={draft} errors={errors} disabled={disabled} set={set} />
+            <ContactFields
+              locale={locale}
+              draft={draft}
+              errors={errors}
+              disabled={disabled}
+              set={set}
+            />
           </Card>
           {errors.form ? (
             <p className="brand-error" role="alert">

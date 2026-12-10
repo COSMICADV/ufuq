@@ -65,7 +65,11 @@ export function CaptureButtons({
       <input
         ref={upload}
         type="file"
-        accept={pdf ? 'image/jpeg,image/png,image/webp,application/pdf' : 'image/jpeg,image/png,image/webp'}
+        accept={
+          pdf
+            ? 'image/jpeg,image/png,image/webp,application/pdf'
+            : 'image/jpeg,image/png,image/webp'
+        }
         multiple={multiple}
         hidden
         onChange={(event) => {

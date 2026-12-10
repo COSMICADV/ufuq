@@ -8,7 +8,12 @@ import Link from 'next/link';
 import { ApiError, fetchOne } from '../../lib/api-client';
 import { publicCopy, publicPath } from '../../lib/public-content';
 import { workspaceFor } from '../../lib/personal';
-import { ACTIVITIES, activityById, ONBOARDING_KEY, readChoice } from '../../lib/business-activities';
+import {
+  ACTIVITIES,
+  activityById,
+  ONBOARDING_KEY,
+  readChoice,
+} from '../../lib/business-activities';
 import type { OnboardingChoice } from '../../lib/business-activities';
 import { Button, Field, Input } from '../design-system';
 
@@ -42,7 +47,10 @@ export function PublicForm({
       return;
     }
     try {
-      const saved = JSON.parse(sessionStorage.getItem(ONBOARDING_KEY) ?? 'null') as Record<string, string> | null;
+      const saved = JSON.parse(sessionStorage.getItem(ONBOARDING_KEY) ?? 'null') as Record<
+        string,
+        string
+      > | null;
       if (saved) setChoice(readChoice(new URLSearchParams(saved)));
     } catch {
       // No saved choice.
@@ -205,7 +213,9 @@ export function PublicForm({
         </p>
       ) : null}
       <fieldset disabled={busy}>
-        {kind === 'register' ? <ActivityField locale={locale} choice={choice} picked={picked} onPick={setPicked} /> : null}
+        {kind === 'register' ? (
+          <ActivityField locale={locale} choice={choice} picked={picked} onPick={setPicked} />
+        ) : null}
         {kind === 'contact' ? input('name', c.name) : null}
         {kind === 'register' ? input('admin_name', c.admin) : null}
         {kind === 'contact' || kind === 'register'
@@ -347,7 +357,9 @@ function ActivityField({
         </span>
         <a href={`/${locale}/business#activities`}>{t('activity.change')}</a>
         <input type="hidden" name="business_activity" value={choice.activity} />
-        {choice.subtype ? <input type="hidden" name="business_subtype" value={choice.subtype} /> : null}
+        {choice.subtype ? (
+          <input type="hidden" name="business_subtype" value={choice.subtype} />
+        ) : null}
       </div>
     );
   }

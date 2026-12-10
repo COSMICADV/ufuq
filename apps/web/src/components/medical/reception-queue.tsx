@@ -7,14 +7,30 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 
 import { ApiError } from '../../lib/api-client';
-import { advanceVisit, checkIn, listPatients, loadMedicalMe, loadQueue, nextPatient, savePatient } from '../../lib/medical';
+import {
+  advanceVisit,
+  checkIn,
+  listPatients,
+  loadMedicalMe,
+  loadQueue,
+  nextPatient,
+  savePatient,
+} from '../../lib/medical';
 import type { MedicalMe, Patient, PersonRef, Queue, Visit } from '../../lib/medical';
 import { BrandMark } from '../brand/brand-mark';
 import { Button, Field, Input, Modal, Select } from '../design-system';
 import { ErrorState, LoadingState, Ltr } from '../settings/screen-states';
 import { useResource } from '../settings/use-resource';
 
-import { day, MedicalPage, MedicalUnavailable, medicalBase, viewZone, VisitStatusBadge, when } from './medical-parts';
+import {
+  day,
+  MedicalPage,
+  MedicalUnavailable,
+  medicalBase,
+  viewZone,
+  VisitStatusBadge,
+  when,
+} from './medical-parts';
 import type { Surface } from './medical-parts';
 
 const REFRESH_MS = 20_000;
@@ -25,9 +41,11 @@ function minutesSince(iso: string | null, now: number): number | null {
 }
 
 function clock(iso: string, locale: Locale): string {
-  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : locale, { hour: 'numeric', minute: '2-digit', timeZone: viewZone() }).format(
-    new Date(iso),
-  );
+  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : locale, {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: viewZone(),
+  }).format(new Date(iso));
 }
 
 function QueueCard({
@@ -60,9 +78,13 @@ function QueueCard({
         <span className="queue-card__meta">
           <Ltr>{visit.patient.file_number}</Ltr>
           {visit.doctor ? <span>{visit.doctor.name}</span> : null}
-          {visit.status === 'waiting' && waited !== null ? <span>{t('medical.queue.waiting_for', { minutes: String(waited) })}</span> : null}
+          {visit.status === 'waiting' && waited !== null ? (
+            <span>{t('medical.queue.waiting_for', { minutes: String(waited) })}</span>
+          ) : null}
           {visit.status === 'scheduled' ? <span>{clock(visit.visit_at, locale)}</span> : null}
-          {visit.status === 'completed' || visit.status === 'no_show' ? <VisitStatusBadge t={t} status={visit.status} /> : null}
+          {visit.status === 'completed' || visit.status === 'no_show' ? (
+            <VisitStatusBadge t={t} status={visit.status} />
+          ) : null}
         </span>
         {visit.reason ? <span className="queue-card__reason">{visit.reason}</span> : null}
       </div>
@@ -129,7 +151,9 @@ function Ticket({
         <strong className="queue-ticket__number">{visit.queue_number}</strong>
         <span className="queue-ticket__doctor">{visit.doctor?.name}</span>
         <span>{visit.patient.full_name}</span>
-        <span className="queue-ticket__time">{visit.checked_in_at ? when(visit.checked_in_at, locale) : null}</span>
+        <span className="queue-ticket__time">
+          {visit.checked_in_at ? when(visit.checked_in_at, locale) : null}
+        </span>
       </div>
     </Modal>
   );
@@ -154,10 +178,14 @@ function CheckInDialog({
   const [mode, setMode] = useState<'find' | 'new'>('find');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<readonly Patient[]>([]);
-  const [patient, setPatient] = useState<Pick<Patient, 'id' | 'full_name' | 'file_number'> | null>(appointment ? appointment.patient : null);
+  const [patient, setPatient] = useState<Pick<Patient, 'id' | 'full_name' | 'file_number'> | null>(
+    appointment ? appointment.patient : null,
+  );
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [doctor, setDoctor] = useState(appointment?.doctor?.id ?? defaultDoctor ?? doctors[0]?.id ?? '');
+  const [doctor, setDoctor] = useState(
+    appointment?.doctor?.id ?? defaultDoctor ?? doctors[0]?.id ?? '',
+  );
   const [reason, setReason] = useState(appointment?.reason ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -169,7 +197,11 @@ function CheckInDialog({
     }
     const controller = new AbortController();
     const handle = window.setTimeout(() => {
-      listPatients(locale, { q: query.trim(), mine: false, archived: false, page: 1 }, controller.signal).then(
+      listPatients(
+        locale,
+        { q: query.trim(), mine: false, archived: false, page: 1 },
+        controller.signal,
+      ).then(
         (r) => setResults(r.items.slice(0, 8)),
         () => setResults([]),
       );
@@ -195,7 +227,10 @@ function CheckInDialog({
           setBusy(false);
           return;
         }
-        target = await savePatient(locale, null, { full_name: name.trim(), phone: normaliseDigits(phone).trim() || null });
+        target = await savePatient(locale, null, {
+          full_name: name.trim(),
+          phone: normaliseDigits(phone).trim() || null,
+        });
       }
       onDone(
         await checkIn(locale, {
@@ -252,17 +287,33 @@ function CheckInDialog({
         ) : (
           <>
             <div className="medical-toggles" role="group">
-              <button type="button" className="medical-chip" aria-pressed={mode === 'find'} onClick={() => setMode('find')}>
+              <button
+                type="button"
+                className="medical-chip"
+                aria-pressed={mode === 'find'}
+                onClick={() => setMode('find')}
+              >
                 {t('medical.queue.existing')}
               </button>
-              <button type="button" className="medical-chip" aria-pressed={mode === 'new'} onClick={() => setMode('new')}>
+              <button
+                type="button"
+                className="medical-chip"
+                aria-pressed={mode === 'new'}
+                onClick={() => setMode('new')}
+              >
                 {t('medical.queue.new_patient')}
               </button>
             </div>
             {mode === 'find' ? (
               <>
                 <Field label={t('medical.search_label')}>
-                  <Input type="search" value={query} placeholder={t('medical.search_placeholder')} onChange={(e) => setQuery(e.target.value)} autoFocus />
+                  <Input
+                    type="search"
+                    value={query}
+                    placeholder={t('medical.search_placeholder')}
+                    onChange={(e) => setQuery(e.target.value)}
+                    autoFocus
+                  />
                 </Field>
                 {results.length > 0 ? (
                   <ul className="queue-results">
@@ -290,10 +341,21 @@ function CheckInDialog({
             ) : (
               <div className="medical-form__row">
                 <Field label={t('medical.field.full_name')} required>
-                  <Input value={name} maxLength={160} onChange={(e) => setName(e.target.value)} autoFocus />
+                  <Input
+                    value={name}
+                    maxLength={160}
+                    onChange={(e) => setName(e.target.value)}
+                    autoFocus
+                  />
                 </Field>
                 <Field label={t('medical.field.phone')}>
-                  <Input value={phone} dir="ltr" inputMode="tel" maxLength={40} onChange={(e) => setPhone(e.target.value)} />
+                  <Input
+                    value={phone}
+                    dir="ltr"
+                    inputMode="tel"
+                    maxLength={40}
+                    onChange={(e) => setPhone(e.target.value)}
+                  />
                 </Field>
               </div>
             )}
@@ -325,7 +387,13 @@ function CheckInDialog({
 }
 
 /** `/…/queue` — reception's day: check-in and numbers; the doctor's queue and «next patient». */
-export function ReceptionQueue({ locale, surface }: { readonly locale: Locale; readonly surface: Surface }): React.JSX.Element {
+export function ReceptionQueue({
+  locale,
+  surface,
+}: {
+  readonly locale: Locale;
+  readonly surface: Surface;
+}): React.JSX.Element {
   const t = createTranslator(locale);
   const router = useRouter();
   const base = medicalBase(locale, surface);
@@ -335,7 +403,8 @@ export function ReceptionQueue({ locale, surface }: { readonly locale: Locale; r
   const canView = access?.enabled === true && access.permissions['visits.view'] !== undefined;
   const [doctorFilter, setDoctorFilter] = useState<string | null>(null);
   const loadDay = useCallback(
-    (signal: AbortSignal) => (canView ? loadQueue(locale, doctorFilter, signal) : Promise.resolve(null)),
+    (signal: AbortSignal) =>
+      canView ? loadQueue(locale, doctorFilter, signal) : Promise.resolve(null),
     [canView, locale, doctorFilter],
   );
   const queue = useResource(loadDay);
@@ -355,9 +424,18 @@ export function ReceptionQueue({ locale, surface }: { readonly locale: Locale; r
 
   const title = t('medical.queue.title');
   const crumbs = [{ label: title }];
-  if (me.state.status === 'loading') return <MedicalPage t={t} crumbs={crumbs} title={title}><LoadingState t={t} rows={6} /></MedicalPage>;
+  if (me.state.status === 'loading')
+    return (
+      <MedicalPage t={t} crumbs={crumbs} title={title}>
+        <LoadingState t={t} rows={6} />
+      </MedicalPage>
+    );
   if (me.state.status === 'error') {
-    return <MedicalPage t={t} crumbs={crumbs} title={title}><ErrorState t={t} error={me.state.error} onRetry={me.reload} /></MedicalPage>;
+    return (
+      <MedicalPage t={t} crumbs={crumbs} title={title}>
+        <ErrorState t={t} error={me.state.error} onRetry={me.reload} />
+      </MedicalPage>
+    );
   }
   if (!canView) {
     return (
@@ -371,7 +449,8 @@ export function ReceptionQueue({ locale, surface }: { readonly locale: Locale; r
   const canManage = access?.permissions['visits.manage'] !== undefined;
   const allDoctors = access?.permissions['visits.view'] === 'all';
   const isDoctor = day0?.doctors.some((d) => d.id === access?.employee_id) ?? false;
-  const of = (status: Visit['status'][]): Visit[] => (day0?.visits ?? []).filter((v) => status.includes(v.status));
+  const of = (status: Visit['status'][]): Visit[] =>
+    (day0?.visits ?? []).filter((v) => status.includes(v.status));
   const waiting = of(['waiting']);
   const inRoom = of(['in_progress']);
   const done = of(['completed', 'no_show']);
@@ -381,7 +460,8 @@ export function ReceptionQueue({ locale, surface }: { readonly locale: Locale; r
     try {
       await advanceVisit(locale, visit.id, to);
       queue.refresh();
-      if (to === 'start' && isDoctor && visit.doctor?.id === access?.employee_id) router.push(`${base}/patients/${visit.patient.id}`);
+      if (to === 'start' && isDoctor && visit.doctor?.id === access?.employee_id)
+        router.push(`${base}/patients/${visit.patient.id}`);
     } catch {
       setNotice(t('medical.error.save'));
     }
@@ -402,14 +482,24 @@ export function ReceptionQueue({ locale, surface }: { readonly locale: Locale; r
   const column = (key: string, list: readonly Visit[], empty: string): React.JSX.Element => (
     <section className="queue-column" aria-labelledby={`queue-${key}`}>
       <h2 id={`queue-${key}`}>
-        {t(`medical.queue.column_${key}`)} <span className="queue-column__count">{list.length}</span>
+        {t(`medical.queue.column_${key}`)}{' '}
+        <span className="queue-column__count">{list.length}</span>
       </h2>
       {list.length === 0 ? (
         <p className="medical-muted">{t(empty)}</p>
       ) : (
         <ul className="queue-list">
           {list.map((v) => (
-            <QueueCard key={v.id} t={t} locale={locale} base={base} visit={v} now={now} canManage={canManage} onAction={(x, to) => void act(x, to)} />
+            <QueueCard
+              key={v.id}
+              t={t}
+              locale={locale}
+              base={base}
+              visit={v}
+              now={now}
+              canManage={canManage}
+              onAction={(x, to) => void act(x, to)}
+            />
           ))}
         </ul>
       )}
@@ -424,9 +514,14 @@ export function ReceptionQueue({ locale, surface }: { readonly locale: Locale; r
       {...(day0 ? { description: t('medical.queue.today', { date: day(day0.date, locale) }) } : {})}
       action={
         <div className="medical-actions">
-          {isDoctor && canManage ? <Button onClick={() => void callNext()}>{t('medical.queue.next_patient')}</Button> : null}
+          {isDoctor && canManage ? (
+            <Button onClick={() => void callNext()}>{t('medical.queue.next_patient')}</Button>
+          ) : null}
           {day0?.can_check_in ? (
-            <Button variant={isDoctor ? 'secondary' : 'primary'} onClick={() => setCheckingIn('walk-in')}>
+            <Button
+              variant={isDoctor ? 'secondary' : 'primary'}
+              onClick={() => setCheckingIn('walk-in')}
+            >
               {t('medical.queue.check_in')}
             </Button>
           ) : null}
@@ -439,12 +534,27 @@ export function ReceptionQueue({ locale, surface }: { readonly locale: Locale; r
         </p>
       ) : null}
       {allDoctors && day0 && day0.doctors.length > 1 ? (
-        <div className="medical-toggles queue-doctors" role="group" aria-label={t('medical.queue.doctor_filter')}>
-          <button type="button" className="medical-chip" aria-pressed={doctorFilter === null} onClick={() => setDoctorFilter(null)}>
+        <div
+          className="medical-toggles queue-doctors"
+          role="group"
+          aria-label={t('medical.queue.doctor_filter')}
+        >
+          <button
+            type="button"
+            className="medical-chip"
+            aria-pressed={doctorFilter === null}
+            onClick={() => setDoctorFilter(null)}
+          >
             {t('medical.queue.all_doctors')}
           </button>
           {day0.doctors.map((d) => (
-            <button key={d.id} type="button" className="medical-chip" aria-pressed={doctorFilter === d.id} onClick={() => setDoctorFilter(d.id)}>
+            <button
+              key={d.id}
+              type="button"
+              className="medical-chip"
+              aria-pressed={doctorFilter === d.id}
+              onClick={() => setDoctorFilter(d.id)}
+            >
               {d.name}
             </button>
           ))}
@@ -467,7 +577,9 @@ export function ReceptionQueue({ locale, surface }: { readonly locale: Locale; r
               <ul className="queue-list">
                 {appointments.map((v) => (
                   <li key={v.id} className="queue-card" data-status="scheduled">
-                    <span className="queue-card__number queue-card__number--time">{clock(v.visit_at, locale)}</span>
+                    <span className="queue-card__number queue-card__number--time">
+                      {clock(v.visit_at, locale)}
+                    </span>
                     <div className="queue-card__body">
                       <Link href={`${base}/patients/${v.patient.id}`} className="queue-card__name">
                         {v.patient.full_name}

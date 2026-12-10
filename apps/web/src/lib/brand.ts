@@ -76,15 +76,28 @@ export function loadIdentity(locale: Locale, fresh = false): Promise<Identity> {
 
 function remember(locale: Locale, identity: Identity): Identity {
   cached = { locale, promise: Promise.resolve(identity) };
-  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('ufuq:identity', { detail: identity }));
+  if (typeof window !== 'undefined')
+    window.dispatchEvent(new CustomEvent('ufuq:identity', { detail: identity }));
   return identity;
 }
 
-export async function saveIdentity(locale: Locale, body: Partial<IdentityText> & { print_logo?: boolean }): Promise<Identity> {
-  return remember(locale, await fetchOne<Identity>('/business-identity', { locale, method: 'PATCH', body }));
+export async function saveIdentity(
+  locale: Locale,
+  body: Partial<IdentityText> & { print_logo?: boolean },
+): Promise<Identity> {
+  return remember(
+    locale,
+    await fetchOne<Identity>('/business-identity', { locale, method: 'PATCH', body }),
+  );
 }
 
-export async function uploadLogo(locale: Locale, logo: Blob, logoName: string, thermal: Blob | null, printLogo: boolean): Promise<Identity> {
+export async function uploadLogo(
+  locale: Locale,
+  logo: Blob,
+  logoName: string,
+  thermal: Blob | null,
+  printLogo: boolean,
+): Promise<Identity> {
   const form = new FormData();
   form.append('print_logo', String(printLogo));
   form.append('logo', logo, logoName);
@@ -93,22 +106,42 @@ export async function uploadLogo(locale: Locale, logo: Blob, logoName: string, t
 }
 
 export async function removeLogo(locale: Locale): Promise<Identity> {
-  return remember(locale, await fetchOne<Identity>('/business-identity/logo', { locale, method: 'DELETE' }));
+  return remember(
+    locale,
+    await fetchOne<Identity>('/business-identity/logo', { locale, method: 'DELETE' }),
+  );
 }
 
-export async function finishOnboarding(locale: Locale, action: 'complete' | 'skip'): Promise<Identity> {
-  return remember(locale, await fetchOne<Identity>('/business-identity/onboarding', { locale, method: 'POST', body: { action } }));
+export async function finishOnboarding(
+  locale: Locale,
+  action: 'complete' | 'skip',
+): Promise<Identity> {
+  return remember(
+    locale,
+    await fetchOne<Identity>('/business-identity/onboarding', {
+      locale,
+      method: 'POST',
+      body: { action },
+    }),
+  );
 }
 
 /** The logo as an object URL (the API streams it to members of this company only). */
 const blobs = new Map<string, Promise<Blob>>();
 
-export async function logoUrl(locale: Locale, variant: 'main' | 'thermal', version: number): Promise<string> {
+export async function logoUrl(
+  locale: Locale,
+  variant: 'main' | 'thermal',
+  version: number,
+): Promise<string> {
   // One download per logo version, shared by every part of the page that shows it.
   const key = `${variant}:${String(version)}`;
   let blob = blobs.get(key);
   if (!blob) {
-    blob = sendRaw('/business-identity/logo', { locale, query: { variant, v: String(version) } }).then((r) => r.blob());
+    blob = sendRaw('/business-identity/logo', {
+      locale,
+      query: { variant, v: String(version) },
+    }).then((r) => r.blob());
     blobs.set(key, blob);
     blob.catch(() => blobs.delete(key));
   }
@@ -116,7 +149,10 @@ export async function logoUrl(locale: Locale, variant: 'main' | 'thermal', versi
 }
 
 /** The name to show in this language, falling back to the other, then the company. */
-export function displayName(identity: Pick<Identity, 'name_ar' | 'name_en' | 'company_name'>, locale: Locale): string {
+export function displayName(
+  identity: Pick<Identity, 'name_ar' | 'name_en' | 'company_name'>,
+  locale: Locale,
+): string {
   const primary = locale === 'ar' ? identity.name_ar : identity.name_en;
   const other = locale === 'ar' ? identity.name_en : identity.name_ar;
   return primary?.trim() || other?.trim() || identity.company_name;
@@ -129,7 +165,8 @@ function channel(hex: string, start: number): number {
 
 /** WCAG contrast ratio of two #RRGGBB colours. */
 export function contrastRatio(a: string, b: string): number {
-  const lum = (hex: string): number => 0.2126 * channel(hex, 1) + 0.7152 * channel(hex, 3) + 0.0722 * channel(hex, 5);
+  const lum = (hex: string): number =>
+    0.2126 * channel(hex, 1) + 0.7152 * channel(hex, 3) + 0.0722 * channel(hex, 5);
   const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
   return (hi + 0.05) / (lo + 0.05);
 }
@@ -142,7 +179,9 @@ export function isHexColor(value: string): boolean {
 export function svgLooksUnsafe(text: string): boolean {
   return (
     !/<svg[\s>]/i.test(text) ||
-    /<\s*(script|foreignObject|iframe|embed|object)\b|\son[a-z]+\s*=|javascript\s*:|<!\s*(DOCTYPE|ENTITY)|@import/i.test(text) ||
+    /<\s*(script|foreignObject|iframe|embed|object)\b|\son[a-z]+\s*=|javascript\s*:|<!\s*(DOCTYPE|ENTITY)|@import/i.test(
+      text,
+    ) ||
     /\b(xlink:)?href\s*=\s*['"]\s*(?!#|data:image\/(png|jpe?g|gif|webp);base64,)/i.test(text)
   );
 }
@@ -173,7 +212,11 @@ export function thermalSuitable(ink: number): boolean {
  * Turn a logo into a 1-bit image for 58/80 mm thermal paper: transparent
  * becomes paper, then a luminance threshold. Pure pixel arithmetic, no AI.
  */
-export async function makeThermal(source: CanvasImageSource, width: number, height: number): Promise<ThermalCopy> {
+export async function makeThermal(
+  source: CanvasImageSource,
+  width: number,
+  height: number,
+): Promise<ThermalCopy> {
   const scale = Math.min(THERMAL_WIDTH / width, THERMAL_HEIGHT / height);
   const w = Math.max(1, Math.floor(width * scale));
   const h = Math.max(1, Math.floor(height * scale));
@@ -189,7 +232,8 @@ export async function makeThermal(source: CanvasImageSource, width: number, heig
   const px = image.data;
   let dark = 0;
   for (let i = 0; i < px.length; i += 4) {
-    const lum = 0.2126 * (px[i] as number) + 0.7152 * (px[i + 1] as number) + 0.0722 * (px[i + 2] as number);
+    const lum =
+      0.2126 * (px[i] as number) + 0.7152 * (px[i + 1] as number) + 0.0722 * (px[i + 2] as number);
     const ink = lum < 160;
     if (ink) dark += 1;
     const v = ink ? 0 : 255;
@@ -207,8 +251,12 @@ export async function makeThermal(source: CanvasImageSource, width: number, heig
 }
 
 /** An SVG drawn as an image (never inserted into the page), at a size the canvas can use. */
-export async function svgImage(text: string): Promise<{ image: HTMLImageElement; width: number; height: number }> {
-  const viewBox = /viewBox\s*=\s*['"]\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(text);
+export async function svgImage(
+  text: string,
+): Promise<{ image: HTMLImageElement; width: number; height: number }> {
+  const viewBox = /viewBox\s*=\s*['"]\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(
+    text,
+  );
   const vw = viewBox ? Number(viewBox[1]) : 512;
   const vh = viewBox ? Number(viewBox[2]) : 512;
   const scale = 1024 / Math.max(vw, vh);

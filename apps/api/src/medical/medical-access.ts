@@ -32,7 +32,9 @@ export async function resolveAccess(tx: TenantClient, ctx: AuthContext): Promise
   if (enabled && admin) {
     for (const key of MEDICAL_PERMISSIONS) grants.set(key, 'all');
   } else if (enabled && ctx.callerEmployeeId) {
-    const rows = await tx.medicalPermission.findMany({ where: { employeeId: ctx.callerEmployeeId } });
+    const rows = await tx.medicalPermission.findMany({
+      where: { employeeId: ctx.callerEmployeeId },
+    });
     for (const row of rows) {
       if ((MEDICAL_PERMISSIONS as readonly string[]).includes(row.key)) {
         grants.set(row.key as MedicalPermissionKey, row.scope as MedicalScope);
@@ -71,10 +73,15 @@ export function patientScope(access: MedicalAccess, scope: MedicalScope): Prisma
 }
 
 /** The visits an "assigned" grant reaches: their own, or those of their patients. */
-export function visitScope(access: MedicalAccess, scope: MedicalScope): Prisma.MedicalVisitWhereInput {
+export function visitScope(
+  access: MedicalAccess,
+  scope: MedicalScope,
+): Prisma.MedicalVisitWhereInput {
   if (scope === 'all') return {};
   if (!access.employeeId) return { id: { in: [] } };
-  return { OR: [{ doctorId: access.employeeId }, { patient: assignedPatients(access.employeeId) }] };
+  return {
+    OR: [{ doctorId: access.employeeId }, { patient: assignedPatients(access.employeeId) }],
+  };
 }
 
 /** The patient, if this grant reaches them — else 404 (never "exists but forbidden"). */

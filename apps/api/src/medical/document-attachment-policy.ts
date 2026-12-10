@@ -26,10 +26,19 @@ interface DocRow {
 export async function documentRow(tx: TenantClient, documentId: string): Promise<DocRow | null> {
   const row = await tx.medicalDocument.findFirst({
     where: { id: documentId },
-    select: { patientId: true, archivedAt: true, deletedAt: true, categoryKey: true, customCategory: { select: { kind: true } } },
+    select: {
+      patientId: true,
+      archivedAt: true,
+      deletedAt: true,
+      categoryKey: true,
+      customCategory: { select: { kind: true } },
+    },
   });
   if (!row) return null;
-  const kind = (row.categoryKey ? defaultKind(row.categoryKey) : (row.customCategory?.kind as DocumentKind | undefined)) ?? 'document';
+  const kind =
+    (row.categoryKey
+      ? defaultKind(row.categoryKey)
+      : (row.customCategory?.kind as DocumentKind | undefined)) ?? 'document';
   return { patientId: row.patientId, archivedAt: row.archivedAt, deletedAt: row.deletedAt, kind };
 }
 
@@ -47,8 +56,11 @@ export class MedicalDocumentAttachmentPolicy implements AttachmentPolicy {
   async canUpload(tx: TenantClient, ctx: AuthContext, documentId: string): Promise<boolean> {
     const doc = await documentRow(tx, documentId);
     if (!doc || doc.deletedAt || doc.archivedAt) return false;
-    if (!(await reaches(tx, await resolveAccess(tx, ctx), 'documents.upload', doc.patientId))) return false;
-    const pages = await tx.attachment.count({ where: { relatedType: this.relatedType, relatedId: documentId, deletedAt: null } });
+    if (!(await reaches(tx, await resolveAccess(tx, ctx), 'documents.upload', doc.patientId)))
+      return false;
+    const pages = await tx.attachment.count({
+      where: { relatedType: this.relatedType, relatedId: documentId, deletedAt: null },
+    });
     return pages < MAX_PAGES;
   }
 

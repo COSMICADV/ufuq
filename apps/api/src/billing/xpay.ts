@@ -64,7 +64,11 @@ export async function createCheckoutSession(
     locale: input.locale,
     lineItems: [
       {
-        priceData: { unitAmount: input.amountCents, currency: input.currency, productData: { name: input.itemName.slice(0, 120) } },
+        priceData: {
+          unitAmount: input.amountCents,
+          currency: input.currency,
+          productData: { name: input.itemName.slice(0, 120) },
+        },
         quantity: 1,
       },
     ],
@@ -96,9 +100,14 @@ export async function createCheckoutSession(
   } catch (error) {
     throw new XpayError(`XPay unreachable: ${error instanceof Error ? error.name : 'error'}`, null);
   }
-  if (!response.ok) throw new XpayError(`XPay refused the session (${String(response.status)})`, response.status);
+  if (!response.ok)
+    throw new XpayError(`XPay refused the session (${String(response.status)})`, response.status);
   const data = (await response.json()) as Record<string, unknown>;
-  if (typeof data.id !== 'string' || typeof data.url !== 'string' || !/^https:\/\//.test(data.url)) {
+  if (
+    typeof data.id !== 'string' ||
+    typeof data.url !== 'string' ||
+    !/^https:\/\//.test(data.url)
+  ) {
     throw new XpayError('XPay answered without a session link', response.status);
   }
   return { sessionId: data.id, checkoutUrl: data.url };
@@ -157,16 +166,31 @@ function str(value: unknown): string | null {
 export function readEvent(event: unknown): EventFacts {
   const e = (typeof event === 'object' && event !== null ? event : {}) as Record<string, unknown>;
   const type = str(e.type) ?? '';
-  const data = (typeof e.data === 'object' && e.data !== null ? e.data : {}) as Record<string, unknown>;
-  const object = (typeof data.object === 'object' && data.object !== null ? data.object : {}) as Record<string, unknown>;
-  const metadata = (typeof object.metadata === 'object' && object.metadata !== null ? object.metadata : {}) as Record<string, unknown>;
+  const data = (typeof e.data === 'object' && e.data !== null ? e.data : {}) as Record<
+    string,
+    unknown
+  >;
+  const object = (
+    typeof data.object === 'object' && data.object !== null ? data.object : {}
+  ) as Record<string, unknown>;
+  const metadata = (
+    typeof object.metadata === 'object' && object.metadata !== null ? object.metadata : {}
+  ) as Record<string, unknown>;
   const intent = object.paymentIntent;
   const paymentIntentId =
-    str(object.paymentIntentId) ?? str(intent) ?? (typeof intent === 'object' && intent !== null ? str((intent as Record<string, unknown>).id) : null);
+    str(object.paymentIntentId) ??
+    str(intent) ??
+    (typeof intent === 'object' && intent !== null
+      ? str((intent as Record<string, unknown>).id)
+      : null);
   const amount = object.amountTotal;
   let outcome: EventFacts['outcome'] = 'other';
   if (type === 'checkout.session.completed') {
-    outcome = object.paymentStatus === 'paid' || (object.paymentStatus === undefined && object.status === 'complete') ? 'paid' : 'pending';
+    outcome =
+      object.paymentStatus === 'paid' ||
+      (object.paymentStatus === undefined && object.status === 'complete')
+        ? 'paid'
+        : 'pending';
   } else if (type === 'checkout.session.async_payment_succeeded') outcome = 'paid';
   else if (type === 'checkout.session.async_payment_failed') outcome = 'failed';
   else if (type === 'checkout.session.expired') outcome = 'expired';

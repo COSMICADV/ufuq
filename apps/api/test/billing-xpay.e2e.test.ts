@@ -115,7 +115,6 @@ function week(): unknown[] {
   );
 }
 
-
 function server(): Parameters<typeof request>[0] {
   return app.getHttpServer() as Parameters<typeof request>[0];
 }
@@ -201,7 +200,14 @@ async function seedFixtures(): Promise<void> {
     }
     for (const role of SYSTEM_ROLES) {
       const row = await tx.role.create({
-        data: { id: generateId(), companyId: null, key: role.key, nameEn: role.nameEn, nameAr: role.nameAr, isSystem: true },
+        data: {
+          id: generateId(),
+          companyId: null,
+          key: role.key,
+          nameEn: role.nameEn,
+          nameAr: role.nameAr,
+          isSystem: true,
+        },
       });
       roleIdByKey.set(role.key, row.id);
     }
@@ -233,7 +239,14 @@ async function seedFixtures(): Promise<void> {
         },
       });
       await tx.user.create({
-        data: { id: generateId(), companyId, email: admin.email, passwordHash, roleId: adminRoleId, status: 'active' },
+        data: {
+          id: generateId(),
+          companyId,
+          email: admin.email,
+          passwordHash,
+          roleId: adminRoleId,
+          status: 'active',
+        },
       });
     });
   }
@@ -244,7 +257,11 @@ beforeAll(async () => {
     paymobCalls.push({ url, body: JSON.parse(init.body) as Record<string, unknown> });
     if (paymobFails) return { ok: false, status: 500, json: async () => ({}) };
     const n = String(paymobCalls.length);
-    return { ok: true, status: 200, json: async () => ({ id: `cs_test_${n}`, url: `https://checkout.xpay.test/c/cs_test_${n}` }) };
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ id: `cs_test_${n}`, url: `https://checkout.xpay.test/c/cs_test_${n}` }),
+    };
   });
   pglite = new PGlite();
   await pglite.exec(allMigrationsSql());
@@ -313,14 +330,14 @@ afterAll(async () => {
   await pglite.close();
 });
 
-
-
-
 // ---------------------------------------------------------------------------
 
 const ADV_MONTHLY_2_USERS = 149_800;
 
-function deliver(event: Record<string, unknown>, opts: { secret?: string; t?: number; tamper?: boolean } = {}): request.Test {
+function deliver(
+  event: Record<string, unknown>,
+  opts: { secret?: string; t?: number; tamper?: boolean } = {},
+): request.Test {
   const raw = JSON.stringify(event);
   const t = opts.t ?? Math.floor(Date.now() / 1000);
   const sig = signPayload(raw, t, opts.secret ?? WHSEC);
@@ -331,10 +348,27 @@ function deliver(event: Record<string, unknown>, opts: { secret?: string; t?: nu
     .send(opts.tamper ? raw.replace('149800', '100') : raw);
 }
 
-const completed = (session: string, paymentId: string, amount: number, extra: Record<string, unknown> = {}) => ({
+const completed = (
+  session: string,
+  paymentId: string,
+  amount: number,
+  extra: Record<string, unknown> = {},
+) => ({
   id: `evt_${session}_${String(amount)}`,
   type: 'checkout.session.completed',
-  data: { object: { id: session, object: 'checkout.session', status: 'complete', paymentStatus: 'paid', amountTotal: amount, currency: 'EGP', metadata: { payment_id: paymentId }, paymentIntent: { id: 'pi_test_1' }, ...extra } },
+  data: {
+    object: {
+      id: session,
+      object: 'checkout.session',
+      status: 'complete',
+      paymentStatus: 'paid',
+      amountTotal: amount,
+      currency: 'EGP',
+      metadata: { payment_id: paymentId },
+      paymentIntent: { id: 'pi_test_1' },
+      ...extra,
+    },
+  },
 });
 
 describe('billing via XPay', () => {
@@ -344,7 +378,9 @@ describe('billing via XPay', () => {
   it('creates a hosted session for the exact amount, with our ids in metadata', async () => {
     const summary = await (await api(ADMIN)).get('/billing');
     expect(summary.body.data).toMatchObject({ online_payment: true, provider: 'xpay' });
-    const res = await (await api(ADMIN)).post('/billing/checkout').send({ plan_id: ADVANCED, period: 'monthly' });
+    const res = await (await api(ADMIN))
+      .post('/billing/checkout')
+      .send({ plan_id: ADVANCED, period: 'monthly' });
     expect(res.status).toBe(200);
     paymentId = res.body.data.payment_id as string;
     session = 'cs_test_1';
@@ -355,9 +391,16 @@ describe('billing via XPay', () => {
       uiMode: 'hosted',
       lineItems: [{ priceData: { unitAmount: ADV_MONTHLY_2_USERS, currency: 'EGP' }, quantity: 1 }],
       metadata: { payment_id: paymentId, company_id: CAFE },
-      afterCompletion: { type: 'redirect', redirect: { url: `http://localhost:3000/ar/admin/settings/billing/return?payment=${paymentId}` } },
+      afterCompletion: {
+        type: 'redirect',
+        redirect: {
+          url: `http://localhost:3000/ar/admin/settings/billing/return?payment=${paymentId}`,
+        },
+      },
     });
-    expect((await (await api(ADMIN)).get(`/billing/payments/${paymentId}`)).body.data).toMatchObject({ status: 'pending', method: 'xpay' });
+    expect(
+      (await (await api(ADMIN)).get(`/billing/payments/${paymentId}`)).body.data,
+    ).toMatchObject({ status: 'pending', method: 'xpay' });
   });
 
   it('refuses a wrong key, a stale timestamp, tampered bytes and a missing header', async () => {
@@ -365,36 +408,77 @@ describe('billing via XPay', () => {
     expect((await deliver(event, { secret: 'whsec_wrong' })).status).toBe(400);
     expect((await deliver(event, { t: Math.floor(Date.now() / 1000) - 600 })).status).toBe(400);
     expect((await deliver(event, { tamper: true })).status).toBe(400);
-    expect((await request(server()).post(`/${API_PREFIX}/billing/xpay/webhook`).send(event)).status).toBe(400);
-    expect((await (await api(ADMIN)).get(`/billing/payments/${paymentId}`)).body.data.status).toBe('pending');
+    expect(
+      (await request(server()).post(`/${API_PREFIX}/billing/xpay/webhook`).send(event)).status,
+    ).toBe(400);
+    expect((await (await api(ADMIN)).get(`/billing/payments/${paymentId}`)).body.data.status).toBe(
+      'pending',
+    );
   });
 
   it('ignores an event for another session or an unpaid completion', async () => {
-    expect((await deliver(completed('cs_test_other', paymentId, ADV_MONTHLY_2_USERS))).body.result).toBe('ignored');
-    expect((await deliver(completed(session, paymentId, ADV_MONTHLY_2_USERS, { paymentStatus: 'unpaid' }))).body.result).toBe('ignored');
+    expect(
+      (await deliver(completed('cs_test_other', paymentId, ADV_MONTHLY_2_USERS))).body.result,
+    ).toBe('ignored');
+    expect(
+      (
+        await deliver(
+          completed(session, paymentId, ADV_MONTHLY_2_USERS, { paymentStatus: 'unpaid' }),
+        )
+      ).body.result,
+    ).toBe('ignored');
   });
 
   it('applies a paid completion once and opens the activity modules', async () => {
     const event = completed(session, paymentId, ADV_MONTHLY_2_USERS);
     expect((await deliver(event)).body).toEqual({ received: true, result: 'applied' });
-    expect((await (await api(ADMIN)).get(`/billing/payments/${paymentId}`)).body.data).toMatchObject({ status: 'paid', method: 'xpay' });
-    expect((await (await api(ADMIN)).get('/billing/status')).body.data).toMatchObject({ state: 'active', plan_id: ADVANCED });
+    expect(
+      (await (await api(ADMIN)).get(`/billing/payments/${paymentId}`)).body.data,
+    ).toMatchObject({ status: 'paid', method: 'xpay' });
+    expect((await (await api(ADMIN)).get('/billing/status')).body.data).toMatchObject({
+      state: 'active',
+      plan_id: ADVANCED,
+    });
     expect((await deliver(event)).body.result).toBe('ignored');
-    const row = await withTenant(prisma, CAFE, (tx) => tx.subscriptionPayment.findUnique({ where: { id: paymentId } }));
+    const row = await withTenant(prisma, CAFE, (tx) =>
+      tx.subscriptionPayment.findUnique({ where: { id: paymentId } }),
+    );
     expect(row?.xpayPaymentIntentId).toBe('pi_test_1');
   });
 
   it('fails a payment whose amount does not match, and cancels an expired one', async () => {
-    const a = await (await api(ADMIN)).post('/billing/checkout').send({ plan_id: STANDARD, period: 'monthly' });
-    expect((await deliver(completed('cs_test_2', a.body.data.payment_id as string, 100))).body.result).toBe('applied');
-    expect((await (await api(ADMIN)).get(`/billing/payments/${a.body.data.payment_id as string}`)).body.data.status).toBe('failed');
-    const b = await (await api(ADMIN)).post('/billing/checkout').send({ plan_id: STANDARD, period: 'monthly' });
-    const expired = { id: 'evt_exp', type: 'checkout.session.expired', data: { object: { id: 'cs_test_3', metadata: { payment_id: b.body.data.payment_id } } } };
+    const a = await (await api(ADMIN))
+      .post('/billing/checkout')
+      .send({ plan_id: STANDARD, period: 'monthly' });
+    expect(
+      (await deliver(completed('cs_test_2', a.body.data.payment_id as string, 100))).body.result,
+    ).toBe('applied');
+    expect(
+      (await (await api(ADMIN)).get(`/billing/payments/${a.body.data.payment_id as string}`)).body
+        .data.status,
+    ).toBe('failed');
+    const b = await (await api(ADMIN))
+      .post('/billing/checkout')
+      .send({ plan_id: STANDARD, period: 'monthly' });
+    const expired = {
+      id: 'evt_exp',
+      type: 'checkout.session.expired',
+      data: { object: { id: 'cs_test_3', metadata: { payment_id: b.body.data.payment_id } } },
+    };
     expect((await deliver(expired)).body.result).toBe('applied');
-    expect((await (await api(ADMIN)).get(`/billing/payments/${b.body.data.payment_id as string}`)).body.data.status).toBe('canceled');
+    expect(
+      (await (await api(ADMIN)).get(`/billing/payments/${b.body.data.payment_id as string}`)).body
+        .data.status,
+    ).toBe('canceled');
   });
 
   it('keeps the Paymob callback closed when Paymob is not configured', async () => {
-    expect((await request(server()).post(`/${API_PREFIX}/billing/paymob/webhook?hmac=00`).send({ obj: {} })).status).toBe(404);
+    expect(
+      (
+        await request(server())
+          .post(`/${API_PREFIX}/billing/paymob/webhook?hmac=00`)
+          .send({ obj: {} })
+      ).status,
+    ).toBe(404);
   });
 });

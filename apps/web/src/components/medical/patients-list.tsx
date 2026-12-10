@@ -18,7 +18,13 @@ import type { Surface } from './medical-parts';
 import { PatientDialog } from './patient-dialog';
 
 /** `/admin/patients` and `/app/patients` — the patients this person may open, and nobody else. */
-export function PatientsList({ locale, surface }: { readonly locale: Locale; readonly surface: Surface }): React.JSX.Element {
+export function PatientsList({
+  locale,
+  surface,
+}: {
+  readonly locale: Locale;
+  readonly surface: Surface;
+}): React.JSX.Element {
   const t = createTranslator(locale);
   const router = useRouter();
   const loadMe = useCallback((signal: AbortSignal) => loadMedicalMe(locale, signal), [locale]);
@@ -45,7 +51,9 @@ export function PatientsList({ locale, surface }: { readonly locale: Locale; rea
   const canView = access?.enabled === true && access.permissions['patients.view'] !== undefined;
   const loadList = useCallback(
     (signal: AbortSignal) =>
-      canView ? listPatients(locale, { q: query, mine, archived, page }, signal) : Promise.resolve(null),
+      canView
+        ? listPatients(locale, { q: query, mine, archived, page }, signal)
+        : Promise.resolve(null),
     [canView, locale, query, mine, archived, page],
   );
   const patients = useResource(loadList);
@@ -61,7 +69,12 @@ export function PatientsList({ locale, surface }: { readonly locale: Locale; rea
   const base = medicalBase(locale, surface);
   const title = t('medical.patients');
 
-  if (me.state.status === 'loading') return <MedicalPage t={t} crumbs={[{ label: title }]} title={title}><LoadingState t={t} rows={6} /></MedicalPage>;
+  if (me.state.status === 'loading')
+    return (
+      <MedicalPage t={t} crumbs={[{ label: title }]} title={title}>
+        <LoadingState t={t} rows={6} />
+      </MedicalPage>
+    );
   if (me.state.status === 'error') {
     return (
       <MedicalPage t={t} crumbs={[{ label: title }]} title={title}>
@@ -105,11 +118,27 @@ export function PatientsList({ locale, surface }: { readonly locale: Locale; rea
         </div>
         <div className="medical-toggles" role="group" aria-label={t('medical.filters')}>
           {!assignedOnly && access.employee_id ? (
-            <button type="button" className="medical-chip" aria-pressed={mine} onClick={() => { setMine(!mine); setPage(1); }}>
+            <button
+              type="button"
+              className="medical-chip"
+              aria-pressed={mine}
+              onClick={() => {
+                setMine(!mine);
+                setPage(1);
+              }}
+            >
               {t('medical.my_patients')}
             </button>
           ) : null}
-          <button type="button" className="medical-chip" aria-pressed={archived} onClick={() => { setArchived(!archived); setPage(1); }}>
+          <button
+            type="button"
+            className="medical-chip"
+            aria-pressed={archived}
+            onClick={() => {
+              setArchived(!archived);
+              setPage(1);
+            }}
+          >
             {t('medical.archived')}
           </button>
         </div>
@@ -126,7 +155,13 @@ export function PatientsList({ locale, surface }: { readonly locale: Locale; rea
       ) : !result || result.items.length === 0 ? (
         <EmptyState
           title={t(filtered ? 'medical.filtered_empty_title' : 'medical.empty_title')}
-          description={t(filtered ? 'medical.filtered_empty_help' : assignedOnly ? 'medical.empty_assigned_help' : 'medical.empty_help')}
+          description={t(
+            filtered
+              ? 'medical.filtered_empty_help'
+              : assignedOnly
+                ? 'medical.empty_assigned_help'
+                : 'medical.empty_help',
+          )}
           action={filtered ? null : (add ?? null)}
         />
       ) : (
@@ -146,13 +181,19 @@ export function PatientsList({ locale, surface }: { readonly locale: Locale; rea
                 return [
                   <Cell key="name" label={t('medical.column.patient')}>
                     <Link className="person" href={`${base}/patients/${row.id}`}>
-                      <span className="avatar" aria-hidden="true">{row.full_name.trim().slice(0, 1)}</span>
+                      <span className="avatar" aria-hidden="true">
+                        {row.full_name.trim().slice(0, 1)}
+                      </span>
                       <span>{row.full_name}</span>
-                      {row.archived ? <Badge tone="cancelled">{t('medical.archived_badge')}</Badge> : null}
+                      {row.archived ? (
+                        <Badge tone="cancelled">{t('medical.archived_badge')}</Badge>
+                      ) : null}
                     </Link>
                   </Cell>,
                   <Cell key="file" label={t('medical.column.file')}>
-                    <span data-card="secondary"><Ltr>{row.file_number}</Ltr></span>
+                    <span data-card="secondary">
+                      <Ltr>{row.file_number}</Ltr>
+                    </span>
                   </Cell>,
                   <Cell key="age" label={t('medical.column.age')}>
                     {age === null ? '—' : t('medical.years', { count: String(age) })}
@@ -164,7 +205,9 @@ export function PatientsList({ locale, surface }: { readonly locale: Locale; rea
                     {row.primary_doctor?.name ?? t('medical.unassigned')}
                   </Cell>,
                   <Cell key="visit" label={t('medical.column.last_visit')}>
-                    <span data-card="secondary">{row.last_visit_at ? when(row.last_visit_at, locale) : '—'}</span>
+                    <span data-card="secondary">
+                      {row.last_visit_at ? when(row.last_visit_at, locale) : '—'}
+                    </span>
                   </Cell>,
                 ];
               })}
@@ -172,11 +215,26 @@ export function PatientsList({ locale, surface }: { readonly locale: Locale; rea
           </Card>
           {result.meta.total_pages > 1 ? (
             <nav className="medical-pages" aria-label={t('medical.pages')}>
-              <Button variant="ghost" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => setPage(page - 1)}
+              >
                 {t('medical.previous')}
               </Button>
-              <span>{t('medical.page_of', { page: String(page), total: String(result.meta.total_pages) })}</span>
-              <Button variant="ghost" size="sm" disabled={page >= result.meta.total_pages} onClick={() => setPage(page + 1)}>
+              <span>
+                {t('medical.page_of', {
+                  page: String(page),
+                  total: String(result.meta.total_pages),
+                })}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={page >= result.meta.total_pages}
+                onClick={() => setPage(page + 1)}
+              >
                 {t('medical.next')}
               </Button>
             </nav>

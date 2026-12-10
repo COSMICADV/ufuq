@@ -77,6 +77,11 @@ jobs:
       # be proven on every commit is that Metro resolves the workspace packages
       # and bundles the app. Hermes bytecode is a release concern and is skipped
       # here, so the check runs on any CPU architecture.
+      # Metro reads the workspace packages' built output (`dist`), so build
+      # the packages the app depends on first.
+      - name: Build the workspace packages the app uses
+        run: pnpm --filter "@ufuq/mobile^..." run build
+
       - name: Bundle the Expo application
         run: pnpm --filter @ufuq/mobile run bundle:check
 

@@ -758,10 +758,26 @@ button.fin-row:hover {
   border: 3px solid #fff;
   transform: translate(-50%, -50%);
 }
-.photo-editor__handle--nw { left: 0; top: 0; cursor: nwse-resize; }
-.photo-editor__handle--ne { left: 100%; top: 0; cursor: nesw-resize; }
-.photo-editor__handle--sw { left: 0; top: 100%; cursor: nesw-resize; }
-.photo-editor__handle--se { left: 100%; top: 100%; cursor: nwse-resize; }
+.photo-editor__handle--nw {
+  left: 0;
+  top: 0;
+  cursor: nwse-resize;
+}
+.photo-editor__handle--ne {
+  left: 100%;
+  top: 0;
+  cursor: nesw-resize;
+}
+.photo-editor__handle--sw {
+  left: 0;
+  top: 100%;
+  cursor: nesw-resize;
+}
+.photo-editor__handle--se {
+  left: 100%;
+  top: 100%;
+  cursor: nwse-resize;
+}
 .photo-editor__loading {
   inline-size: 100%;
   block-size: 320px;

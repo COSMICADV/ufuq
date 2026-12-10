@@ -46,7 +46,9 @@ export function BillingLock({
   readonly status: BillingStatus;
 }): React.JSX.Element {
   const t = createTranslator(locale);
-  const date = status.due_at ? formatDate(new Date(status.due_at), { locale, timeZone: status.timezone }) : '';
+  const date = status.due_at
+    ? formatDate(new Date(status.due_at), { locale, timeZone: status.timezone })
+    : '';
   return (
     <section className="billing-lock" aria-labelledby="billing-lock-title">
       <span className="billing-lock__icon">

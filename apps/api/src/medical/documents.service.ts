@@ -19,12 +19,27 @@ import { AppException } from '../common/app-exception.js';
 import { ERROR_CODES } from '../common/errors.js';
 import { PRISMA_CLIENT } from '../common/db.tokens.js';
 import type { RequestOrigin } from '../common/request-context.js';
-import { fieldError, notFound, TenantScopedService } from '../company-structure/tenant-scoped.service.js';
+import {
+  fieldError,
+  notFound,
+  TenantScopedService,
+} from '../company-structure/tenant-scoped.service.js';
 
 import { reachablePatient, reaches, requireGrant, resolveAccess } from './medical-access.js';
 import type { MedicalAccess } from './medical-access.js';
-import type { CategoryDto, CreateDocumentDto, UpdateCategoryDto, UpdateDocumentDto } from './documents.dto.js';
-import { DEFAULT_CATEGORIES, defaultKind, DOCUMENT_KINDS, MAX_CUSTOM_CATEGORIES, VIEW_PERMISSION } from './document-rules.js';
+import type {
+  CategoryDto,
+  CreateDocumentDto,
+  UpdateCategoryDto,
+  UpdateDocumentDto,
+} from './documents.dto.js';
+import {
+  DEFAULT_CATEGORIES,
+  defaultKind,
+  DOCUMENT_KINDS,
+  MAX_CUSTOM_CATEGORIES,
+  VIEW_PERMISSION,
+} from './document-rules.js';
 import type { DocumentKind } from './document-rules.js';
 
 export interface CategoryPayload {
@@ -87,7 +102,11 @@ function forbidden(): AppException {
 }
 
 function kindOf(row: Pick<DocumentRow, 'categoryKey' | 'customCategory'>): DocumentKind {
-  return (row.categoryKey ? defaultKind(row.categoryKey) : (row.customCategory?.kind as DocumentKind | undefined)) ?? 'document';
+  return (
+    (row.categoryKey
+      ? defaultKind(row.categoryKey)
+      : (row.customCategory?.kind as DocumentKind | undefined)) ?? 'document'
+  );
 }
 
 function dateOnly(value: Date | null): string | null {
@@ -114,7 +133,14 @@ export class DocumentsService extends TenantScopedService {
       if (access.grants.size === 0) throw forbidden();
       const custom = await tx.medicalDocumentCategory.findMany({ orderBy: { createdAt: 'asc' } });
       return [
-        ...DEFAULT_CATEGORIES.map((c) => ({ id: c.key, custom: false, kind: c.kind, name_ar: null, name_en: null, archived: false })),
+        ...DEFAULT_CATEGORIES.map((c) => ({
+          id: c.key,
+          custom: false,
+          kind: c.kind,
+          name_ar: null,
+          name_en: null,
+          archived: false,
+        })),
         ...custom.map((c) => ({
           id: c.id,
           custom: true,
@@ -127,20 +153,52 @@ export class DocumentsService extends TenantScopedService {
     });
   }
 
-  createCategory(ctx: AuthContext, dto: CategoryDto, origin: RequestOrigin): Promise<CategoryPayload> {
+  createCategory(
+    ctx: AuthContext,
+    dto: CategoryDto,
+    origin: RequestOrigin,
+  ): Promise<CategoryPayload> {
     return this.tenant(ctx, async (tx) => {
       const access = await resolveAccess(tx, ctx);
       requireGrant(access, 'categories.manage');
-      if ((await tx.medicalDocumentCategory.count()) >= MAX_CUSTOM_CATEGORIES) throw fieldError({ name_en: ['too_large'] });
+      if ((await tx.medicalDocumentCategory.count()) >= MAX_CUSTOM_CATEGORIES)
+        throw fieldError({ name_en: ['too_large'] });
       const row = await tx.medicalDocumentCategory.create({
-        data: { id: generateId(), companyId: ctx.companyId, nameAr: dto.name_ar, nameEn: dto.name_en, kind: dto.kind, createdBy: ctx.userId },
+        data: {
+          id: generateId(),
+          companyId: ctx.companyId,
+          nameAr: dto.name_ar,
+          nameEn: dto.name_en,
+          kind: dto.kind,
+          createdBy: ctx.userId,
+        },
       });
-      await this.record(tx, ctx, origin, 'MEDICAL_CATEGORY_CHANGED', 'medical_document_category', row.id, { created: true, kind: dto.kind });
-      return { id: row.id, custom: true, kind: dto.kind, name_ar: row.nameAr, name_en: row.nameEn, archived: false };
+      await this.record(
+        tx,
+        ctx,
+        origin,
+        'MEDICAL_CATEGORY_CHANGED',
+        'medical_document_category',
+        row.id,
+        { created: true, kind: dto.kind },
+      );
+      return {
+        id: row.id,
+        custom: true,
+        kind: dto.kind,
+        name_ar: row.nameAr,
+        name_en: row.nameEn,
+        archived: false,
+      };
     });
   }
 
-  updateCategory(ctx: AuthContext, id: string, dto: UpdateCategoryDto, origin: RequestOrigin): Promise<CategoryPayload> {
+  updateCategory(
+    ctx: AuthContext,
+    id: string,
+    dto: UpdateCategoryDto,
+    origin: RequestOrigin,
+  ): Promise<CategoryPayload> {
     return this.tenant(ctx, async (tx) => {
       const access = await resolveAccess(tx, ctx);
       requireGrant(access, 'categories.manage');
@@ -155,9 +213,17 @@ export class DocumentsService extends TenantScopedService {
           ...(dto.archived !== undefined ? { archivedAt: dto.archived ? new Date() : null } : {}),
         },
       });
-      await this.record(tx, ctx, origin, 'MEDICAL_CATEGORY_CHANGED', 'medical_document_category', id, {
-        fields: Object.keys(dto),
-      });
+      await this.record(
+        tx,
+        ctx,
+        origin,
+        'MEDICAL_CATEGORY_CHANGED',
+        'medical_document_category',
+        id,
+        {
+          fields: Object.keys(dto),
+        },
+      );
       return {
         id: row.id,
         custom: true,
@@ -173,7 +239,11 @@ export class DocumentsService extends TenantScopedService {
   // Documents
   // -------------------------------------------------------------------------
 
-  list(ctx: AuthContext, patientId: string, filter: { kind?: DocumentKind; archived: boolean }): Promise<DocumentListPayload> {
+  list(
+    ctx: AuthContext,
+    patientId: string,
+    filter: { kind?: DocumentKind; archived: boolean },
+  ): Promise<DocumentListPayload> {
     return this.tenant(ctx, async (tx) => {
       const access = await resolveAccess(tx, ctx);
       if (!access.enabled) throw notFound();
@@ -188,7 +258,11 @@ export class DocumentsService extends TenantScopedService {
           deletedAt: null,
           archivedAt: filter.archived ? { not: null } : null,
           OR: [
-            { categoryKey: { in: DEFAULT_CATEGORIES.filter((c) => wanted.includes(c.kind)).map((c) => c.key) } },
+            {
+              categoryKey: {
+                in: DEFAULT_CATEGORIES.filter((c) => wanted.includes(c.kind)).map((c) => c.key),
+              },
+            },
             { customCategory: { kind: { in: [...wanted] } } },
           ],
         },
@@ -209,14 +283,23 @@ export class DocumentsService extends TenantScopedService {
     });
   }
 
-  create(ctx: AuthContext, patientId: string, dto: CreateDocumentDto, origin: RequestOrigin): Promise<DocumentPayload> {
+  create(
+    ctx: AuthContext,
+    patientId: string,
+    dto: CreateDocumentDto,
+    origin: RequestOrigin,
+  ): Promise<DocumentPayload> {
     return this.tenant(ctx, async (tx) => {
       const access = await resolveAccess(tx, ctx);
       const scope = requireGrant(access, 'documents.upload');
       const patient = await reachablePatient(tx, access, scope, patientId);
-      const full = await tx.patient.findUniqueOrThrow({ where: { id: patientId }, select: { fileNumber: true } });
+      const full = await tx.patient.findUniqueOrThrow({
+        where: { id: patientId },
+        select: { fileNumber: true },
+      });
       // The number on the uploader's screen must be this patient's.
-      if (full.fileNumber !== dto.patient_file_number) throw fieldError({ patient_file_number: ['mismatch'] });
+      if (full.fileNumber !== dto.patient_file_number)
+        throw fieldError({ patient_file_number: ['mismatch'] });
       if (patient.archivedAt) throw fieldError({ patient: ['not_active'] });
       const category = await this.category(tx, dto.category_key, dto.custom_category_id, true);
       if (dto.visit_id) await this.requireVisit(tx, dto.visit_id, patientId);
@@ -247,7 +330,12 @@ export class DocumentsService extends TenantScopedService {
     });
   }
 
-  update(ctx: AuthContext, id: string, dto: UpdateDocumentDto, origin: RequestOrigin): Promise<DocumentPayload> {
+  update(
+    ctx: AuthContext,
+    id: string,
+    dto: UpdateDocumentDto,
+    origin: RequestOrigin,
+  ): Promise<DocumentPayload> {
     return this.tenant(ctx, async (tx) => {
       const access = await resolveAccess(tx, ctx);
       const current = await this.visible(tx, access, id);
@@ -282,16 +370,27 @@ export class DocumentsService extends TenantScopedService {
         data.visitId = dto.visit_id;
         changed.push('visit_id');
       }
-      const row = await tx.medicalDocument.update({ where: { id }, data, include: DOCUMENT_INCLUDE });
+      const row = await tx.medicalDocument.update({
+        where: { id },
+        data,
+        include: DOCUMENT_INCLUDE,
+      });
       if (changed.length > 0) {
-        await this.record(tx, ctx, origin, 'MEDICAL_DOCUMENT_UPDATED', 'medical_document', id, { fields: changed });
+        await this.record(tx, ctx, origin, 'MEDICAL_DOCUMENT_UPDATED', 'medical_document', id, {
+          fields: changed,
+        });
       }
       const [payload] = await this.payloads(tx, access, [row]);
       return payload as DocumentPayload;
     });
   }
 
-  setArchived(ctx: AuthContext, id: string, archived: boolean, origin: RequestOrigin): Promise<DocumentPayload> {
+  setArchived(
+    ctx: AuthContext,
+    id: string,
+    archived: boolean,
+    origin: RequestOrigin,
+  ): Promise<DocumentPayload> {
     return this.tenant(ctx, async (tx) => {
       const access = await resolveAccess(tx, ctx);
       const current = await this.visible(tx, access, id);
@@ -303,7 +402,9 @@ export class DocumentsService extends TenantScopedService {
           data: { archivedAt: archived ? new Date() : null, updatedBy: ctx.userId },
           include: DOCUMENT_INCLUDE,
         });
-        await this.record(tx, ctx, origin, 'MEDICAL_DOCUMENT_ARCHIVED', 'medical_document', id, { archived });
+        await this.record(tx, ctx, origin, 'MEDICAL_DOCUMENT_ARCHIVED', 'medical_document', id, {
+          archived,
+        });
       }
       const [payload] = await this.payloads(tx, access, [row]);
       return payload as DocumentPayload;
@@ -316,8 +417,13 @@ export class DocumentsService extends TenantScopedService {
       const access = await resolveAccess(tx, ctx);
       const current = await this.visible(tx, access, id);
       if (!(await reaches(tx, access, 'documents.delete', current.patientId))) throw forbidden();
-      await tx.medicalDocument.update({ where: { id }, data: { deletedAt: new Date(), updatedBy: ctx.userId } });
-      const pages = await tx.attachment.count({ where: { relatedType: 'medical_document', relatedId: id, deletedAt: null } });
+      await tx.medicalDocument.update({
+        where: { id },
+        data: { deletedAt: new Date(), updatedBy: ctx.userId },
+      });
+      const pages = await tx.attachment.count({
+        where: { relatedType: 'medical_document', relatedId: id, deletedAt: null },
+      });
       await this.record(tx, ctx, origin, 'MEDICAL_DOCUMENT_DELETED', 'medical_document', id, {
         patient_id: current.patientId,
         pages,
@@ -327,22 +433,34 @@ export class DocumentsService extends TenantScopedService {
 
   // -------------------------------------------------------------------------
 
-  private async anyReach(tx: TenantClient, access: MedicalAccess, patientId: string): Promise<void> {
+  private async anyReach(
+    tx: TenantClient,
+    access: MedicalAccess,
+    patientId: string,
+  ): Promise<void> {
     const keys = ['documents.view', 'labs.view', 'imaging.view', 'documents.upload'] as const;
     for (const key of keys) if (await reaches(tx, access, key, patientId)) return;
     // Never confirm the patient exists to someone with no document access to them.
     throw notFound();
   }
 
-  private async visibleKinds(tx: TenantClient, access: MedicalAccess, patientId: string): Promise<DocumentKind[]> {
+  private async visibleKinds(
+    tx: TenantClient,
+    access: MedicalAccess,
+    patientId: string,
+  ): Promise<DocumentKind[]> {
     const out: DocumentKind[] = [];
-    for (const kind of DOCUMENT_KINDS) if (await reaches(tx, access, VIEW_PERMISSION[kind], patientId)) out.push(kind);
+    for (const kind of DOCUMENT_KINDS)
+      if (await reaches(tx, access, VIEW_PERMISSION[kind], patientId)) out.push(kind);
     return out;
   }
 
   private async visible(tx: TenantClient, access: MedicalAccess, id: string): Promise<DocumentRow> {
     if (!access.enabled) throw notFound();
-    const row = await tx.medicalDocument.findFirst({ where: { id, deletedAt: null }, include: DOCUMENT_INCLUDE });
+    const row = await tx.medicalDocument.findFirst({
+      where: { id, deletedAt: null },
+      include: DOCUMENT_INCLUDE,
+    });
     if (!row) throw notFound();
     if (!(await reaches(tx, access, VIEW_PERMISSION[kindOf(row)], row.patientId))) throw notFound();
     return row;
@@ -354,7 +472,8 @@ export class DocumentsService extends TenantScopedService {
     customId: string | undefined,
     activeOnly: boolean,
   ): Promise<{ key: string | null; customId: string | null; kind: DocumentKind }> {
-    if ((key === undefined) === (customId === undefined)) throw fieldError({ category_key: ['required'] });
+    if ((key === undefined) === (customId === undefined))
+      throw fieldError({ category_key: ['required'] });
     if (key !== undefined) {
       const kind = defaultKind(key);
       if (!kind) throw fieldError({ category_key: ['invalid'] });
@@ -368,14 +487,25 @@ export class DocumentsService extends TenantScopedService {
   }
 
   private async requireVisit(tx: TenantClient, visitId: string, patientId: string): Promise<void> {
-    const visit = await tx.medicalVisit.findFirst({ where: { id: visitId, patientId }, select: { id: true } });
+    const visit = await tx.medicalVisit.findFirst({
+      where: { id: visitId, patientId },
+      select: { id: true },
+    });
     if (!visit) throw fieldError({ visit_id: ['not_found'] });
   }
 
-  private async payloads(tx: TenantClient, access: MedicalAccess, rows: readonly DocumentRow[]): Promise<DocumentPayload[]> {
+  private async payloads(
+    tx: TenantClient,
+    access: MedicalAccess,
+    rows: readonly DocumentRow[],
+  ): Promise<DocumentPayload[]> {
     if (rows.length === 0) return [];
     const pages = await tx.attachment.findMany({
-      where: { relatedType: 'medical_document', relatedId: { in: rows.map((r) => r.id) }, deletedAt: null },
+      where: {
+        relatedType: 'medical_document',
+        relatedId: { in: rows.map((r) => r.id) },
+        deletedAt: null,
+      },
       select: { id: true, relatedId: true, mimeType: true, sizeBytes: true, createdAt: true },
       orderBy: { createdAt: 'asc' },
     });
@@ -395,7 +525,14 @@ export class DocumentsService extends TenantScopedService {
         patient_id: row.patientId,
         visit: row.visit ? { id: row.visit.id, visit_at: row.visit.visitAt.toISOString() } : null,
         category: row.categoryKey
-          ? { id: row.categoryKey, custom: false, kind: kindOf(row), name_ar: null, name_en: null, archived: false }
+          ? {
+              id: row.categoryKey,
+              custom: false,
+              kind: kindOf(row),
+              name_ar: null,
+              name_en: null,
+              archived: false,
+            }
           : {
               id: row.customCategoryId as string,
               custom: true,
@@ -411,8 +548,15 @@ export class DocumentsService extends TenantScopedService {
         archived: row.archivedAt !== null,
         pages: pages
           .filter((p) => p.relatedId === row.id)
-          .map((p) => ({ id: p.id, mime_type: p.mimeType, size_bytes: p.sizeBytes, created_at: p.createdAt.toISOString() })),
-        created_by: employee ? `${employee.firstName} ${employee.lastName}`.trim() : row.creator.email,
+          .map((p) => ({
+            id: p.id,
+            mime_type: p.mimeType,
+            size_bytes: p.sizeBytes,
+            created_at: p.createdAt.toISOString(),
+          })),
+        created_by: employee
+          ? `${employee.firstName} ${employee.lastName}`.trim()
+          : row.creator.email,
         created_at: row.createdAt.toISOString(),
         updated_at: row.updatedAt.toISOString(),
         can: can.get(row.patientId) as DocumentPayload['can'],
@@ -424,7 +568,12 @@ export class DocumentsService extends TenantScopedService {
     tx: TenantClient,
     ctx: AuthContext,
     origin: RequestOrigin,
-    action: 'MEDICAL_DOCUMENT_CREATED' | 'MEDICAL_DOCUMENT_UPDATED' | 'MEDICAL_DOCUMENT_ARCHIVED' | 'MEDICAL_DOCUMENT_DELETED' | 'MEDICAL_CATEGORY_CHANGED',
+    action:
+      | 'MEDICAL_DOCUMENT_CREATED'
+      | 'MEDICAL_DOCUMENT_UPDATED'
+      | 'MEDICAL_DOCUMENT_ARCHIVED'
+      | 'MEDICAL_DOCUMENT_DELETED'
+      | 'MEDICAL_CATEGORY_CHANGED',
     entityType: string,
     entityId: string,
     newValues: Prisma.InputJsonObject,

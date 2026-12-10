@@ -125,7 +125,6 @@ function week(): unknown[] {
   );
 }
 
-
 function server(): Parameters<typeof request>[0] {
   return app.getHttpServer() as Parameters<typeof request>[0];
 }
@@ -211,7 +210,14 @@ async function seedFixtures(): Promise<void> {
     }
     for (const role of SYSTEM_ROLES) {
       const row = await tx.role.create({
-        data: { id: generateId(), companyId: null, key: role.key, nameEn: role.nameEn, nameAr: role.nameAr, isSystem: true },
+        data: {
+          id: generateId(),
+          companyId: null,
+          key: role.key,
+          nameEn: role.nameEn,
+          nameAr: role.nameAr,
+          isSystem: true,
+        },
       });
       roleIdByKey.set(role.key, row.id);
     }
@@ -243,7 +249,14 @@ async function seedFixtures(): Promise<void> {
         },
       });
       await tx.user.create({
-        data: { id: generateId(), companyId, email: admin.email, passwordHash, roleId: adminRoleId, status: 'active' },
+        data: {
+          id: generateId(),
+          companyId,
+          email: admin.email,
+          passwordHash,
+          roleId: adminRoleId,
+          status: 'active',
+        },
       });
     });
   }
@@ -256,7 +269,11 @@ beforeAll(async () => {
     return {
       ok: true,
       status: 201,
-      json: async () => ({ id: `pi_test_${String(paymobCalls.length)}`, client_secret: `cs_${String(paymobCalls.length)}`, intention_order_id: 9000 + paymobCalls.length }),
+      json: async () => ({
+        id: `pi_test_${String(paymobCalls.length)}`,
+        client_secret: `cs_${String(paymobCalls.length)}`,
+        intention_order_id: 9000 + paymobCalls.length,
+      }),
     };
   });
   pglite = new PGlite();
@@ -325,14 +342,16 @@ afterAll(async () => {
   await pglite.close();
 });
 
-
-
 // ---------------------------------------------------------------------------
 
 const owner = (method: 'get' | 'post', path: string): request.Test =>
   request(server())[method](`/${API_PREFIX}/owner/billing${path}`).set('x-owner-key', OWNER_KEY);
 
-function transaction(reference: string, amountCents: number, overrides: Record<string, unknown> = {}): Record<string, unknown> {
+function transaction(
+  reference: string,
+  amountCents: number,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
   return {
     id: 700000 + Math.floor(Math.random() * 100000),
     pending: false,
@@ -356,7 +375,10 @@ function transaction(reference: string, amountCents: number, overrides: Record<s
   };
 }
 
-function callback(obj: Record<string, unknown>, hmac = signTransaction(obj, HMAC_SECRET)): request.Test {
+function callback(
+  obj: Record<string, unknown>,
+  hmac = signTransaction(obj, HMAC_SECRET),
+): request.Test {
   return request(server())
     .post(`/${API_PREFIX}/billing/paymob/webhook?hmac=${hmac}`)
     .send({ type: 'TRANSACTION', obj });
@@ -376,8 +398,18 @@ describe('billing — a company the owner has not billed', () => {
     expect(res.body.data.active_users).toBe(2);
     expect(res.body.data.online_payment).toBe(true);
     const byId = new Map((res.body.data.plans as { id: string }[]).map((p) => [p.id, p]));
-    expect(byId.get(STANDARD)).toMatchObject({ monthly_price: '399.00', yearly_price: '299.00', charge_monthly: '798.00', charge_yearly: '7176.00', features: ['hr'] });
-    expect(byId.get(ADVANCED)).toMatchObject({ charge_monthly: '1498.00', is_default: true, features: ['hr', 'industry'] });
+    expect(byId.get(STANDARD)).toMatchObject({
+      monthly_price: '399.00',
+      yearly_price: '299.00',
+      charge_monthly: '798.00',
+      charge_yearly: '7176.00',
+      features: ['hr'],
+    });
+    expect(byId.get(ADVANCED)).toMatchObject({
+      charge_monthly: '1498.00',
+      is_default: true,
+      features: ['hr', 'industry'],
+    });
     expect(byId.get(FREE)).toMatchObject({ free: true, max_users: 3 });
   });
 
@@ -385,7 +417,10 @@ describe('billing — a company the owner has not billed', () => {
     const employee = await api(CASHIER);
     expect((await employee.get('/billing/status')).body.data.can_manage).toBe(false);
     expect((await employee.get('/billing')).status).toBe(403);
-    expect((await employee.post('/billing/checkout').send({ plan_id: STANDARD, period: 'monthly' })).status).toBe(403);
+    expect(
+      (await employee.post('/billing/checkout').send({ plan_id: STANDARD, period: 'monthly' }))
+        .status,
+    ).toBe(403);
   });
 });
 
@@ -395,9 +430,18 @@ describe('billing — the owner assigns a plan, the plan gates modules', () => {
   });
 
   it('puts the clinic on Standard with no trial: payment due, activity modules closed', async () => {
-    const res = await owner('post', `/subscriptions/${CAFE}`).send({ plan_id: STANDARD, trial_days: 0, grace_days: 7 });
+    const res = await owner('post', `/subscriptions/${CAFE}`).send({
+      plan_id: STANDARD,
+      trial_days: 0,
+      grace_days: 7,
+    });
     expect(res.status).toBe(200);
-    expect(res.body.data).toMatchObject({ billed: true, state: 'past_due', plan_id: STANDARD, features: ['hr'] });
+    expect(res.body.data).toMatchObject({
+      billed: true,
+      state: 'past_due',
+      plan_id: STANDARD,
+      features: ['hr'],
+    });
     const admin = await api(ADMIN);
     const medical = await admin.get('/medical/me');
     expect(medical.status).toBe(402);
@@ -405,7 +449,12 @@ describe('billing — the owner assigns a plan, the plan gates modules', () => {
     expect((await admin.get('/employees')).status).toBe(200);
     const list = await owner('get', '/subscriptions');
     const row = (list.body.data as { company_id: string }[]).find((r) => r.company_id === CAFE);
-    expect(row).toMatchObject({ plan_id: STANDARD, state: 'past_due', active_users: 2, charge_monthly: '798.00' });
+    expect(row).toMatchObject({
+      plan_id: STANDARD,
+      state: 'past_due',
+      active_users: 2,
+      charge_monthly: '798.00',
+    });
     // Another company stays unbilled.
     expect((await (await api(ADMIN_OTHER)).get('/billing/status')).body.data.billed).toBe(false);
   });
@@ -415,10 +464,14 @@ describe('billing — Paymob checkout and its signed callback', () => {
   let paymentId = '';
 
   it('creates a pending payment and a Paymob intention for the exact amount', async () => {
-    const res = await (await api(ADMIN)).post('/billing/checkout').send({ plan_id: ADVANCED, period: 'monthly' });
+    const res = await (await api(ADMIN))
+      .post('/billing/checkout')
+      .send({ plan_id: ADVANCED, period: 'monthly' });
     expect(res.status).toBe(200);
     paymentId = res.body.data.payment_id as string;
-    expect(res.body.data.checkout_url).toBe('https://accept.paymob.test/unifiedcheckout/?publicKey=egy_pk_test_key&clientSecret=cs_1');
+    expect(res.body.data.checkout_url).toBe(
+      'https://accept.paymob.test/unifiedcheckout/?publicKey=egy_pk_test_key&clientSecret=cs_1',
+    );
     const call = paymobCalls.at(-1);
     expect(call?.url).toBe('https://accept.paymob.test/v1/intention/');
     expect(call?.body).toMatchObject({
@@ -430,37 +483,57 @@ describe('billing — Paymob checkout and its signed callback', () => {
       redirection_url: `http://localhost:3000/ar/admin/settings/billing/return?payment=${paymentId}`,
     });
     const payment = await (await api(ADMIN)).get(`/billing/payments/${paymentId}`);
-    expect(payment.body.data).toMatchObject({ status: 'pending', amount: '1498.00', method: 'paymob', users: 2 });
+    expect(payment.body.data).toMatchObject({
+      status: 'pending',
+      amount: '1498.00',
+      method: 'paymob',
+      users: 2,
+    });
   });
 
   it('refuses a free plan, an unknown plan and a bad period', async () => {
     const admin = await api(ADMIN);
-    expect((await admin.post('/billing/checkout').send({ plan_id: FREE, period: 'monthly' })).status).toBe(422);
-    expect((await admin.post('/billing/checkout').send({ plan_id: generateId(), period: 'monthly' })).status).toBe(422);
-    expect((await admin.post('/billing/checkout').send({ plan_id: STANDARD, period: 'weekly' })).status).toBe(422);
+    expect(
+      (await admin.post('/billing/checkout').send({ plan_id: FREE, period: 'monthly' })).status,
+    ).toBe(422);
+    expect(
+      (await admin.post('/billing/checkout').send({ plan_id: generateId(), period: 'monthly' }))
+        .status,
+    ).toBe(422);
+    expect(
+      (await admin.post('/billing/checkout').send({ plan_id: STANDARD, period: 'weekly' })).status,
+    ).toBe(422);
   });
 
   it('answers 503 and cancels the row when Paymob refuses', async () => {
     paymobFails = true;
-    const res = await (await api(ADMIN)).post('/billing/checkout').send({ plan_id: STANDARD, period: 'yearly' });
+    const res = await (await api(ADMIN))
+      .post('/billing/checkout')
+      .send({ plan_id: STANDARD, period: 'yearly' });
     paymobFails = false;
     expect(res.status).toBe(503);
     expect(res.body.error.code).toBe('PAYMENT_UNAVAILABLE');
     const summary = await (await api(ADMIN)).get('/billing');
-    expect((summary.body.data.payments as { status: string }[]).every((p) => p.status !== 'canceled')).toBe(true);
+    expect(
+      (summary.body.data.payments as { status: string }[]).every((p) => p.status !== 'canceled'),
+    ).toBe(true);
   });
 
   it('rejects a callback with a wrong signature and changes nothing', async () => {
     const obj = transaction(paymentId, 149_800);
     const res = await callback(obj, signTransaction(obj, 'wrong-secret'));
     expect(res.status).toBe(401);
-    expect((await (await api(ADMIN)).get(`/billing/payments/${paymentId}`)).body.data.status).toBe('pending');
+    expect((await (await api(ADMIN)).get(`/billing/payments/${paymentId}`)).body.data.status).toBe(
+      'pending',
+    );
   });
 
   it('marks a payment failed when the amount does not match', async () => {
     const res = await callback(transaction(paymentId, 100));
     expect(res.status).toBe(200);
-    expect((await (await api(ADMIN)).get(`/billing/payments/${paymentId}`)).body.data.status).toBe('failed');
+    expect((await (await api(ADMIN)).get(`/billing/payments/${paymentId}`)).body.data.status).toBe(
+      'failed',
+    );
   });
 
   it('applies a genuine success once: paid, Advanced, a month ahead, modules open', async () => {
@@ -474,7 +547,11 @@ describe('billing — Paymob checkout and its signed callback', () => {
     expect(days).toBeGreaterThanOrEqual(28);
     expect(days).toBeLessThanOrEqual(31);
     const status = (await (await api(ADMIN)).get('/billing/status')).body.data;
-    expect(status).toMatchObject({ state: 'active', plan_id: ADVANCED, paid_until: payment.period_end });
+    expect(status).toMatchObject({
+      state: 'active',
+      plan_id: ADVANCED,
+      paid_until: payment.period_end,
+    });
     expect((await (await api(ADMIN)).get('/medical/me')).status).toBe(200);
     // Replaying the same callback changes nothing.
     expect((await callback(obj)).body.result).toBe('ignored');
@@ -482,14 +559,20 @@ describe('billing — Paymob checkout and its signed callback', () => {
       tx.auditLog.findMany({ where: { entityId: paymentId }, select: { action: true } }),
     );
     expect(audits.map((a) => a.action).sort()).toEqual(
-      ['SUBSCRIPTION_PAYMENT_FAILED', 'SUBSCRIPTION_PAYMENT_PAID', 'SUBSCRIPTION_PAYMENT_STARTED'].sort(),
+      [
+        'SUBSCRIPTION_PAYMENT_FAILED',
+        'SUBSCRIPTION_PAYMENT_PAID',
+        'SUBSCRIPTION_PAYMENT_STARTED',
+      ].sort(),
     );
   });
 
   it('ignores callbacks for unknown references and pending transactions', async () => {
     expect((await callback(transaction(generateId(), 100))).body.result).toBe('ignored');
     expect((await callback(transaction('not-a-uuid', 100))).body.result).toBe('ignored');
-    expect((await callback(transaction(paymentId, 149_800, { pending: true }))).body.result).toBe('ignored');
+    expect((await callback(transaction(paymentId, 149_800, { pending: true }))).body.result).toBe(
+      'ignored',
+    );
   });
 
   it('keeps another company out of the payment', async () => {
@@ -500,7 +583,12 @@ describe('billing — Paymob checkout and its signed callback', () => {
 describe('billing — lock after the grace days, unlock by payment', () => {
   it('locks everything but sign-in, billing and the identity', async () => {
     const past = new Date(Date.now() - 20 * 86_400_000).toISOString();
-    const res = await owner('post', `/subscriptions/${CAFE}`).send({ plan_id: ADVANCED, paid_until: past, trial_days: 0, grace_days: 7 });
+    const res = await owner('post', `/subscriptions/${CAFE}`).send({
+      plan_id: ADVANCED,
+      paid_until: past,
+      trial_days: 0,
+      grace_days: 7,
+    });
     expect(res.body.data.state).toBe('locked');
     for (const account of [ADMIN, CASHIER]) {
       const client = await api(account);
@@ -511,15 +599,31 @@ describe('billing — lock after the grace days, unlock by payment', () => {
       expect((await client.get('/billing/status')).body.data.state).toBe('locked');
       expect((await client.get('/business-identity')).status).toBe(200);
     }
-    expect((await (await api(ADMIN)).patch('/business-identity').send({ phone: '+20 100' })).status).toBe(402);
+    expect(
+      (await (await api(ADMIN)).patch('/business-identity').send({ phone: '+20 100' })).status,
+    ).toBe(402);
     // The admin can still start a payment.
-    expect((await (await api(ADMIN)).post('/billing/checkout').send({ plan_id: ADVANCED, period: 'yearly' })).status).toBe(200);
+    expect(
+      (
+        await (await api(ADMIN))
+          .post('/billing/checkout')
+          .send({ plan_id: ADVANCED, period: 'yearly' })
+      ).status,
+    ).toBe(200);
   });
 
   it('a payment the owner records by hand unlocks it from now', async () => {
-    const res = await owner('post', `/subscriptions/${CAFE}/payments`).send({ period: 'monthly', note: 'Bank transfer' });
+    const res = await owner('post', `/subscriptions/${CAFE}/payments`).send({
+      period: 'monthly',
+      note: 'Bank transfer',
+    });
     expect(res.status).toBe(201);
-    expect(res.body.data).toMatchObject({ status: 'paid', method: 'manual', amount: '1498.00', note: 'Bank transfer' });
+    expect(res.body.data).toMatchObject({
+      status: 'paid',
+      method: 'manual',
+      amount: '1498.00',
+      note: 'Bank transfer',
+    });
     expect(Date.parse(res.body.data.period_start)).toBeGreaterThan(Date.now() - 60_000);
     expect((await (await api(ADMIN)).get('/employees')).status).toBe(200);
     const payments = await owner('get', `/subscriptions/${CAFE}/payments`);
@@ -529,7 +633,9 @@ describe('billing — lock after the grace days, unlock by payment', () => {
 
 describe('billing — the free plan and its user limit', () => {
   it('stops a fourth user on the free plan', async () => {
-    expect((await owner('post', `/subscriptions/${SHOP}`).send({ plan_id: FREE })).body.data.state).toBe('free');
+    expect(
+      (await owner('post', `/subscriptions/${SHOP}`).send({ plan_id: FREE })).body.data.state,
+    ).toBe('free');
     const shop = await api(ADMIN_SHOP);
     const schedule = await shop.post('/work-schedules').send({
       name: 'Shop week',
@@ -566,20 +672,35 @@ describe('billing — the free plan and its user limit', () => {
     const res = await (await api(ADMIN)).post('/billing/plan').send({ plan_id: FREE });
     expect(res.status).toBe(200);
     expect(res.body.data.state).toBe('free');
-    expect((await (await api(ADMIN)).post('/billing/plan').send({ plan_id: STANDARD })).status).toBe(422);
+    expect(
+      (await (await api(ADMIN)).post('/billing/plan').send({ plan_id: STANDARD })).status,
+    ).toBe(422);
   });
 });
 
 describe('billing — the owner edits plans', () => {
   it('changes a price and keeps a single default', async () => {
-    const updated = await owner('post', `/plans/${STANDARD}`).send({ monthly_price: 449, is_default: true });
+    const updated = await owner('post', `/plans/${STANDARD}`).send({
+      monthly_price: 449,
+      is_default: true,
+    });
     expect(updated.status).toBe(200);
     expect(updated.body.data).toMatchObject({ monthly_price: '449.00', is_default: true });
     const plans = (await owner('get', '/plans')).body.data as { id: string; is_default: boolean }[];
     expect(plans.filter((p) => p.is_default).map((p) => p.id)).toEqual([STANDARD]);
-    const created = await owner('post', '/plans').send({ name_ar: 'مؤسسات', name_en: 'Enterprise', monthly_price: 5000, pricing: 'flat', features: ['industry'] });
+    const created = await owner('post', '/plans').send({
+      name_ar: 'مؤسسات',
+      name_en: 'Enterprise',
+      monthly_price: 5000,
+      pricing: 'flat',
+      features: ['industry'],
+    });
     expect(created.status).toBe(201);
-    expect(created.body.data).toMatchObject({ pricing: 'flat', features: ['hr', 'industry'], is_default: false });
+    expect(created.body.data).toMatchObject({
+      pricing: 'flat',
+      features: ['hr', 'industry'],
+      is_default: false,
+    });
     expect((await owner('post', '/plans').send({ name_en: 'x' })).status).toBe(422);
   });
 });
@@ -587,7 +708,11 @@ describe('billing — the owner edits plans', () => {
 describe('billing — reminders', () => {
   it('emails the admin a week before the due date, once', async () => {
     const soon = new Date(Date.now() + 3 * 86_400_000).toISOString();
-    await owner('post', `/subscriptions/${CAFE}`).send({ plan_id: ADVANCED, paid_until: soon, trial_days: 0 });
+    await owner('post', `/subscriptions/${CAFE}`).send({
+      plan_id: ADVANCED,
+      paid_until: soon,
+      trial_days: 0,
+    });
     const reminders = app.get(BillingReminderService);
     const before = mail.sent.length;
     expect(await reminders.run()).toBe(1);
@@ -600,7 +725,12 @@ describe('billing — reminders', () => {
 
   it('emails again on the due date, naming when access locks', async () => {
     const past = new Date(Date.now() - 86_400_000).toISOString();
-    await owner('post', `/subscriptions/${CAFE}`).send({ plan_id: ADVANCED, paid_until: past, trial_days: 0, grace_days: 7 });
+    await owner('post', `/subscriptions/${CAFE}`).send({
+      plan_id: ADVANCED,
+      paid_until: past,
+      trial_days: 0,
+      grace_days: 7,
+    });
     const reminders = app.get(BillingReminderService);
     expect(await reminders.run()).toBe(1);
     expect(mail.sent.at(-1)?.subject).toBe('معاد دفع اشتراك 1to1OS جه');

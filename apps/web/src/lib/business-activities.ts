@@ -8,7 +8,16 @@
  * eight). Words come from the catalogue (`activity.*`).
  */
 
-export const ACTIVITY_IDS = ['medical', 'food', 'clothing', 'perfume', 'fitness', 'beauty', 'retail', 'other'] as const;
+export const ACTIVITY_IDS = [
+  'medical',
+  'food',
+  'clothing',
+  'perfume',
+  'fitness',
+  'beauty',
+  'retail',
+  'other',
+] as const;
 export type ActivityId = (typeof ACTIVITY_IDS)[number];
 
 /** The Business sections a subscription holds (the page's own five). */
@@ -25,14 +34,47 @@ export interface ActivityConfig {
 }
 
 export const ACTIVITIES: readonly ActivityConfig[] = [
-  { id: 'medical', icon: '/brand/activities/medical.png', modules: ['team', 'tasks', 'inventory', 'reports'], subtypes: ['clinic', 'medical_center'] },
-  { id: 'food', icon: '/brand/activities/food.png', modules: ['pos', 'inventory', 'team', 'reports'] },
-  { id: 'clothing', icon: '/brand/activities/clothing.png', modules: ['pos', 'inventory', 'team', 'reports'] },
-  { id: 'perfume', icon: '/brand/activities/perfume.png', modules: ['pos', 'inventory', 'team', 'reports'] },
-  { id: 'fitness', icon: '/brand/activities/fitness.png', modules: ['team', 'tasks', 'pos', 'reports'] },
-  { id: 'beauty', icon: '/brand/activities/beauty.png', modules: ['team', 'tasks', 'pos', 'reports'] },
-  { id: 'retail', icon: '/brand/activities/retail.png', modules: ['pos', 'inventory', 'team', 'reports'] },
-  { id: 'other', icon: '/brand/activities/other.png', modules: ['team', 'tasks', 'inventory', 'reports', 'pos'] },
+  {
+    id: 'medical',
+    icon: '/brand/activities/medical.png',
+    modules: ['team', 'tasks', 'inventory', 'reports'],
+    subtypes: ['clinic', 'medical_center'],
+  },
+  {
+    id: 'food',
+    icon: '/brand/activities/food.png',
+    modules: ['pos', 'inventory', 'team', 'reports'],
+  },
+  {
+    id: 'clothing',
+    icon: '/brand/activities/clothing.png',
+    modules: ['pos', 'inventory', 'team', 'reports'],
+  },
+  {
+    id: 'perfume',
+    icon: '/brand/activities/perfume.png',
+    modules: ['pos', 'inventory', 'team', 'reports'],
+  },
+  {
+    id: 'fitness',
+    icon: '/brand/activities/fitness.png',
+    modules: ['team', 'tasks', 'pos', 'reports'],
+  },
+  {
+    id: 'beauty',
+    icon: '/brand/activities/beauty.png',
+    modules: ['team', 'tasks', 'pos', 'reports'],
+  },
+  {
+    id: 'retail',
+    icon: '/brand/activities/retail.png',
+    modules: ['pos', 'inventory', 'team', 'reports'],
+  },
+  {
+    id: 'other',
+    icon: '/brand/activities/other.png',
+    modules: ['team', 'tasks', 'inventory', 'reports', 'pos'],
+  },
 ];
 
 export function activityById(id: string | null | undefined): ActivityConfig | null {

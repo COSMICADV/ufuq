@@ -85,7 +85,14 @@ export interface BillingSummary {
 }
 
 /** The plan feature each workspace section needs (mirrors the API's own check). */
-export const INDUSTRY_SECTIONS = ['warehouse', 'inventory', 'queue', 'patients', 'medical-team', 'qr'] as const;
+export const INDUSTRY_SECTIONS = [
+  'warehouse',
+  'inventory',
+  'queue',
+  'patients',
+  'medical-team',
+  'qr',
+] as const;
 
 /** Whether a section is open under this status (unbilled companies see everything). */
 export function sectionAllowed(status: BillingStatus | null, section: string): boolean {
@@ -100,16 +107,21 @@ export function daysUntil(iso: string, now: Date = new Date()): number {
 }
 
 /** The banner the workspace shows, if any: a trial ending within a week, or a payment overdue. */
-export function bannerFor(status: BillingStatus | null, now: Date = new Date()): 'trial' | 'due' | null {
+export function bannerFor(
+  status: BillingStatus | null,
+  now: Date = new Date(),
+): 'trial' | 'due' | null {
   if (!status?.billed) return null;
   if (status.state === 'past_due') return 'due';
-  if (status.state === 'trialing' && status.due_at && daysUntil(status.due_at, now) <= 7) return 'trial';
+  if (status.state === 'trialing' && status.due_at && daysUntil(status.due_at, now) <= 7)
+    return 'trial';
   return null;
 }
 
 /** "Save 25%" — the yearly discount against paying monthly, whole percent. */
 export function yearlySaving(plan: Pick<Plan, 'monthly_price' | 'yearly_price'>): number {
-  const units = (amount: string): bigint => (/^\d+\.\d{2}$/.test(amount) ? BigInt(amount.replace('.', '')) : 0n);
+  const units = (amount: string): bigint =>
+    /^\d+\.\d{2}$/.test(amount) ? BigInt(amount.replace('.', '')) : 0n;
   const monthly = units(plan.monthly_price);
   const yearly = units(plan.yearly_price ?? plan.monthly_price);
   if (monthly <= 0n || yearly >= monthly) return 0;
@@ -117,7 +129,10 @@ export function yearlySaving(plan: Pick<Plan, 'monthly_price' | 'yearly_price'>)
   return Number(((monthly - yearly) * 200n + monthly) / (2n * monthly));
 }
 
-export function planName(plan: { readonly name_ar?: string | null; readonly name_en?: string | null }, locale: Locale): string {
+export function planName(
+  plan: { readonly name_ar?: string | null; readonly name_en?: string | null },
+  locale: Locale,
+): string {
   return (locale === 'ar' ? plan.name_ar : plan.name_en) ?? plan.name_en ?? plan.name_ar ?? '';
 }
 
@@ -134,7 +149,11 @@ export function startCheckout(
   planId: string,
   period: BillingPeriod,
 ): Promise<{ readonly payment_id: string; readonly checkout_url: string }> {
-  return fetchOne('/billing/checkout', { locale, method: 'POST', body: { plan_id: planId, period } });
+  return fetchOne('/billing/checkout', {
+    locale,
+    method: 'POST',
+    body: { plan_id: planId, period },
+  });
 }
 
 export function switchToFree(locale: Locale, planId: string): Promise<SubscriptionInfo> {
@@ -142,5 +161,8 @@ export function switchToFree(locale: Locale, planId: string): Promise<Subscripti
 }
 
 export function loadPayment(locale: Locale, id: string, signal?: AbortSignal): Promise<Payment> {
-  return fetchOne<Payment>(`/billing/payments/${encodeURIComponent(id)}`, { locale, ...(signal ? { signal } : {}) });
+  return fetchOne<Payment>(`/billing/payments/${encodeURIComponent(id)}`, {
+    locale,
+    ...(signal ? { signal } : {}),
+  });
 }

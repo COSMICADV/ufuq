@@ -39,7 +39,7 @@ export function App(): React.JSX.Element {
   const [dialogOpen, setDialogOpen] = useState(false);
   const t = createTranslator(locale);
   const { direction, writingDirection } = directionStyle(locale);
-  const text = { writingDirection, fontFamily: fontFamilies[locale] };
+  const text = { writingDirection, fontFamily: fontFamilies[locale === 'ar' ? 'ar' : 'en'] };
 
   return (
     <TypographyProvider locale={locale}>

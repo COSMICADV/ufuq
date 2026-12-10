@@ -16,7 +16,8 @@ export function LegalFooter({ locale }: { readonly locale: Locale }): React.JSX.
         ©{COMPANY.site} — A Product by {COMPANY.legalName} · {COMPANY.address}
       </p>
       <p lang="en" dir="ltr">
-        Tel.: <a href={`tel:${COMPANY.phoneE164}`}>{COMPANY.phone}</a> · Tax Registration No.: {COMPANY.taxNumber}
+        Tel.: <a href={`tel:${COMPANY.phoneE164}`}>{COMPANY.phone}</a> · Tax Registration No.:{' '}
+        {COMPANY.taxNumber}
       </p>
       <nav className="home-legal__links" aria-label={t('site.legal.label')}>
         <a href={`/${locale}/business#pricing`}>{t('site.nav.pricing')}</a>

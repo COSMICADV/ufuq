@@ -19,7 +19,11 @@ import type { ObjectStorage } from '../attachments/object-storage.js';
 import type { AuthContext } from '../auth/auth-context.js';
 import { PRISMA_CLIENT } from '../common/db.tokens.js';
 import type { ResolvedPage } from '../company-structure/dto/pagination.dto.js';
-import { fieldError, notFound, TenantScopedService } from '../company-structure/tenant-scoped.service.js';
+import {
+  fieldError,
+  notFound,
+  TenantScopedService,
+} from '../company-structure/tenant-scoped.service.js';
 
 import { daysLeft, DOCUMENT_CATEGORIES, trashCutoff } from './health-rules.js';
 import type { DocumentCategory } from './health-rules.js';
@@ -63,7 +67,11 @@ interface DocumentRow {
   readonly createdAt: Date;
 }
 
-function payload(row: DocumentRow, pages: { count: number; cover: string | null }, now: Date): DocumentPayload {
+function payload(
+  row: DocumentRow,
+  pages: { count: number; cover: string | null },
+  now: Date,
+): DocumentPayload {
   return {
     id: row.id,
     title: row.title,
@@ -121,7 +129,11 @@ export class PersonalHealthService extends TenantScopedService {
     return this.tenant(ctx, async (tx) => {
       const now = new Date();
       const [groups, trash, recent] = await Promise.all([
-        tx.healthDocument.groupBy({ by: ['category'], where: { deletedAt: null }, _count: { _all: true } }),
+        tx.healthDocument.groupBy({
+          by: ['category'],
+          where: { deletedAt: null },
+          _count: { _all: true },
+        }),
         tx.healthDocument.count({ where: { deletedAt: { not: null } } }),
         tx.healthDocument.findMany({
           where: { deletedAt: null },
@@ -129,7 +141,10 @@ export class PersonalHealthService extends TenantScopedService {
           take: 6,
         }),
       ]);
-      const byCategory = Object.fromEntries(DOCUMENT_CATEGORIES.map((c) => [c, 0])) as Record<DocumentCategory, number>;
+      const byCategory = Object.fromEntries(DOCUMENT_CATEGORIES.map((c) => [c, 0])) as Record<
+        DocumentCategory,
+        number
+      >;
       let documents = 0;
       for (const g of groups) {
         byCategory[g.category] = g._count._all;
@@ -173,7 +188,11 @@ export class PersonalHealthService extends TenantScopedService {
           orderBy:
             query.trash === 'true'
               ? [{ deletedAt: 'desc' }, { id: 'desc' }]
-              : [{ documentDate: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'desc' }],
+              : [
+                  { documentDate: { sort: 'desc', nulls: 'last' } },
+                  { createdAt: 'desc' },
+                  { id: 'desc' },
+                ],
           skip: page.skip,
           take: page.take,
         }),
@@ -183,7 +202,10 @@ export class PersonalHealthService extends TenantScopedService {
         tx,
         rows.map((r) => r.id),
       );
-      return { items: rows.map((r) => payload(r, info.get(r.id) ?? { count: 0, cover: null }, now)), total };
+      return {
+        items: rows.map((r) => payload(r, info.get(r.id) ?? { count: 0, cover: null }, now)),
+        total,
+      };
     });
   }
 
@@ -219,7 +241,11 @@ export class PersonalHealthService extends TenantScopedService {
       const existing = await tx.healthDocument.findUnique({ where: { id } });
       if (!existing) throw notFound();
       if (existing.deletedAt !== null) throw fieldError({ id: ['not_allowed'] });
-      if (dto.document_date !== undefined && dto.document_date !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(dto.document_date)) {
+      if (
+        dto.document_date !== undefined &&
+        dto.document_date !== '' &&
+        !/^\d{4}-\d{2}-\d{2}$/.test(dto.document_date)
+      ) {
         throw fieldError({ document_date: ['invalid'] });
       }
       const row = await tx.healthDocument.update({
@@ -240,7 +266,10 @@ export class PersonalHealthService extends TenantScopedService {
 
   async trash(ctx: AuthContext, id: string): Promise<void> {
     await this.tenant(ctx, async (tx) => {
-      const row = await tx.healthDocument.findUnique({ where: { id }, select: { deletedAt: true } });
+      const row = await tx.healthDocument.findUnique({
+        where: { id },
+        select: { deletedAt: true },
+      });
       if (!row) throw notFound();
       if (row.deletedAt === null) {
         await tx.healthDocument.update({ where: { id }, data: { deletedAt: new Date() } });
@@ -259,7 +288,10 @@ export class PersonalHealthService extends TenantScopedService {
   /** Empty one document from the trash now. Only a trashed document can be removed. */
   async removeForGood(ctx: AuthContext, id: string): Promise<void> {
     const keys = await this.tenant(ctx, async (tx) => {
-      const row = await tx.healthDocument.findUnique({ where: { id }, select: { deletedAt: true } });
+      const row = await tx.healthDocument.findUnique({
+        where: { id },
+        select: { deletedAt: true },
+      });
       if (!row) throw notFound();
       if (row.deletedAt === null) throw fieldError({ id: ['not_allowed'] });
       return this.erase(tx, [id]);
@@ -283,7 +315,13 @@ export class PersonalHealthService extends TenantScopedService {
             });
             return {
               count: due.length,
-              keys: due.length === 0 ? [] : await this.erase(tx, due.map((d) => d.id)),
+              keys:
+                due.length === 0
+                  ? []
+                  : await this.erase(
+                      tx,
+                      due.map((d) => d.id),
+                    ),
             };
           });
           await this.deleteObjects(keys);

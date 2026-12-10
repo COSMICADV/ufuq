@@ -5,7 +5,12 @@
  * inside a tenant transaction the caller opened.
  */
 
-import type { CompanySubscription, SubscriptionPayment, SubscriptionPlan, TenantClient } from '@ufuq/db';
+import type {
+  CompanySubscription,
+  SubscriptionPayment,
+  SubscriptionPlan,
+  TenantClient,
+} from '@ufuq/db';
 
 import type { AuditDispatcher } from '../auth/audit-dispatcher.js';
 
@@ -24,7 +29,11 @@ import type { BillingPeriod, StateResult } from './billing-rules.js';
 export type PlanRow = SubscriptionPlan;
 export type SubscriptionWithPlan = CompanySubscription & { plan: SubscriptionPlan };
 
-export function planPrice(plan: PlanRow): { pricing: 'per_user' | 'flat'; monthlyPrice: string; yearlyPrice: string | null } {
+export function planPrice(plan: PlanRow): {
+  pricing: 'per_user' | 'flat';
+  monthlyPrice: string;
+  yearlyPrice: string | null;
+} {
   return {
     pricing: plan.pricing === 'flat' ? 'flat' : 'per_user',
     monthlyPrice: piastersToAmount(toPiasters(plan.monthlyPrice)),
@@ -45,7 +54,10 @@ export function stateOf(sub: SubscriptionWithPlan, now: Date): StateResult {
   );
 }
 
-export function loadSubscription(tx: TenantClient, companyId: string): Promise<SubscriptionWithPlan | null> {
+export function loadSubscription(
+  tx: TenantClient,
+  companyId: string,
+): Promise<SubscriptionWithPlan | null> {
   return tx.companySubscription.findUnique({ where: { companyId }, include: { plan: true } });
 }
 
@@ -81,7 +93,9 @@ export function presentPlan(plan: PlanRow, activeUsers: number | null): Record<s
   };
 }
 
-export function presentPayment(p: SubscriptionPayment & { plan?: PlanRow }): Record<string, unknown> {
+export function presentPayment(
+  p: SubscriptionPayment & { plan?: PlanRow },
+): Record<string, unknown> {
   return {
     id: p.id,
     plan_id: p.planId,
@@ -104,7 +118,10 @@ export function presentPayment(p: SubscriptionPayment & { plan?: PlanRow }): Rec
   };
 }
 
-export function presentSubscription(sub: SubscriptionWithPlan | null, now: Date): Record<string, unknown> {
+export function presentSubscription(
+  sub: SubscriptionWithPlan | null,
+  now: Date,
+): Record<string, unknown> {
   if (!sub) return { billed: false, state: null };
   const state = stateOf(sub, now);
   return {
@@ -143,7 +160,10 @@ export async function applyPaid(
   extras: PaidExtras,
   actorId: string,
   now: Date,
-  origin: { ipAddress: string | null; userAgent: string | null } = { ipAddress: null, userAgent: null },
+  origin: { ipAddress: string | null; userAgent: string | null } = {
+    ipAddress: null,
+    userAgent: null,
+  },
 ): Promise<SubscriptionPayment> {
   const sub = await tx.companySubscription.findUnique({ where: { companyId: payment.companyId } });
   const span = nextPeriod(
@@ -206,10 +226,17 @@ export async function applyPaid(
  * the owner marked a plan as default). No default plan: the company is not
  * billed until the owner assigns one.
  */
-export async function startDefaultSubscription(tx: TenantClient, companyId: string, now: Date): Promise<void> {
+export async function startDefaultSubscription(
+  tx: TenantClient,
+  companyId: string,
+  now: Date,
+): Promise<void> {
   const plan = await tx.subscriptionPlan.findFirst({ where: { isDefault: true, active: true } });
   if (!plan) return;
-  const existing = await tx.companySubscription.findUnique({ where: { companyId }, select: { companyId: true } });
+  const existing = await tx.companySubscription.findUnique({
+    where: { companyId },
+    select: { companyId: true },
+  });
   if (existing) return;
   await tx.companySubscription.create({
     data: {

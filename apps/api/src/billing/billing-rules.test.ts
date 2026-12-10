@@ -22,7 +22,9 @@ describe('billing rules — prices', () => {
     expect(chargeFor(standard, 'monthly', 0)).toBe(39_900);
   });
   it('charges a flat plan once whatever the users', () => {
-    expect(chargeFor({ pricing: 'flat', monthlyPrice: 1000, yearlyPrice: null }, 'yearly', 40)).toBe(1_200_000);
+    expect(
+      chargeFor({ pricing: 'flat', monthlyPrice: 1000, yearlyPrice: null }, 'yearly', 40),
+    ).toBe(1_200_000);
   });
   it('knows a free plan', () => {
     expect(isFreePlan({ pricing: 'per_user', monthlyPrice: '0', yearlyPrice: '0' })).toBe(true);
@@ -43,31 +45,74 @@ describe('billing rules — dates', () => {
     expect(computeState(s, d('2026-11-10T00:00:00Z')).state).toBe('trialing');
     expect(computeState(s, d('2026-11-16T00:00:00Z')).state).toBe('past_due');
     expect(computeState(s, d('2026-11-22T00:00:00Z')).state).toBe('locked');
-    expect(computeState(s, d('2026-11-10T00:00:00Z')).lockAt?.toISOString()).toBe('2026-11-22T00:00:00.000Z');
+    expect(computeState(s, d('2026-11-10T00:00:00Z')).lockAt?.toISOString()).toBe(
+      '2026-11-22T00:00:00.000Z',
+    );
   });
   it('is active once paid past the trial', () => {
-    const s = { ...base, trialEndsAt: d('2026-11-15T00:00:00Z'), paidUntil: d('2026-12-15T00:00:00Z') };
+    const s = {
+      ...base,
+      trialEndsAt: d('2026-11-15T00:00:00Z'),
+      paidUntil: d('2026-12-15T00:00:00Z'),
+    };
     expect(computeState(s, d('2026-11-10T00:00:00Z')).state).toBe('active');
   });
   it('with neither trial nor payment is due from the start', () => {
-    expect(computeState({ ...base, trialEndsAt: null, paidUntil: null }, d('2026-11-02T00:00:00Z')).state).toBe('past_due');
+    expect(
+      computeState({ ...base, trialEndsAt: null, paidUntil: null }, d('2026-11-02T00:00:00Z'))
+        .state,
+    ).toBe('past_due');
   });
   it('never locks a free plan', () => {
-    expect(computeState({ ...base, free: true, trialEndsAt: null, paidUntil: null }, d('2030-01-01T00:00:00Z')).state).toBe('free');
+    expect(
+      computeState(
+        { ...base, free: true, trialEndsAt: null, paidUntil: null },
+        d('2030-01-01T00:00:00Z'),
+      ).state,
+    ).toBe('free');
   });
   it('starts the next period where cover ends, or now', () => {
     const now = d('2026-11-10T00:00:00Z');
-    expect(nextPeriod({ trialEndsAt: d('2026-11-15T00:00:00Z'), paidUntil: null }, 'monthly', now).start.toISOString()).toBe('2026-11-15T00:00:00.000Z');
-    const late = nextPeriod({ trialEndsAt: null, paidUntil: d('2026-10-01T00:00:00Z') }, 'yearly', now);
+    expect(
+      nextPeriod(
+        { trialEndsAt: d('2026-11-15T00:00:00Z'), paidUntil: null },
+        'monthly',
+        now,
+      ).start.toISOString(),
+    ).toBe('2026-11-15T00:00:00.000Z');
+    const late = nextPeriod(
+      { trialEndsAt: null, paidUntil: d('2026-10-01T00:00:00Z') },
+      'yearly',
+      now,
+    );
     expect(late.start.toISOString()).toBe(now.toISOString());
     expect(late.end.toISOString()).toBe('2027-11-10T00:00:00.000Z');
   });
   it('sends each reminder once per due date', () => {
-    const s = computeState({ ...base, trialEndsAt: null, paidUntil: d('2026-12-01T00:00:00Z') }, d('2026-11-26T00:00:00Z'));
-    expect(reminderDue(s, { remindedFor: null, remindedDueFor: null }, d('2026-11-20T00:00:00Z'))).toBe(null);
-    expect(reminderDue(s, { remindedFor: null, remindedDueFor: null }, d('2026-11-26T00:00:00Z'))).toBe('upcoming');
-    expect(reminderDue(s, { remindedFor: d('2026-12-01T00:00:00Z'), remindedDueFor: null }, d('2026-11-27T00:00:00Z'))).toBe(null);
-    expect(reminderDue(s, { remindedFor: d('2026-12-01T00:00:00Z'), remindedDueFor: null }, d('2026-12-02T00:00:00Z'))).toBe('due');
+    const s = computeState(
+      { ...base, trialEndsAt: null, paidUntil: d('2026-12-01T00:00:00Z') },
+      d('2026-11-26T00:00:00Z'),
+    );
+    expect(
+      reminderDue(s, { remindedFor: null, remindedDueFor: null }, d('2026-11-20T00:00:00Z')),
+    ).toBe(null);
+    expect(
+      reminderDue(s, { remindedFor: null, remindedDueFor: null }, d('2026-11-26T00:00:00Z')),
+    ).toBe('upcoming');
+    expect(
+      reminderDue(
+        s,
+        { remindedFor: d('2026-12-01T00:00:00Z'), remindedDueFor: null },
+        d('2026-11-27T00:00:00Z'),
+      ),
+    ).toBe(null);
+    expect(
+      reminderDue(
+        s,
+        { remindedFor: d('2026-12-01T00:00:00Z'), remindedDueFor: null },
+        d('2026-12-02T00:00:00Z'),
+      ),
+    ).toBe('due');
   });
 });
 
@@ -89,6 +134,8 @@ describe('billing rules — access', () => {
     expect(decideAccess('employees', 'GET', 'free', ['hr'])).toBe('allow');
   });
   it('numbers invoices from the payment id', () => {
-    expect(invoiceNumber('01940000-0000-7000-8000-0000abcdef12', d('2026-11-26T00:00:00Z'))).toBe('INV-2611-ABCDEF12');
+    expect(invoiceNumber('01940000-0000-7000-8000-0000abcdef12', d('2026-11-26T00:00:00Z'))).toBe(
+      'INV-2611-ABCDEF12',
+    );
   });
 });

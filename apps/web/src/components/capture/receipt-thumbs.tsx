@@ -67,10 +67,19 @@ export function StoredReceipt({
         }}
         aria-label={`${t('capture.view')} ${receipt.original_name}`}
       >
-        {url ? <img src={url} alt="" /> : <span className="receipt-thumb__pdf">{image ? '…' : 'PDF'}</span>}
+        {url ? (
+          <img src={url} alt="" />
+        ) : (
+          <span className="receipt-thumb__pdf">{image ? '…' : 'PDF'}</span>
+        )}
       </button>
       {onRemove ? (
-        <button type="button" className="receipt-thumb__remove" onClick={onRemove} aria-label={t('capture.remove')}>
+        <button
+          type="button"
+          className="receipt-thumb__remove"
+          onClick={onRemove}
+          aria-label={t('capture.remove')}
+        >
           ×
         </button>
       ) : null}
@@ -104,7 +113,12 @@ export function PendingReceipt({
       >
         {page.url ? <img src={page.url} alt="" /> : <span className="receipt-thumb__pdf">PDF</span>}
       </button>
-      <button type="button" className="receipt-thumb__remove" onClick={onRemove} aria-label={t('capture.remove')}>
+      <button
+        type="button"
+        className="receipt-thumb__remove"
+        onClick={onRemove}
+        aria-label={t('capture.remove')}
+      >
         ×
       </button>
     </div>

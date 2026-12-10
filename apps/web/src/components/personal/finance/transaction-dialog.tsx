@@ -49,7 +49,9 @@ export function TransactionDialog({
   readonly onSaved: () => void;
 }): React.JSX.Element | null {
   const t = createTranslator(locale);
-  const usable = accounts.filter((a) => !a.archived || a.id === editing?.account_id || a.id === editing?.to_account_id);
+  const usable = accounts.filter(
+    (a) => !a.archived || a.id === editing?.account_id || a.id === editing?.to_account_id,
+  );
   const [type, setType] = useState<TransactionType>(initialType);
   const [amount, setAmount] = useState('');
   const [accountId, setAccountId] = useState('');
@@ -64,7 +66,11 @@ export function TransactionDialog({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pages, setPages] = useState<readonly Page[]>([]);
   const [stored, setStored] = useState<readonly Receipt[]>([]);
-  const [editor, setEditor] = useState<{ file: File; replace: string | null; camera: boolean } | null>(null);
+  const [editor, setEditor] = useState<{
+    file: File;
+    replace: string | null;
+    camera: boolean;
+  } | null>(null);
   const [scan, setScan] = useState<ScanResult | 'reading' | null>(null);
   const [scanProgress, setScanProgress] = useState(0);
   const [receiptError, setReceiptError] = useState('');
@@ -115,7 +121,9 @@ export function TransactionDialog({
 
   const kindCategories = useMemo(() => {
     if (type === 'transfer') return [];
-    const own = categories.filter((c) => c.kind === type && (!c.archived || c.id === editing?.category_id));
+    const own = categories.filter(
+      (c) => c.kind === type && (!c.archived || c.id === editing?.category_id),
+    );
     const parents = own.filter((c) => c.parent_id === null);
     return parents.flatMap((parent) => [
       { id: parent.id, label: categoryLabel(parent, t), sub: false },
@@ -152,7 +160,11 @@ export function TransactionDialog({
     try {
       const id = editing?.id ?? savedId.current;
       const saved = id
-        ? await fetchOne<Transaction>(`/personal/finance/transactions/${id}`, { locale, method: 'PATCH', body })
+        ? await fetchOne<Transaction>(`/personal/finance/transactions/${id}`, {
+            locale,
+            method: 'PATCH',
+            body,
+          })
         : await fetchOne<Transaction>('/personal/finance/transactions', {
             locale,
             method: 'POST',
@@ -212,11 +224,16 @@ export function TransactionDialog({
         );
       }
     }
-    if (files.length > room) setReceiptError(t('finance.receipt.limit', { max: String(MAX_RECEIPTS) }));
+    if (files.length > room)
+      setReceiptError(t('finance.receipt.limit', { max: String(MAX_RECEIPTS) }));
     setPages((old) => [...old, ...added]);
   };
 
-  const useEdited = async (file: File, result: { blob: Blob; canvas: HTMLCanvasElement }, replace: string | null): Promise<void> => {
+  const useEdited = async (
+    file: File,
+    result: { blob: Blob; canvas: HTMLCanvasElement },
+    replace: string | null,
+  ): Promise<void> => {
     const page = await toPage(file, result);
     setPages((old) => {
       if (replace === null) return [...old, page];
@@ -247,7 +264,8 @@ export function TransactionDialog({
     if (values.date) setWhen(receiptWhen(values.date, values.time));
     if (values.merchant) setMerchant(values.merchant);
     if (values.categoryId) setCategoryId(values.categoryId);
-    if (values.taxNote) setNotes((n) => (n ? `${n}\n${values.taxNote ?? ''}` : (values.taxNote ?? '')));
+    if (values.taxNote)
+      setNotes((n) => (n ? `${n}\n${values.taxNote ?? ''}` : (values.taxNote ?? '')));
     setScan(null);
   };
 
@@ -299,7 +317,10 @@ export function TransactionDialog({
     if (!editing) return;
     setSaving(true);
     try {
-      await sendNoContent(`/personal/finance/transactions/${editing.id}`, { locale, method: 'DELETE' });
+      await sendNoContent(`/personal/finance/transactions/${editing.id}`, {
+        locale,
+        method: 'DELETE',
+      });
       onSaved();
       onClose();
     } catch {
@@ -384,7 +405,11 @@ export function TransactionDialog({
             ))}
           </div>
         )}
-        <Field label={t('finance.field.amount')} required {...(errors.amount ? { error: errors.amount } : {})}>
+        <Field
+          label={t('finance.field.amount')}
+          required
+          {...(errors.amount ? { error: errors.amount } : {})}
+        >
           <Input
             className="fin-amount"
             inputMode="decimal"
@@ -467,7 +492,9 @@ export function TransactionDialog({
           />
         </Field>
         {type === 'transfer' ? null : (
-          <Field label={type === 'income' ? t('finance.field.source') : t('finance.field.merchant')}>
+          <Field
+            label={type === 'income' ? t('finance.field.source') : t('finance.field.merchant')}
+          >
             <Input
               value={merchant}
               maxLength={160}
@@ -531,7 +558,9 @@ export function TransactionDialog({
                 locale={locale}
                 onCamera={(file) => {
                   retake.current = () => {
-                    document.querySelector<HTMLInputElement>('.fin-receipts input[capture]')?.click();
+                    document
+                      .querySelector<HTMLInputElement>('.fin-receipts input[capture]')
+                      ?.click();
                   };
                   setEditor({ file, replace: null, camera: true });
                 }}

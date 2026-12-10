@@ -24,7 +24,9 @@ export function TypographyProvider({
   readonly children: ReactNode;
 }): React.JSX.Element {
   return (
-    <TypefaceContext.Provider value={fontFamilies[locale]}>{children}</TypefaceContext.Provider>
+    <TypefaceContext.Provider value={fontFamilies[locale === 'ar' ? 'ar' : 'en']}>
+      {children}
+    </TypefaceContext.Provider>
   );
 }
 function Text({ style, ...props }: TextProps): React.JSX.Element {

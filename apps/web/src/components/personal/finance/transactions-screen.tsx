@@ -56,7 +56,10 @@ export function TransactionsScreen({ locale }: { readonly locale: Locale }): Rea
       if (from) query.from = from;
       if (to) query.to = to;
       if (q.trim()) query.q = q.trim();
-      const result = await fetchMany<Transaction>('/personal/finance/transactions', { locale, query });
+      const result = await fetchMany<Transaction>('/personal/finance/transactions', {
+        locale,
+        query,
+      });
       setItems(result.items);
       setMeta(result.meta);
     } catch {
@@ -233,7 +236,9 @@ export function TransactionsScreen({ locale }: { readonly locale: Locale }): Rea
               >
                 {t('finance.prev')}
               </Button>
-              <span>{t('finance.page', { page: String(meta.page), pages: String(meta.total_pages) })}</span>
+              <span>
+                {t('finance.page', { page: String(meta.page), pages: String(meta.total_pages) })}
+              </span>
               <Button
                 variant="secondary"
                 size="sm"
@@ -270,7 +275,6 @@ export function TransactionsScreen({ locale }: { readonly locale: Locale }): Rea
         }}
         onSaved={refresh}
       />
-
     </div>
   );
 }

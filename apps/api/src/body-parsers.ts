@@ -32,8 +32,13 @@ export function registerBodyParsers(app: NestExpressApplication): void {
   // `verify` is passed straight through to express.json (Nest's type omits it).
   app.useBodyParser('json', {
     type: (request: IncomingMessage) => !isQrSave(request) && isJson(request),
-    verify: (request: IncomingMessage & { rawBody?: Buffer }, _response: unknown, buffer: Buffer) => {
-      if ((request.url ?? '').split('?')[0] === XPAY_WEBHOOK_PATH) request.rawBody = Buffer.from(buffer);
+    verify: (
+      request: IncomingMessage & { rawBody?: Buffer },
+      _response: unknown,
+      buffer: Buffer,
+    ) => {
+      if ((request.url ?? '').split('?')[0] === XPAY_WEBHOOK_PATH)
+        request.rawBody = Buffer.from(buffer);
     },
   } as Parameters<NestExpressApplication['useBodyParser']>[1]);
   app.useBodyParser('urlencoded', { extended: true });

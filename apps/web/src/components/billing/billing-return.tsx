@@ -57,7 +57,12 @@ export function BillingReturn({ locale }: { readonly locale: Locale }): React.JS
   return (
     <Card title={t('billing.return.title')} className="billing-return">
       {status === 'paid' && payment?.period_end ? (
-        <Alert tone="success" title={t('billing.return.paid', { date: formatDate(new Date(payment.period_end), { locale, timeZone: 'Africa/Cairo' }) })}>
+        <Alert
+          tone="success"
+          title={t('billing.return.paid', {
+            date: formatDate(new Date(payment.period_end), { locale, timeZone: 'Africa/Cairo' }),
+          })}
+        >
           {''}
         </Alert>
       ) : status === 'failed' || status === 'canceled' ? (

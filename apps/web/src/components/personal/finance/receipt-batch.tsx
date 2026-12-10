@@ -80,7 +80,9 @@ export function ReceiptBatch({
   const usable = accounts.filter((a) => !a.archived);
   const [accountId, setAccountId] = useState('');
   const [items, setItems] = useState<readonly Item[]>([]);
-  const [editor, setEditor] = useState<{ file: File; key: string | null; camera: boolean } | null>(null);
+  const [editor, setEditor] = useState<{ file: File; key: string | null; camera: boolean } | null>(
+    null,
+  );
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
@@ -97,7 +99,9 @@ export function ReceiptBatch({
       .filter((c) => c.parent_id === null)
       .flatMap((parent) => [
         { id: parent.id, label: categoryLabel(parent, t) },
-        ...own.filter((c) => c.parent_id === parent.id).map((c) => ({ id: c.id, label: `— ${categoryLabel(c, t)}` })),
+        ...own
+          .filter((c) => c.parent_id === parent.id)
+          .map((c) => ({ id: c.id, label: `— ${categoryLabel(c, t)}` })),
       ]);
   }, [categories, t]);
 
@@ -146,7 +150,11 @@ export function ReceiptBatch({
       try {
         pages.push(await toPage(file));
       } catch (failure) {
-        setError(failure instanceof Error && failure.message === 'too_large' ? t('capture.error_size') : t('capture.error_type'));
+        setError(
+          failure instanceof Error && failure.message === 'too_large'
+            ? t('capture.error_size')
+            : t('capture.error_type'),
+        );
       }
     }
     if (files.length > room) setError(t('finance.batch.limit', { max: String(MAX_BATCH) }));
@@ -229,7 +237,9 @@ export function ReceiptBatch({
                 onRetake: () => {
                   setEditor(null);
                   setTimeout(() => {
-                    document.querySelector<HTMLInputElement>('.receipt-batch input[capture]')?.click();
+                    document
+                      .querySelector<HTMLInputElement>('.receipt-batch input[capture]')
+                      ?.click();
                   }, 60);
                 },
               }
@@ -259,7 +269,12 @@ export function ReceiptBatch({
   const done = items.length > 0 && items.every((i) => i.status === 'saved' || !i.include);
 
   return (
-    <Modal open={open} title={t('finance.batch.title')} closeLabel={t('finance.close')} onClose={close}>
+    <Modal
+      open={open}
+      title={t('finance.batch.title')}
+      closeLabel={t('finance.close')}
+      onClose={close}
+    >
       <div className="receipt-batch">
         <p className="fin-muted">{t('finance.batch.help')}</p>
         <label className="receipt-batch__account">
@@ -342,7 +357,9 @@ export function ReceiptBatch({
                           dir="ltr"
                           value={item.amount}
                           disabled={locked}
-                          aria-invalid={item.include && readAmount(item.amount) === null ? true : undefined}
+                          aria-invalid={
+                            item.include && readAmount(item.amount) === null ? true : undefined
+                          }
                           onChange={(event) => {
                             patch(key, { amount: event.target.value, guessed: false });
                           }}
@@ -400,7 +417,11 @@ export function ReceiptBatch({
                           ))}
                         </select>
                       </label>
-                      {item.guessed ? <p className="fin-note receipt-card__wide">{t('finance.receipt.total_guess')}</p> : null}
+                      {item.guessed ? (
+                        <p className="fin-note receipt-card__wide">
+                          {t('finance.receipt.total_guess')}
+                        </p>
+                      ) : null}
                     </div>
                   )}
                 </div>
@@ -426,7 +447,9 @@ export function ReceiptBatch({
             </Button>
           )}
         </div>
-        {invalid.length > 0 && !reading ? <p className="fin-muted">{t('finance.batch.fix_amounts')}</p> : null}
+        {invalid.length > 0 && !reading ? (
+          <p className="fin-muted">{t('finance.batch.fix_amounts')}</p>
+        ) : null}
       </div>
     </Modal>
   );

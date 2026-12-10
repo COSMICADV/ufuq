@@ -1,4 +1,16 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import type { Locale } from '@ufuq/i18n';
 
 import type { AuthContext } from '../auth/auth-context.js';
@@ -30,7 +42,9 @@ export class PersonalBudgetsController {
     @Query() query: BudgetsQueryDto,
     @RequestLocale() locale: Locale,
   ): Promise<SingleResponse<BudgetListPayload>> {
-    return single(await this.budgets.list(ctx, query.month, query.include_archived === 'true'), { locale });
+    return single(await this.budgets.list(ctx, query.month, query.include_archived === 'true'), {
+      locale,
+    });
   }
 
   @Post()

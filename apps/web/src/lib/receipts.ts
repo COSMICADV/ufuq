@@ -45,7 +45,15 @@ export async function toPage(
 ): Promise<Page> {
   if (file.type === 'application/pdf') {
     if (file.size > MAX_FILE_BYTES) throw new Error('too_large');
-    return { key: nextKey(), original: file, blob: file, canvas: null, url: null, pdf: true, name: file.name };
+    return {
+      key: nextKey(),
+      original: file,
+      blob: file,
+      canvas: null,
+      url: null,
+      pdf: true,
+      name: file.name,
+    };
   }
   if (!isImage(file)) throw new Error('unsupported');
   const ready = prepared ?? (await preparePhoto(file));
@@ -81,7 +89,11 @@ export async function uploadPage(
 }
 
 /** Upload one page as a receipt of a transaction. */
-export async function uploadReceipt(locale: Locale, transactionId: string, page: Page): Promise<Receipt> {
+export async function uploadReceipt(
+  locale: Locale,
+  transactionId: string,
+  page: Page,
+): Promise<Receipt> {
   return uploadPage(locale, 'finance_transaction', transactionId, page);
 }
 

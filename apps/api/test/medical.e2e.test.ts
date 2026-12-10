@@ -113,7 +113,6 @@ function week(): unknown[] {
   );
 }
 
-
 function server(): Parameters<typeof request>[0] {
   return app.getHttpServer() as Parameters<typeof request>[0];
 }
@@ -199,7 +198,14 @@ async function seedFixtures(): Promise<void> {
     }
     for (const role of SYSTEM_ROLES) {
       const row = await tx.role.create({
-        data: { id: generateId(), companyId: null, key: role.key, nameEn: role.nameEn, nameAr: role.nameAr, isSystem: true },
+        data: {
+          id: generateId(),
+          companyId: null,
+          key: role.key,
+          nameEn: role.nameEn,
+          nameAr: role.nameAr,
+          isSystem: true,
+        },
       });
       roleIdByKey.set(role.key, row.id);
     }
@@ -232,7 +238,14 @@ async function seedFixtures(): Promise<void> {
         },
       });
       await tx.user.create({
-        data: { id: generateId(), companyId, email: admin.email, passwordHash, roleId: adminRoleId, status: 'active' },
+        data: {
+          id: generateId(),
+          companyId,
+          email: admin.email,
+          passwordHash,
+          roleId: adminRoleId,
+          status: 'active',
+        },
       });
     });
   }
@@ -305,15 +318,20 @@ afterAll(async () => {
   await pglite.close();
 });
 
-
 // ---------------------------------------------------------------------------
 
 type Preset = Record<string, readonly (readonly [string, string])[]>;
 let presets: Preset = {};
 
-async function grantRole(employeeId: string, role: string, extra: readonly (readonly [string, string])[] = []) {
+async function grantRole(
+  employeeId: string,
+  role: string,
+  extra: readonly (readonly [string, string])[] = [],
+) {
   const grants = [...(presets[role] ?? []), ...extra].map(([key, scope]) => ({ key, scope }));
-  return (await api(ADMIN)).put(`/medical/staff/${employeeId}`).send({ clinical_role: role, permissions: grants });
+  return (await api(ADMIN))
+    .put(`/medical/staff/${employeeId}`)
+    .send({ clinical_role: role, permissions: grants });
 }
 
 let p1 = '';
@@ -356,7 +374,10 @@ describe('medical — access', () => {
       expect(saved.body.data.clinical_role).toBe(role);
     }
     const me = await (await api(DOCTOR_1)).get('/medical/me');
-    expect(me.body.data.permissions).toMatchObject({ 'patients.view': 'assigned', 'visits.clinical': 'assigned' });
+    expect(me.body.data.permissions).toMatchObject({
+      'patients.view': 'assigned',
+      'visits.clinical': 'assigned',
+    });
   });
 });
 
@@ -375,10 +396,14 @@ describe('medical — patients', () => {
     expect(a.body.data.primary_doctor.name).toBe('Mona Clinic');
     expect(a.body.data.can).toMatchObject({ manage: true, clinical: false, documents: false });
     p1 = a.body.data.id as string;
-    const b = await desk.post('/medical/patients').send({ full_name: 'Karim Youssef', primary_doctor_id: doctor2 });
+    const b = await desk
+      .post('/medical/patients')
+      .send({ full_name: 'Karim Youssef', primary_doctor_id: doctor2 });
     expect(b.body.data.file_number).toBe('P-000002');
     p2 = b.body.data.id as string;
-    const bad = await desk.post('/medical/patients').send({ full_name: 'X Y', primary_doctor_id: finance });
+    const bad = await desk
+      .post('/medical/patients')
+      .send({ full_name: 'X Y', primary_doctor_id: finance });
     expect(bad.status).toBe(422);
   });
 
@@ -424,9 +449,16 @@ describe('medical — patients', () => {
     const money = await api(FINANCE);
     expect((await money.get('/medical/patients')).body.meta.total).toBe(2);
     const one = await money.get(`/medical/patients/${p1}`);
-    expect(one.body.data.can).toMatchObject({ manage: false, view_visits: false, clinical: false, documents: false });
+    expect(one.body.data.can).toMatchObject({
+      manage: false,
+      view_visits: false,
+      clinical: false,
+      documents: false,
+    });
     expect((await money.get(`/medical/patients/${p1}/visits`)).status).toBe(403);
-    expect((await money.post('/medical/patients').send({ full_name: 'Not Allowed' })).status).toBe(403);
+    expect((await money.post('/medical/patients').send({ full_name: 'Not Allowed' })).status).toBe(
+      403,
+    );
   });
 });
 
@@ -452,19 +484,27 @@ describe('medical — visits', () => {
 
   it('the doctor writes notes; reception never sees them', async () => {
     const doc = await api(DOCTOR_1);
-    const noted = await doc.patch(`/medical/visits/${visit}`).send({ notes: 'BP 120/80, stable', status: 'completed' });
+    const noted = await doc
+      .patch(`/medical/visits/${visit}`)
+      .send({ notes: 'BP 120/80, stable', status: 'completed' });
     expect(noted.status).toBe(200);
     expect(noted.body.data.notes).toBe('BP 120/80, stable');
     const desk = await (await api(RECEPTION)).get(`/medical/patients/${p1}/visits`);
     expect(desk.body.data).toHaveLength(1);
     expect(desk.body.data[0]).not.toHaveProperty('notes');
     expect(desk.body.data[0].status).toBe('completed');
-    const day = await (await api(RECEPTION)).get('/medical/visits?from=2026-11-25T00:00:00.000Z&to=2026-11-26T00:00:00.000Z');
+    const day = await (
+      await api(RECEPTION)
+    ).get('/medical/visits?from=2026-11-25T00:00:00.000Z&to=2026-11-26T00:00:00.000Z');
     expect(day.body.data).toHaveLength(1);
     expect(day.body.data[0]).not.toHaveProperty('notes');
-    const other = await (await api(DOCTOR_2)).get('/medical/visits?from=2026-11-25T00:00:00.000Z&to=2026-11-26T00:00:00.000Z');
+    const other = await (
+      await api(DOCTOR_2)
+    ).get('/medical/visits?from=2026-11-25T00:00:00.000Z&to=2026-11-26T00:00:00.000Z');
     expect(other.body.data).toEqual([]);
-    expect((await (await api(DOCTOR_2)).patch(`/medical/visits/${visit}`).send({ notes: 'x' })).status).toBe(404);
+    expect(
+      (await (await api(DOCTOR_2)).patch(`/medical/visits/${visit}`).send({ notes: 'x' })).status,
+    ).toBe(404);
   });
 
   it('an archived file takes no new visits and leaves the list', async () => {
@@ -472,7 +512,9 @@ describe('medical — visits', () => {
     expect((await desk.post(`/medical/patients/${p2}/archive`)).status).toBe(201);
     expect((await desk.get('/medical/patients')).body.meta.total).toBe(1);
     expect((await desk.get('/medical/patients?archived=true')).body.meta.total).toBe(1);
-    const refused = await desk.post(`/medical/patients/${p2}/visits`).send({ visit_at: '2026-11-26T08:00:00.000Z' });
+    const refused = await desk
+      .post(`/medical/patients/${p2}/visits`)
+      .send({ visit_at: '2026-11-26T08:00:00.000Z' });
     expect(refused.status).toBe(422);
     expect((await desk.post(`/medical/patients/${p2}/restore`)).status).toBe(201);
   });
@@ -487,7 +529,10 @@ describe('medical — team permissions', () => {
     const desk = await api(RECEPTION);
     const self = await desk.put(`/medical/staff/${reception}`).send({
       clinical_role: 'reception',
-      permissions: [{ key: 'documents.view', scope: 'all' }, { key: 'staff.manage', scope: 'all' }],
+      permissions: [
+        { key: 'documents.view', scope: 'all' },
+        { key: 'staff.manage', scope: 'all' },
+      ],
     });
     expect(self.status).toBe(422);
     const handOut = await desk.put(`/medical/staff/${finance}`).send({
@@ -504,7 +549,9 @@ describe('medical — team permissions', () => {
   });
 
   it('removing someone from the team removes every grant', async () => {
-    const removed = await (await api(ADMIN)).put(`/medical/staff/${finance}`).send({ clinical_role: null, permissions: [] });
+    const removed = await (await api(ADMIN))
+      .put(`/medical/staff/${finance}`)
+      .send({ clinical_role: null, permissions: [] });
     expect(removed.status).toBe(200);
     expect((await (await api(FINANCE)).get('/medical/patients')).status).toBe(403);
   });
@@ -516,7 +563,13 @@ describe('medical — isolation and audit', () => {
     expect((await other.get('/medical/patients')).body.meta.total).toBe(0);
     expect((await other.get(`/medical/patients/${p1}`)).status).toBe(404);
     expect((await other.patch(`/medical/visits/${visit}`).send({ reason: 'x' })).status).toBe(404);
-    expect((await other.put(`/medical/staff/${doctor1}`).send({ clinical_role: 'doctor', permissions: [] })).status).toBe(404);
+    expect(
+      (
+        await other
+          .put(`/medical/staff/${doctor1}`)
+          .send({ clinical_role: 'doctor', permissions: [] })
+      ).status,
+    ).toBe(404);
     const own = await other.post('/medical/patients').send({ full_name: 'Other Patient' });
     expect(own.body.data.file_number).toBe('P-000001');
   });
@@ -524,11 +577,27 @@ describe('medical — isolation and audit', () => {
   it('changes are audited without clinical content', async () => {
     const rows = await withTenant(prisma, CLINIC, (tx) =>
       tx.auditLog.findMany({
-        where: { action: { in: ['PATIENT_CREATED', 'PATIENT_UPDATED', 'MEDICAL_VISIT_UPDATED', 'MEDICAL_PERMISSIONS_CHANGED'] } },
+        where: {
+          action: {
+            in: [
+              'PATIENT_CREATED',
+              'PATIENT_UPDATED',
+              'MEDICAL_VISIT_UPDATED',
+              'MEDICAL_PERMISSIONS_CHANGED',
+            ],
+          },
+        },
       }),
     );
     const actions = new Set(rows.map((r) => r.action));
-    expect(actions).toEqual(new Set(['PATIENT_CREATED', 'PATIENT_UPDATED', 'MEDICAL_VISIT_UPDATED', 'MEDICAL_PERMISSIONS_CHANGED']));
+    expect(actions).toEqual(
+      new Set([
+        'PATIENT_CREATED',
+        'PATIENT_UPDATED',
+        'MEDICAL_VISIT_UPDATED',
+        'MEDICAL_PERMISSIONS_CHANGED',
+      ]),
+    );
     const text = JSON.stringify(rows.map((r) => [r.oldValues, r.newValues]));
     expect(text).not.toContain('Hoda');
     expect(text).not.toContain('BP 120/80');
@@ -542,31 +611,49 @@ describe('medical — reception queue (C1)', () => {
 
   it('reception checks patients in: numbers per doctor, from 1', async () => {
     const desk = await api(RECEPTION);
-    p3 = (await desk.post('/medical/patients').send({ full_name: 'Mariam Adel' })).body.data.id as string;
-    const a = await desk.post('/medical/queue/check-in').send({ patient_id: p1, doctor_id: doctor1, reason: 'Follow-up' });
+    p3 = (await desk.post('/medical/patients').send({ full_name: 'Mariam Adel' })).body.data
+      .id as string;
+    const a = await desk
+      .post('/medical/queue/check-in')
+      .send({ patient_id: p1, doctor_id: doctor1, reason: 'Follow-up' });
     expect(a.status).toBe(201);
     expect(a.body.data).toMatchObject({ status: 'waiting', queue_number: 1 });
     expect(a.body.data.checked_in_at).not.toBeNull();
     first = a.body.data.id as string;
-    const b = await desk.post('/medical/queue/check-in').send({ patient_id: p2, doctor_id: doctor1 });
+    const b = await desk
+      .post('/medical/queue/check-in')
+      .send({ patient_id: p2, doctor_id: doctor1 });
     expect(b.body.data.queue_number).toBe(2);
-    const c = await desk.post('/medical/queue/check-in').send({ patient_id: p2, doctor_id: doctor2 });
+    const c = await desk
+      .post('/medical/queue/check-in')
+      .send({ patient_id: p2, doctor_id: doctor2 });
     expect(c.body.data.queue_number).toBe(1);
   });
 
   it('refuses a second check-in while waiting, and check-in without queue.manage', async () => {
-    const again = await (await api(RECEPTION)).post('/medical/queue/check-in').send({ patient_id: p1, doctor_id: doctor1 });
+    const again = await (await api(RECEPTION))
+      .post('/medical/queue/check-in')
+      .send({ patient_id: p1, doctor_id: doctor1 });
     expect(again.status).toBe(422);
     expect(again.body.error.fields.patient_id).toEqual(['already_taken']);
-    expect((await (await api(DOCTOR_1)).post('/medical/queue/check-in').send({ patient_id: p1, doctor_id: doctor2 })).status).toBe(403);
-    const notDoctor = await (await api(RECEPTION)).post('/medical/queue/check-in').send({ patient_id: p3, doctor_id: reception });
+    expect(
+      (
+        await (await api(DOCTOR_1))
+          .post('/medical/queue/check-in')
+          .send({ patient_id: p1, doctor_id: doctor2 })
+      ).status,
+    ).toBe(403);
+    const notDoctor = await (await api(RECEPTION))
+      .post('/medical/queue/check-in')
+      .send({ patient_id: p3, doctor_id: reception });
     expect(notDoctor.status).toBe(422);
   });
 
   it('two check-ins at the same moment take different numbers', async () => {
     const desk = await api(RECEPTION);
     const desk2 = await api(RECEPTION);
-    const p4 = (await desk.post('/medical/patients').send({ full_name: 'Youssef Nabil' })).body.data.id as string;
+    const p4 = (await desk.post('/medical/patients').send({ full_name: 'Youssef Nabil' })).body.data
+      .id as string;
     const [x, y] = await Promise.all([
       desk.post('/medical/queue/check-in').send({ patient_id: p3, doctor_id: doctor2 }),
       desk2.post('/medical/queue/check-in').send({ patient_id: p4, doctor_id: doctor2 }),
@@ -579,10 +666,14 @@ describe('medical — reception queue (C1)', () => {
     const desk = await (await api(RECEPTION)).get('/medical/queue');
     expect(desk.status).toBe(200);
     expect(desk.body.data.can_check_in).toBe(true);
-    expect(desk.body.data.visits.filter((v: { queue_number: number | null }) => v.queue_number !== null)).toHaveLength(5);
+    expect(
+      desk.body.data.visits.filter((v: { queue_number: number | null }) => v.queue_number !== null),
+    ).toHaveLength(5);
     expect(desk.body.data.visits[0]).not.toHaveProperty('notes');
     const mine = await (await api(DOCTOR_1)).get('/medical/queue');
-    const doctors = new Set(mine.body.data.visits.map((v: { doctor: { id: string } | null }) => v.doctor?.id));
+    const doctors = new Set(
+      mine.body.data.visits.map((v: { doctor: { id: string } | null }) => v.doctor?.id),
+    );
     expect([...doctors]).toEqual([doctor1]);
     expect(mine.body.data.can_check_in).toBe(false);
     const other = await (await api(ADMIN_OTHER)).get('/medical/queue');
@@ -608,7 +699,10 @@ describe('medical — reception queue (C1)', () => {
     const desk = await api(RECEPTION);
     const day = await desk.get(`/medical/queue?doctor_id=${doctor2}`);
     const waiting = day.body.data.visits.filter((v: { status: string }) => v.status === 'waiting');
-    for (const v of waiting) expect((await desk.post(`/medical/visits/${String(v.id)}/no-show`)).body.data.status).toBe('no_show');
+    for (const v of waiting)
+      expect((await desk.post(`/medical/visits/${String(v.id)}/no-show`)).body.data.status).toBe(
+        'no_show',
+      );
     const none = await (await api(DOCTOR_2)).post('/medical/queue/next').send({});
     expect(none.status).toBe(200);
     expect(none.body.data).toBeNull();
@@ -617,10 +711,23 @@ describe('medical — reception queue (C1)', () => {
   it('a scheduled appointment is checked in, not duplicated', async () => {
     const desk = await api(RECEPTION);
     const later = new Date(Date.now() + 60 * 60_000).toISOString();
-    const appt = await desk.post(`/medical/patients/${p3}/visits`).send({ visit_at: later, doctor_id: doctor1 });
+    const appt = await desk
+      .post(`/medical/patients/${p3}/visits`)
+      .send({ visit_at: later, doctor_id: doctor1 });
     const inQueue = await desk.get('/medical/queue');
-    expect(inQueue.body.data.visits.some((v: { id: string; status: string }) => v.id === appt.body.data.id && v.status === 'scheduled')).toBe(true);
-    const checked = await desk.post('/medical/queue/check-in').send({ patient_id: p3, doctor_id: doctor1, visit_id: appt.body.data.id });
-    expect(checked.body.data).toMatchObject({ id: appt.body.data.id, status: 'waiting', queue_number: 3 });
+    expect(
+      inQueue.body.data.visits.some(
+        (v: { id: string; status: string }) =>
+          v.id === appt.body.data.id && v.status === 'scheduled',
+      ),
+    ).toBe(true);
+    const checked = await desk
+      .post('/medical/queue/check-in')
+      .send({ patient_id: p3, doctor_id: doctor1, visit_id: appt.body.data.id });
+    expect(checked.body.data).toMatchObject({
+      id: appt.body.data.id,
+      status: 'waiting',
+      queue_number: 3,
+    });
   });
 });

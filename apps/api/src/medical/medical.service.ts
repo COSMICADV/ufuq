@@ -18,7 +18,11 @@ import { AuditDispatcher } from '../auth/audit-dispatcher.js';
 import type { AuthContext } from '../auth/auth-context.js';
 import { PRISMA_CLIENT } from '../common/db.tokens.js';
 import type { RequestOrigin } from '../common/request-context.js';
-import { fieldError, notFound, TenantScopedService } from '../company-structure/tenant-scoped.service.js';
+import {
+  fieldError,
+  notFound,
+  TenantScopedService,
+} from '../company-structure/tenant-scoped.service.js';
 
 import {
   patientScope,
@@ -29,8 +33,21 @@ import {
   visitScope,
 } from './medical-access.js';
 import type { MedicalAccess } from './medical-access.js';
-import type { CareTeamDto, CheckInDto, CreatePatientDto, CreateVisitDto, UpdatePatientDto, UpdateStaffDto, UpdateVisitDto } from './medical.dto.js';
-import { calendarDateIn, formatCalendarDate, instantAt, parseCalendarDate } from '../attendance/zoned-time.js';
+import type {
+  CareTeamDto,
+  CheckInDto,
+  CreatePatientDto,
+  CreateVisitDto,
+  UpdatePatientDto,
+  UpdateStaffDto,
+  UpdateVisitDto,
+} from './medical.dto.js';
+import {
+  calendarDateIn,
+  formatCalendarDate,
+  instantAt,
+  parseCalendarDate,
+} from '../attendance/zoned-time.js';
 import { MEDICAL_PERMISSIONS, nextFileNumber, ROLE_PRESETS } from './medical-rules.js';
 import type { ClinicalRoleKey, MedicalPermissionKey, MedicalScope } from './medical-rules.js';
 
@@ -51,7 +68,10 @@ export interface PersonRef {
 export interface StaffPayload extends PersonRef {
   readonly employee_code: string;
   readonly is_admin: boolean;
-  readonly permissions: readonly { readonly key: MedicalPermissionKey; readonly scope: MedicalScope }[];
+  readonly permissions: readonly {
+    readonly key: MedicalPermissionKey;
+    readonly scope: MedicalScope;
+  }[];
 }
 
 export interface StaffListPayload {
@@ -94,7 +114,11 @@ export interface PatientDetailPayload extends PatientPayload {
 
 export interface VisitPayload {
   readonly id: string;
-  readonly patient: { readonly id: string; readonly full_name: string; readonly file_number: string };
+  readonly patient: {
+    readonly id: string;
+    readonly full_name: string;
+    readonly file_number: string;
+  };
   readonly doctor: PersonRef | null;
   readonly visit_at: string;
   readonly reason: string | null;
@@ -120,7 +144,10 @@ interface EmployeeRow {
   readonly id: string;
   readonly firstName: string;
   readonly lastName: string;
-  readonly medicalStaff: { readonly clinicalRole: ClinicalRoleKey; readonly specialty: string | null } | null;
+  readonly medicalStaff: {
+    readonly clinicalRole: ClinicalRoleKey;
+    readonly specialty: string | null;
+  } | null;
 }
 
 const PERSON_SELECT = {
@@ -145,7 +172,12 @@ function dateOnly(value: Date | null): string | null {
 
 const PATIENT_INCLUDE = {
   primaryDoctor: { select: PERSON_SELECT },
-  visits: { select: { visitAt: true }, orderBy: { visitAt: 'desc' }, take: 1, where: { status: { not: 'cancelled' } } },
+  visits: {
+    select: { visitAt: true },
+    orderBy: { visitAt: 'desc' },
+    take: 1,
+    where: { status: { not: 'cancelled' } },
+  },
 } as const satisfies Prisma.PatientInclude;
 
 type PatientRow = Prisma.PatientGetPayload<{ include: typeof PATIENT_INCLUDE }>;
@@ -226,7 +258,10 @@ export class MedicalService extends TenantScopedService {
               ? MEDICAL_PERMISSIONS.map((key) => ({ key, scope: 'all' as const }))
               : row.medicalPermissions
                   .filter((p) => (MEDICAL_PERMISSIONS as readonly string[]).includes(p.key))
-                  .map((p) => ({ key: p.key as MedicalPermissionKey, scope: p.scope as MedicalScope })),
+                  .map((p) => ({
+                    key: p.key as MedicalPermissionKey,
+                    scope: p.scope as MedicalScope,
+                  })),
           };
         }),
         presets: ROLE_PRESETS,
@@ -249,26 +284,40 @@ export class MedicalService extends TenantScopedService {
     });
   }
 
-  updateStaff(ctx: AuthContext, employeeId: string, dto: UpdateStaffDto, origin: RequestOrigin): Promise<StaffPayload> {
+  updateStaff(
+    ctx: AuthContext,
+    employeeId: string,
+    dto: UpdateStaffDto,
+    origin: RequestOrigin,
+  ): Promise<StaffPayload> {
     return this.tenant(ctx, async (tx) => {
       const access = await resolveAccess(tx, ctx);
       requireGrant(access, 'staff.manage');
       const employee = await tx.employee.findFirst({
         where: { id: employeeId, deletedAt: null },
-        select: { ...PERSON_SELECT, employeeCode: true, user: { select: { role: { select: { key: true } } } } },
+        select: {
+          ...PERSON_SELECT,
+          employeeCode: true,
+          user: { select: { role: { select: { key: true } } } },
+        },
       });
       if (!employee) throw notFound();
       const targetIsAdmin = ['admin', 'super_admin'].includes(employee.user?.role.key ?? '');
       // An admin's access comes from the role and is not edited here; and a
       // non-admin cannot change their own grants or hand out staff.manage.
-      if (targetIsAdmin && dto.permissions.length > 0) throw fieldError({ permissions: ['not_allowed'] });
-      if (!access.admin && employeeId === access.employeeId) throw fieldError({ employee_id: ['not_allowed'] });
+      if (targetIsAdmin && dto.permissions.length > 0)
+        throw fieldError({ permissions: ['not_allowed'] });
+      if (!access.admin && employeeId === access.employeeId)
+        throw fieldError({ employee_id: ['not_allowed'] });
       const keys = new Set<string>();
       for (const grant of dto.permissions) {
         if (keys.has(grant.key)) throw fieldError({ permissions: ['invalid'] });
         keys.add(grant.key);
       }
-      const before = await tx.medicalPermission.findMany({ where: { employeeId }, select: { key: true, scope: true } });
+      const before = await tx.medicalPermission.findMany({
+        where: { employeeId },
+        select: { key: true, scope: true },
+      });
       const staffManageChanged =
         before.some((p) => p.key === 'staff.manage') !== keys.has('staff.manage');
       if (!access.admin && staffManageChanged) throw fieldError({ permissions: ['not_allowed'] });
@@ -279,14 +328,28 @@ export class MedicalService extends TenantScopedService {
       } else {
         await tx.medicalStaff.upsert({
           where: { employeeId },
-          create: { employeeId, companyId: ctx.companyId, clinicalRole: dto.clinical_role, specialty: dto.specialty ?? null },
-          update: { clinicalRole: dto.clinical_role, ...(dto.specialty !== undefined ? { specialty: dto.specialty } : {}) },
+          create: {
+            employeeId,
+            companyId: ctx.companyId,
+            clinicalRole: dto.clinical_role,
+            specialty: dto.specialty ?? null,
+          },
+          update: {
+            clinicalRole: dto.clinical_role,
+            ...(dto.specialty !== undefined ? { specialty: dto.specialty } : {}),
+          },
         });
       }
       await tx.medicalPermission.deleteMany({ where: { employeeId } });
       if (grants.length > 0) {
         await tx.medicalPermission.createMany({
-          data: grants.map((g) => ({ companyId: ctx.companyId, employeeId, key: g.key, scope: g.scope, grantedBy: ctx.userId })),
+          data: grants.map((g) => ({
+            companyId: ctx.companyId,
+            employeeId,
+            key: g.key,
+            scope: g.scope,
+            grantedBy: ctx.userId,
+          })),
         });
       }
       await this.audit.record(tx, {
@@ -308,10 +371,17 @@ export class MedicalService extends TenantScopedService {
         id: employee.id,
         name: `${employee.firstName} ${employee.lastName}`.trim(),
         clinical_role: role,
-        specialty: role === null ? null : dto.specialty !== undefined ? dto.specialty : (employee.medicalStaff?.specialty ?? null),
+        specialty:
+          role === null
+            ? null
+            : dto.specialty !== undefined
+              ? dto.specialty
+              : (employee.medicalStaff?.specialty ?? null),
         employee_code: employee.employeeCode,
         is_admin: targetIsAdmin,
-        permissions: targetIsAdmin ? MEDICAL_PERMISSIONS.map((key) => ({ key, scope: 'all' as const })) : grants,
+        permissions: targetIsAdmin
+          ? MEDICAL_PERMISSIONS.map((key) => ({ key, scope: 'all' as const }))
+          : grants,
       };
     });
   }
@@ -322,7 +392,13 @@ export class MedicalService extends TenantScopedService {
 
   patients(
     ctx: AuthContext,
-    query: { readonly q?: string; readonly archived?: boolean; readonly mine?: boolean; readonly skip: number; readonly take: number },
+    query: {
+      readonly q?: string;
+      readonly archived?: boolean;
+      readonly mine?: boolean;
+      readonly skip: number;
+      readonly take: number;
+    },
   ): Promise<{ items: PatientPayload[]; total: number }> {
     return this.tenant(ctx, async (tx) => {
       const access = await resolveAccess(tx, ctx);
@@ -346,7 +422,13 @@ export class MedicalService extends TenantScopedService {
         ],
       };
       const [rows, total] = await Promise.all([
-        tx.patient.findMany({ where, include: PATIENT_INCLUDE, orderBy: { createdAt: 'desc' }, skip: query.skip, take: query.take }),
+        tx.patient.findMany({
+          where,
+          include: PATIENT_INCLUDE,
+          orderBy: { createdAt: 'desc' },
+          skip: query.skip,
+          take: query.take,
+        }),
         tx.patient.count({ where }),
       ]);
       return { items: rows.map(patientPayload), total };
@@ -362,18 +444,30 @@ export class MedicalService extends TenantScopedService {
     });
   }
 
-  createPatient(ctx: AuthContext, dto: CreatePatientDto, origin: RequestOrigin): Promise<PatientDetailPayload> {
+  createPatient(
+    ctx: AuthContext,
+    dto: CreatePatientDto,
+    origin: RequestOrigin,
+  ): Promise<PatientDetailPayload> {
     return this.tenant(ctx, async (tx) => {
       const access = await resolveAccess(tx, ctx);
       const scope = requireGrant(access, 'patients.manage');
-      if (scope !== 'all' && (dto.primary_doctor_id ?? null) !== null && dto.primary_doctor_id !== access.employeeId) {
+      if (
+        scope !== 'all' &&
+        (dto.primary_doctor_id ?? null) !== null &&
+        dto.primary_doctor_id !== access.employeeId
+      ) {
         throw fieldError({ primary_doctor_id: ['not_allowed'] });
       }
-      if (dto.primary_doctor_id) await this.requireStaff(tx, dto.primary_doctor_id, 'primary_doctor_id');
+      if (dto.primary_doctor_id)
+        await this.requireStaff(tx, dto.primary_doctor_id, 'primary_doctor_id');
       const id = generateId();
       // One registration at a time per company, so two receptionists never take the same file number.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`patient-file:${ctx.companyId}`}, 0))`;
-      const highest = await tx.patient.findFirst({ orderBy: { fileNumber: 'desc' }, select: { fileNumber: true } });
+      const highest = await tx.patient.findFirst({
+        orderBy: { fileNumber: 'desc' },
+        select: { fileNumber: true },
+      });
       await tx.patient.create({
         data: {
           id,
@@ -391,9 +485,14 @@ export class MedicalService extends TenantScopedService {
       });
       // An "assigned" creator joins the care team, or they could not open the file they just made.
       if (scope !== 'all' && access.employeeId && dto.primary_doctor_id !== access.employeeId) {
-        await tx.patientCareTeam.create({ data: { patientId: id, employeeId: access.employeeId, companyId: ctx.companyId } });
+        await tx.patientCareTeam.create({
+          data: { patientId: id, employeeId: access.employeeId, companyId: ctx.companyId },
+        });
       }
-      const created = await tx.patient.findUniqueOrThrow({ where: { id }, select: { fileNumber: true } });
+      const created = await tx.patient.findUniqueOrThrow({
+        where: { id },
+        select: { fileNumber: true },
+      });
       await this.audit.record(tx, {
         companyId: ctx.companyId,
         userId: ctx.userId,
@@ -408,7 +507,12 @@ export class MedicalService extends TenantScopedService {
     });
   }
 
-  updatePatient(ctx: AuthContext, id: string, dto: UpdatePatientDto, origin: RequestOrigin): Promise<PatientDetailPayload> {
+  updatePatient(
+    ctx: AuthContext,
+    id: string,
+    dto: UpdatePatientDto,
+    origin: RequestOrigin,
+  ): Promise<PatientDetailPayload> {
     return this.tenant(ctx, async (tx) => {
       const access = await resolveAccess(tx, ctx);
       const scope = requireGrant(access, 'patients.manage');
@@ -416,13 +520,21 @@ export class MedicalService extends TenantScopedService {
       if (current.archivedAt) throw fieldError({ patient: ['not_active'] });
       const data: Prisma.PatientUpdateInput = {};
       const changed: string[] = [];
-      const set = <K extends keyof Prisma.PatientUpdateInput>(field: string, key: K, value: Prisma.PatientUpdateInput[K]): void => {
+      const set = <K extends keyof Prisma.PatientUpdateInput>(
+        field: string,
+        key: K,
+        value: Prisma.PatientUpdateInput[K],
+      ): void => {
         data[key] = value;
         changed.push(field);
       };
       if (dto.full_name !== undefined) set('full_name', 'fullName', dto.full_name);
       if (dto.date_of_birth !== undefined) {
-        set('date_of_birth', 'dateOfBirth', dto.date_of_birth ? new Date(`${dto.date_of_birth}T00:00:00Z`) : null);
+        set(
+          'date_of_birth',
+          'dateOfBirth',
+          dto.date_of_birth ? new Date(`${dto.date_of_birth}T00:00:00Z`) : null,
+        );
       }
       if (dto.gender !== undefined) set('gender', 'gender', dto.gender);
       if (dto.phone !== undefined) set('phone', 'phone', dto.phone || null);
@@ -431,11 +543,14 @@ export class MedicalService extends TenantScopedService {
       if (dto.primary_doctor_id !== undefined) {
         // Who the primary doctor is decides who can reach the file: only an "all" manager changes it.
         if (scope !== 'all') throw fieldError({ primary_doctor_id: ['not_allowed'] });
-        if (dto.primary_doctor_id !== null) await this.requireStaff(tx, dto.primary_doctor_id, 'primary_doctor_id');
+        if (dto.primary_doctor_id !== null)
+          await this.requireStaff(tx, dto.primary_doctor_id, 'primary_doctor_id');
         set(
           'primary_doctor_id',
           'primaryDoctor',
-          dto.primary_doctor_id === null ? { disconnect: true } : { connect: { id: dto.primary_doctor_id } },
+          dto.primary_doctor_id === null
+            ? { disconnect: true }
+            : { connect: { id: dto.primary_doctor_id } },
         );
       }
       if (changed.length > 0) {
@@ -455,13 +570,21 @@ export class MedicalService extends TenantScopedService {
     });
   }
 
-  setArchived(ctx: AuthContext, id: string, archived: boolean, origin: RequestOrigin): Promise<PatientDetailPayload> {
+  setArchived(
+    ctx: AuthContext,
+    id: string,
+    archived: boolean,
+    origin: RequestOrigin,
+  ): Promise<PatientDetailPayload> {
     return this.tenant(ctx, async (tx) => {
       const access = await resolveAccess(tx, ctx);
       const scope = requireGrant(access, 'patients.manage');
       const current = await reachablePatient(tx, access, scope, id);
       if ((current.archivedAt !== null) !== archived) {
-        await tx.patient.update({ where: { id }, data: { archivedAt: archived ? new Date() : null } });
+        await tx.patient.update({
+          where: { id },
+          data: { archivedAt: archived ? new Date() : null },
+        });
         await this.audit.record(tx, {
           companyId: ctx.companyId,
           userId: ctx.userId,
@@ -477,7 +600,12 @@ export class MedicalService extends TenantScopedService {
     });
   }
 
-  setCareTeam(ctx: AuthContext, id: string, dto: CareTeamDto, origin: RequestOrigin): Promise<PatientDetailPayload> {
+  setCareTeam(
+    ctx: AuthContext,
+    id: string,
+    dto: CareTeamDto,
+    origin: RequestOrigin,
+  ): Promise<PatientDetailPayload> {
     return this.tenant(ctx, async (tx) => {
       const access = await resolveAccess(tx, ctx);
       // The care team decides who reaches the file: an "all" manager only.
@@ -486,7 +614,10 @@ export class MedicalService extends TenantScopedService {
       await reachablePatient(tx, access, scope, id);
       const ids = [...new Set(dto.employee_ids)];
       for (const employeeId of ids) await this.requireStaff(tx, employeeId, 'employee_ids');
-      const before = await tx.patientCareTeam.findMany({ where: { patientId: id }, select: { employeeId: true } });
+      const before = await tx.patientCareTeam.findMany({
+        where: { patientId: id },
+        select: { employeeId: true },
+      });
       await tx.patientCareTeam.deleteMany({ where: { patientId: id } });
       if (ids.length > 0) {
         await tx.patientCareTeam.createMany({
@@ -531,7 +662,8 @@ export class MedicalService extends TenantScopedService {
     return this.tenant(ctx, async (tx) => {
       const access = await resolveAccess(tx, ctx);
       const scope = requireGrant(access, 'visits.view');
-      if (!(to > from) || to.getTime() - from.getTime() > 62 * 86_400_000) throw fieldError({ to: ['invalid'] });
+      if (!(to > from) || to.getTime() - from.getTime() > 62 * 86_400_000)
+        throw fieldError({ to: ['invalid'] });
       const rows = await tx.medicalVisit.findMany({
         where: {
           AND: [
@@ -548,13 +680,19 @@ export class MedicalService extends TenantScopedService {
     });
   }
 
-  createVisit(ctx: AuthContext, patientId: string, dto: CreateVisitDto, origin: RequestOrigin): Promise<VisitPayload> {
+  createVisit(
+    ctx: AuthContext,
+    patientId: string,
+    dto: CreateVisitDto,
+    origin: RequestOrigin,
+  ): Promise<VisitPayload> {
     return this.tenant(ctx, async (tx) => {
       const access = await resolveAccess(tx, ctx);
       const scope = requireGrant(access, 'visits.manage');
       const patient = await reachablePatient(tx, access, scope, patientId);
       if (patient.archivedAt) throw fieldError({ patient: ['not_active'] });
-      if ((dto.notes ?? null) !== null && !(await this.reachesClinical(tx, access, patientId))) throw fieldError({ notes: ['not_allowed'] });
+      if ((dto.notes ?? null) !== null && !(await this.reachesClinical(tx, access, patientId)))
+        throw fieldError({ notes: ['not_allowed'] });
       if (dto.doctor_id) await this.requireStaff(tx, dto.doctor_id, 'doctor_id');
       const id = generateId();
       const row = await tx.medicalVisit.create({
@@ -585,11 +723,19 @@ export class MedicalService extends TenantScopedService {
     });
   }
 
-  updateVisit(ctx: AuthContext, id: string, dto: UpdateVisitDto, origin: RequestOrigin): Promise<VisitPayload> {
+  updateVisit(
+    ctx: AuthContext,
+    id: string,
+    dto: UpdateVisitDto,
+    origin: RequestOrigin,
+  ): Promise<VisitPayload> {
     return this.tenant(ctx, async (tx) => {
       const access = await resolveAccess(tx, ctx);
       const scope = requireGrant(access, 'visits.manage');
-      const current = await tx.medicalVisit.findFirst({ where: { id, ...visitScope(access, scope) }, select: { patientId: true } });
+      const current = await tx.medicalVisit.findFirst({
+        where: { id, ...visitScope(access, scope) },
+        select: { patientId: true },
+      });
       if (!current) throw notFound();
       if (dto.notes !== undefined && !(await this.reachesClinical(tx, access, current.patientId))) {
         throw fieldError({ notes: ['not_allowed'] });
@@ -597,12 +743,25 @@ export class MedicalService extends TenantScopedService {
       if (dto.doctor_id) await this.requireStaff(tx, dto.doctor_id, 'doctor_id');
       const data: Prisma.MedicalVisitUpdateInput = {};
       const changed: string[] = [];
-      if (dto.visit_at !== undefined) { data.visitAt = new Date(dto.visit_at); changed.push('visit_at'); }
-      if (dto.reason !== undefined) { data.reason = dto.reason || null; changed.push('reason'); }
-      if (dto.notes !== undefined) { data.notes = dto.notes || null; changed.push('notes'); }
-      if (dto.status !== undefined) { data.status = dto.status; changed.push('status'); }
+      if (dto.visit_at !== undefined) {
+        data.visitAt = new Date(dto.visit_at);
+        changed.push('visit_at');
+      }
+      if (dto.reason !== undefined) {
+        data.reason = dto.reason || null;
+        changed.push('reason');
+      }
+      if (dto.notes !== undefined) {
+        data.notes = dto.notes || null;
+        changed.push('notes');
+      }
+      if (dto.status !== undefined) {
+        data.status = dto.status;
+        changed.push('status');
+      }
       if (dto.doctor_id !== undefined) {
-        data.doctor = dto.doctor_id === null ? { disconnect: true } : { connect: { id: dto.doctor_id } };
+        data.doctor =
+          dto.doctor_id === null ? { disconnect: true } : { connect: { id: dto.doctor_id } };
         changed.push('doctor_id');
       }
       const row = await tx.medicalVisit.update({ where: { id }, data, include: VISIT_INCLUDE });
@@ -622,13 +781,16 @@ export class MedicalService extends TenantScopedService {
     });
   }
 
-
   // -------------------------------------------------------------------------
   // Reception: the day's queue (phase C1)
   // -------------------------------------------------------------------------
 
   /** The day's queue: checked-in patients by number, plus that day's appointments. */
-  queue(ctx: AuthContext, date: string | undefined, doctorId: string | undefined): Promise<QueuePayload> {
+  queue(
+    ctx: AuthContext,
+    date: string | undefined,
+    doctorId: string | undefined,
+  ): Promise<QueuePayload> {
     return this.tenant(ctx, async (tx) => {
       const access = await resolveAccess(tx, ctx);
       const scope = requireGrant(access, 'visits.view');
@@ -639,7 +801,8 @@ export class MedicalService extends TenantScopedService {
       const start = instantAt(day, 0, timeZone);
       const end = instantAt(day, 24 * 60, timeZone);
       // An "own patients" doctor's queue is theirs alone, whoever else their patients see.
-      const whose = scope === 'all' ? doctorId : (access.employeeId ?? '00000000-0000-0000-0000-000000000000');
+      const whose =
+        scope === 'all' ? doctorId : (access.employeeId ?? '00000000-0000-0000-0000-000000000000');
       const rows = await tx.medicalVisit.findMany({
         where: {
           AND: [
@@ -658,7 +821,11 @@ export class MedicalService extends TenantScopedService {
         take: 500,
       });
       const doctors = await tx.employee.findMany({
-        where: { deletedAt: null, status: 'active', medicalStaff: { is: { clinicalRole: 'doctor' } } },
+        where: {
+          deletedAt: null,
+          status: 'active',
+          medicalStaff: { is: { clinicalRole: 'doctor' } },
+        },
         select: PERSON_SELECT,
         orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
       });
@@ -685,18 +852,29 @@ export class MedicalService extends TenantScopedService {
       const now = new Date();
       const queueDate = new Date(`${formatCalendarDate(calendarDateIn(now, timeZone))}T00:00:00Z`);
       if (dto.visit_id) {
-        const visit = await tx.medicalVisit.findFirst({ where: { id: dto.visit_id, patientId: dto.patient_id }, select: { status: true } });
+        const visit = await tx.medicalVisit.findFirst({
+          where: { id: dto.visit_id, patientId: dto.patient_id },
+          select: { status: true },
+        });
         if (!visit) throw fieldError({ visit_id: ['not_found'] });
         if (visit.status !== 'scheduled') throw fieldError({ visit_id: ['not_active'] });
       }
       const already = await tx.medicalVisit.findFirst({
-        where: { patientId: dto.patient_id, doctorId: dto.doctor_id, queueDate, status: { in: ['waiting', 'in_progress'] } },
+        where: {
+          patientId: dto.patient_id,
+          doctorId: dto.doctor_id,
+          queueDate,
+          status: { in: ['waiting', 'in_progress'] },
+        },
         select: { id: true },
       });
       if (already) throw fieldError({ patient_id: ['already_taken'] });
       // One check-in at a time per doctor and day, so two receptionists never take the same number.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`queue:${ctx.companyId}:${dto.doctor_id}:${queueDate.toISOString()}`}, 0))`;
-      const last = await tx.medicalVisit.aggregate({ where: { doctorId: dto.doctor_id, queueDate }, _max: { queueNumber: true } });
+      const last = await tx.medicalVisit.aggregate({
+        where: { doctorId: dto.doctor_id, queueDate },
+        _max: { queueNumber: true },
+      });
       const queueNumber = (last._max.queueNumber ?? 0) + 1;
       const fields = {
         doctorId: dto.doctor_id,
@@ -707,9 +885,20 @@ export class MedicalService extends TenantScopedService {
         ...(dto.reason !== undefined ? { reason: dto.reason || null } : {}),
       };
       const row = dto.visit_id
-        ? await tx.medicalVisit.update({ where: { id: dto.visit_id }, data: fields, include: VISIT_INCLUDE })
+        ? await tx.medicalVisit.update({
+            where: { id: dto.visit_id },
+            data: fields,
+            include: VISIT_INCLUDE,
+          })
         : await tx.medicalVisit.create({
-            data: { id: generateId(), companyId: ctx.companyId, patientId: dto.patient_id, visitAt: now, createdBy: ctx.userId, ...fields },
+            data: {
+              id: generateId(),
+              companyId: ctx.companyId,
+              patientId: dto.patient_id,
+              visitAt: now,
+              createdBy: ctx.userId,
+              ...fields,
+            },
             include: VISIT_INCLUDE,
           });
       await this.audit.record(tx, {
@@ -718,7 +907,11 @@ export class MedicalService extends TenantScopedService {
         action: 'MEDICAL_VISIT_CHECKED_IN',
         entityType: 'medical_visit',
         entityId: row.id,
-        newValues: { patient_id: dto.patient_id, doctor_id: dto.doctor_id, queue_number: queueNumber },
+        newValues: {
+          patient_id: dto.patient_id,
+          doctor_id: dto.doctor_id,
+          queue_number: queueNumber,
+        },
         ipAddress: origin.ipAddress,
         userAgent: origin.userAgent,
       });
@@ -727,11 +920,19 @@ export class MedicalService extends TenantScopedService {
   }
 
   /** Move a visit along the queue: waiting → in_progress → completed, or → no_show. */
-  advance(ctx: AuthContext, id: string, to: 'in_progress' | 'completed' | 'no_show', origin: RequestOrigin): Promise<VisitPayload> {
+  advance(
+    ctx: AuthContext,
+    id: string,
+    to: 'in_progress' | 'completed' | 'no_show',
+    origin: RequestOrigin,
+  ): Promise<VisitPayload> {
     return this.tenant(ctx, async (tx) => {
       const access = await resolveAccess(tx, ctx);
       const scope = requireGrant(access, 'visits.manage');
-      const current = await tx.medicalVisit.findFirst({ where: { id, ...visitScope(access, scope) }, select: { status: true } });
+      const current = await tx.medicalVisit.findFirst({
+        where: { id, ...visitScope(access, scope) },
+        select: { status: true },
+      });
       if (!current) throw notFound();
       const allowed: Readonly<Record<typeof to, readonly string[]>> = {
         in_progress: ['waiting', 'scheduled'],
@@ -764,15 +965,22 @@ export class MedicalService extends TenantScopedService {
   }
 
   /** The doctor calls the next waiting patient (lowest number today) — or null when nobody waits. */
-  next(ctx: AuthContext, doctorId: string | undefined, origin: RequestOrigin): Promise<VisitPayload | null> {
+  next(
+    ctx: AuthContext,
+    doctorId: string | undefined,
+    origin: RequestOrigin,
+  ): Promise<VisitPayload | null> {
     return this.tenant(ctx, async (tx) => {
       const access = await resolveAccess(tx, ctx);
       const scope = requireGrant(access, 'visits.manage');
       const doctor = doctorId ?? access.employeeId;
       if (!doctor) throw fieldError({ doctor_id: ['required'] });
-      if (scope !== 'all' && doctor !== access.employeeId) throw fieldError({ doctor_id: ['not_allowed'] });
+      if (scope !== 'all' && doctor !== access.employeeId)
+        throw fieldError({ doctor_id: ['not_allowed'] });
       const timeZone = await this.timeZone(tx, ctx);
-      const queueDate = new Date(`${formatCalendarDate(calendarDateIn(new Date(), timeZone))}T00:00:00Z`);
+      const queueDate = new Date(
+        `${formatCalendarDate(calendarDateIn(new Date(), timeZone))}T00:00:00Z`,
+      );
       const waiting = await tx.medicalVisit.findFirst({
         where: { doctorId: doctor, queueDate, status: 'waiting' },
         orderBy: { queueNumber: 'asc' },
@@ -783,7 +991,10 @@ export class MedicalService extends TenantScopedService {
   }
 
   private async timeZone(tx: TenantClient, ctx: AuthContext): Promise<string> {
-    const company = await tx.company.findUnique({ where: { id: ctx.companyId }, select: { timezone: true } });
+    const company = await tx.company.findUnique({
+      where: { id: ctx.companyId },
+      select: { timezone: true },
+    });
     return company?.timezone ?? 'Africa/Cairo';
   }
 
@@ -806,18 +1017,35 @@ export class MedicalService extends TenantScopedService {
     if (!row) throw fieldError({ [field]: ['not_found'] });
   }
 
-  private reaches(tx: TenantClient, access: MedicalAccess, key: MedicalPermissionKey, patientId: string): Promise<boolean> {
+  private reaches(
+    tx: TenantClient,
+    access: MedicalAccess,
+    key: MedicalPermissionKey,
+    patientId: string,
+  ): Promise<boolean> {
     return reaches(tx, access, key, patientId);
   }
 
-  private reachesClinical(tx: TenantClient, access: MedicalAccess, patientId: string): Promise<boolean> {
+  private reachesClinical(
+    tx: TenantClient,
+    access: MedicalAccess,
+    patientId: string,
+  ): Promise<boolean> {
     return this.reaches(tx, access, 'visits.clinical', patientId);
   }
 
-  private async visitPayload(tx: TenantClient, access: MedicalAccess, row: VisitRow): Promise<VisitPayload> {
+  private async visitPayload(
+    tx: TenantClient,
+    access: MedicalAccess,
+    row: VisitRow,
+  ): Promise<VisitPayload> {
     const base: VisitPayload = {
       id: row.id,
-      patient: { id: row.patient.id, full_name: row.patient.fullName, file_number: row.patient.fileNumber },
+      patient: {
+        id: row.patient.id,
+        full_name: row.patient.fullName,
+        file_number: row.patient.fileNumber,
+      },
       doctor: row.doctor ? person(row.doctor) : null,
       visit_at: row.visitAt.toISOString(),
       reason: row.reason,
@@ -831,25 +1059,33 @@ export class MedicalService extends TenantScopedService {
     return clinical ? { ...base, notes: row.notes } : base;
   }
 
-  private async detail(tx: TenantClient, access: MedicalAccess, id: string): Promise<PatientDetailPayload> {
+  private async detail(
+    tx: TenantClient,
+    access: MedicalAccess,
+    id: string,
+  ): Promise<PatientDetailPayload> {
     const row = await tx.patient.findUniqueOrThrow({
       where: { id },
       include: {
         ...PATIENT_INCLUDE,
-        careTeam: { include: { employee: { select: PERSON_SELECT } }, orderBy: { createdAt: 'asc' } },
+        careTeam: {
+          include: { employee: { select: PERSON_SELECT } },
+          orderBy: { createdAt: 'asc' },
+        },
         _count: { select: { visits: true } },
       },
     });
-    const [manage, viewVisits, manageVisits, clinical, documents, labs, imaging, upload] = await Promise.all([
-      this.reaches(tx, access, 'patients.manage', id),
-      this.reaches(tx, access, 'visits.view', id),
-      this.reaches(tx, access, 'visits.manage', id),
-      this.reaches(tx, access, 'visits.clinical', id),
-      this.reaches(tx, access, 'documents.view', id),
-      this.reaches(tx, access, 'labs.view', id),
-      this.reaches(tx, access, 'imaging.view', id),
-      this.reaches(tx, access, 'documents.upload', id),
-    ]);
+    const [manage, viewVisits, manageVisits, clinical, documents, labs, imaging, upload] =
+      await Promise.all([
+        this.reaches(tx, access, 'patients.manage', id),
+        this.reaches(tx, access, 'visits.view', id),
+        this.reaches(tx, access, 'visits.manage', id),
+        this.reaches(tx, access, 'visits.clinical', id),
+        this.reaches(tx, access, 'documents.view', id),
+        this.reaches(tx, access, 'labs.view', id),
+        this.reaches(tx, access, 'imaging.view', id),
+        this.reaches(tx, access, 'documents.upload', id),
+      ]);
     return {
       ...patientPayload(row),
       national_id: row.nationalId,
