@@ -3781,7 +3781,9 @@
       "discount": "Rabatt",
       "service": "Service ({rate} %)",
       "tax": "MwSt. ({rate} %)",
-      "total": "Gesamt"
+      "total": "Gesamt",
+      "cost": "Zutatenkosten",
+      "gross_profit": "Rohertrag"
     },
     "home": {
       "title": "Restaurant",
@@ -3832,7 +3834,10 @@
       "service_rate": "Servicezuschlag %",
       "service_help": "Nur im Haus. 0 für keinen.",
       "archive": "Filiale schließen (Verlauf bleibt)",
-      "archive_blocked": "Schließen Sie zuerst die offenen Bestellungen ab."
+      "archive_blocked": "Schließen Sie zuerst die offenen Bestellungen ab.",
+      "warehouse": "Lagerort der Küche",
+      "warehouse_help": "Die Zutaten jeder Bestellung werden von diesem Lagerort abgebucht.",
+      "warehouse_none": "Keinen Bestand abbuchen"
     },
     "tables": {
       "title": "Tische",
@@ -3941,7 +3946,7 @@
       "rows_invalid": "Jede Zeile braucht Name und gültigen Preis.",
       "ingredients": "Zutaten",
       "ingredients_help": "Wird in der nächsten Phase für den Bestand genutzt.",
-      "recipe": "Rezept",
+      "recipe": "Rezeptnotizen",
       "recipe_help": "Nur Sie sehen das Rezept.",
       "prep": "Zubereitung",
       "photo": "Foto",
@@ -4000,7 +4005,8 @@
       "item_notes_hint": "z. B. Durchgebraten",
       "add_to_order": "Hinzufügen · {total}",
       "ready_pickup": "Bestellung #{number} ist abholbereit",
-      "ready_delivery": "Bestellung #{number} ist bereit zur Lieferung"
+      "ready_delivery": "Bestellung #{number} ist bereit zur Lieferung",
+      "stock_short": "Nicht genug {name} auf Lager (noch {available} {unit}). Nachfüllen oder Bestellung ändern."
     },
     "kitchen": {
       "title": "Küche",
@@ -4114,6 +4120,38 @@
       "auto_advance": "Bestellung auf Fertig setzen, wenn alle Positionen abgehakt sind",
       "large_text": "Große Schrift",
       "settings_help": "Einstellungen werden nur auf diesem Gerät gespeichert."
+    },
+    "recipe": {
+      "title": "Rezept und Kosten: {name}",
+      "costing_title": "Rezept und Kosten",
+      "costing_help": "Verknüpfen Sie das Gericht mit Lagerprodukten, sehen Sie seine Kosten und lassen Sie jeden Verkauf die Zutaten abbuchen.",
+      "costing_after_save": "Speichern Sie zuerst das Gericht, dann das Rezept.",
+      "open": "Rezept und Kosten",
+      "help": "Geben Sie an, woraus eine Portion besteht, in der Einheit jedes Produkts (zum Beispiel 0.180 kg).",
+      "help_sizes": "Geben Sie an, woraus eine Portion besteht. Eine Größe kann ein eigenes Rezept haben, das für diese Größe das allgemeine ersetzt.",
+      "recipe": "Rezept",
+      "all_sizes": "Alle Größen",
+      "uses_item_recipe": "Verwendet das allgemeine Rezept.",
+      "own_recipe_for": "Eigenes Rezept für {size}",
+      "empty": "Noch keine Zutaten.",
+      "add_ingredient": "Zutat hinzufügen",
+      "search_products": "Produkt suchen",
+      "search_hint": "Name oder Artikelnummer",
+      "no_products": "Keine passenden Produkte im Lager.",
+      "products_failed": "Produkte konnten nicht geladen werden. Bitte erneut versuchen.",
+      "quantity_for": "Menge von {name}",
+      "quantity_invalid": "Jede Menge muss größer als null sein, mit höchstens drei Nachkommastellen.",
+      "remove": "Entfernen",
+      "save": "Rezept speichern",
+      "saved": "Rezept gespeichert. Die Kosten sind aktualisiert.",
+      "save_refused": "Das Rezept konnte nicht gespeichert werden. Prüfen Sie Produkte und Mengen.",
+      "unsaved": "Die Kosten unten stammen vom letzten Speichern.",
+      "costs_title": "Kosten und Marge pro Portion",
+      "size": "Größe",
+      "price": "Preis",
+      "cost": "Kosten",
+      "margin": "Marge",
+      "remove_named": "{name} entfernen"
     }
   },
   "restaurants": {

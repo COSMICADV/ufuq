@@ -20,6 +20,7 @@ import { Badge, Button, Field, Input, Modal, Textarea, Toggle } from '../design-
 import { ErrorState, LoadingState } from '../settings/screen-states';
 import { useResource } from '../settings/use-resource';
 
+import { RecipeDialog } from './recipe-editor';
 import { money, RestaurantGate, restaurantBase } from './restaurant-parts';
 import type { Surface } from './restaurant-parts';
 
@@ -78,6 +79,7 @@ function Manager({
   const [category, setCategory] = useState<string | null>(null);
   const [editing, setEditing] = useState<MenuItem | 'new' | null>(null);
   const [editingCategory, setEditingCategory] = useState<MenuCategory | 'new' | null>(null);
+  const [recipeOf, setRecipeOf] = useState<MenuItem | null>(null);
   const [showArchived, setShowArchived] = useState(false);
 
   if (menu.state.status === 'loading') return <LoadingState t={t} rows={6} />;
@@ -212,6 +214,20 @@ function Manager({
             setEditing(null);
             menu.refresh();
           }}
+          onRecipe={(saved) => {
+            setEditing(null);
+            menu.refresh();
+            setRecipeOf(saved);
+          }}
+        />
+      ) : null}
+      {recipeOf ? (
+        <RecipeDialog
+          locale={locale}
+          t={t}
+          me={me}
+          item={recipeOf}
+          onClose={() => setRecipeOf(null)}
         />
       ) : null}
       {editingCategory ? (
@@ -400,6 +416,7 @@ function ItemDialog({
   onClose,
   onSaved,
   onDone,
+  onRecipe,
 }: {
   readonly locale: Locale;
   readonly t: Translator;
@@ -409,6 +426,8 @@ function ItemDialog({
   readonly onClose: () => void;
   readonly onSaved: () => void;
   readonly onDone: () => void;
+  /** Phase R2: open the saved item's recipe and costing. */
+  readonly onRecipe: (item: MenuItem) => void;
 }): React.JSX.Element {
   const [saved, setSaved] = useState<MenuItem | null>(item);
   const [name, setName] = useState(item?.name ?? '');
@@ -683,6 +702,26 @@ function ItemDialog({
             onChange={(e) => setIngredients(e.target.value)}
           />
         </Field>
+        <section className="menu-recipe-link">
+          <div>
+            <strong>{t('restaurant.recipe.costing_title')}</strong>
+            <p className="medical-muted">
+              {saved
+                ? t('restaurant.recipe.costing_help')
+                : t('restaurant.recipe.costing_after_save')}
+            </p>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={!saved || busy}
+            onClick={() => {
+              if (saved) onRecipe(saved);
+            }}
+          >
+            {t('restaurant.recipe.open')}
+          </Button>
+        </section>
         <Field label={t('restaurant.menu.recipe')} helper={t('restaurant.menu.recipe_help')}>
           <Textarea
             rows={3}

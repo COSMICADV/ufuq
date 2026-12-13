@@ -67,6 +67,8 @@ export interface Branch extends BranchRef {
   readonly tax_rate: string;
   readonly service_rate: string;
   readonly archived: boolean;
+  /** Phase R2: the warehouse this branch's kitchen draws ingredients from. */
+  readonly warehouse_id: string | null;
   readonly staff_count: number;
   readonly table_count: number;
 }
@@ -206,6 +208,8 @@ export interface Order {
     readonly total: string;
     readonly tax_rate: string;
     readonly service_rate: string;
+    /** Phase R2: ingredient cost when sold; null when no line had a recipe. */
+    readonly cost?: string | null;
   };
   readonly history?: readonly {
     readonly from: OrderStatus | null;
@@ -260,6 +264,7 @@ export interface BranchInput {
   readonly tax_rate?: string;
   readonly service_rate?: string;
   readonly archived?: boolean;
+  readonly warehouse_id?: string | null;
 }
 
 export function saveBranch(
@@ -389,6 +394,66 @@ export function saveItem(locale: Locale, id: string | null, body: ItemInput): Pr
     method: id ? 'PATCH' : 'POST',
     body,
   });
+}
+
+// --- Recipes (phase R2) -----------------------------------------------------
+
+export interface RecipeLine {
+  readonly id: string;
+  /** Null: the item's recipe; else that size's own. */
+  readonly size_id: string | null;
+  readonly product: {
+    readonly id: string;
+    readonly name_ar: string;
+    readonly name_en: string;
+    readonly sku: string;
+    readonly unit: string;
+  };
+  readonly quantity: string;
+  readonly unit_cost: string;
+  readonly cost: string;
+}
+
+export interface RecipeCost {
+  readonly size_id: string | null;
+  readonly size_name: string | null;
+  readonly price: string;
+  readonly cost: string | null;
+  readonly margin_percent: string | null;
+}
+
+export interface Recipe {
+  readonly item_id: string;
+  readonly lines: readonly RecipeLine[];
+  readonly costs: readonly RecipeCost[];
+}
+
+export interface RecipeLineInput {
+  readonly product_id: string;
+  readonly size_id: string | null;
+  readonly quantity: string;
+}
+
+export function loadRecipe(locale: Locale, itemId: string, signal?: AbortSignal): Promise<Recipe> {
+  return fetchOne<Recipe>(`/restaurant/menu/items/${itemId}/recipe`, opts(locale, signal));
+}
+
+export function saveRecipe(
+  locale: Locale,
+  itemId: string,
+  lines: readonly RecipeLineInput[],
+): Promise<Recipe> {
+  return fetchOne<Recipe>(`/restaurant/menu/items/${itemId}/recipe`, {
+    locale,
+    method: 'PUT',
+    body: { lines },
+  });
+}
+
+/** A recipe quantity: up to twelve digits and three decimals, more than zero. */
+export function isRecipeQuantity(value: string): boolean {
+  const v = value.trim();
+  return /^\d{1,12}(\.\d{1,3})?$/.test(v) && /[1-9]/.test(v);
 }
 
 export function uploadItemImage(locale: Locale, id: string, image: Blob): Promise<MenuItem> {

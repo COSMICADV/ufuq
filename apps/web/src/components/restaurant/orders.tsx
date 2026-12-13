@@ -7,10 +7,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../../lib/api-client';
 import {
   cancelOrder,
+  fromMinor,
   listOrders,
   loadOrder,
   loadWaiters,
   setOrderWaiter,
+  toMinor,
 } from '../../lib/restaurant';
 import type { Order, PersonRef, RestaurantMe } from '../../lib/restaurant';
 import { Button, Card, DataTable, Field, Modal, Select, Textarea } from '../design-system';
@@ -386,6 +388,29 @@ export function OrderDetail({
                 <dt>{t('restaurant.totals.total')}</dt>
                 <dd>{money(order.totals.total, me, locale)}</dd>
               </div>
+              {/* Phase R2: the owner only — the API sends cost to no one else. */}
+              {order.totals.cost !== undefined && order.totals.cost !== null ? (
+                <>
+                  <div className="pos__cost">
+                    <dt>{t('restaurant.totals.cost')}</dt>
+                    <dd>{money(order.totals.cost, me, locale)}</dd>
+                  </div>
+                  <div className="pos__cost">
+                    <dt>{t('restaurant.totals.gross_profit')}</dt>
+                    <dd>
+                      {money(
+                        fromMinor(
+                          toMinor(order.totals.subtotal) -
+                            toMinor(order.totals.discount) -
+                            toMinor(order.totals.cost),
+                        ),
+                        me,
+                        locale,
+                      )}
+                    </dd>
+                  </div>
+                </>
+              ) : null}
             </dl>
           ) : null}
           {order.cancel_reason ? (

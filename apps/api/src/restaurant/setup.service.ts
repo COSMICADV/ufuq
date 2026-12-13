@@ -68,6 +68,8 @@ export interface BranchPayload extends BranchRef {
   readonly tax_rate: string;
   readonly service_rate: string;
   readonly archived: boolean;
+  /** Phase R2: the warehouse the kitchen draws ingredients from. */
+  readonly warehouse_id: string | null;
   readonly staff_count: number;
   readonly table_count: number;
 }
@@ -201,6 +203,7 @@ export class RestaurantSetupService extends TenantScopedService {
         tax_rate: rate(row.taxRate),
         service_rate: rate(row.serviceRate),
         archived: row.archivedAt !== null,
+        warehouse_id: row.warehouseId,
         staff_count: row._count.staff,
         table_count: row._count.tables,
       }));
@@ -259,6 +262,13 @@ export class RestaurantSetupService extends TenantScopedService {
         });
         if (open > 0) throw fieldError({ archived: ['invalid'] });
       }
+      if (dto.warehouse_id) {
+        const warehouse = await tx.warehouse.findFirst({
+          where: { id: dto.warehouse_id, deletedAt: null, isActive: true },
+          select: { id: true },
+        });
+        if (!warehouse) throw fieldError({ warehouse_id: ['not_found'] });
+      }
       await tx.restaurantBranch.update({
         where: { id },
         data: {
@@ -267,6 +277,7 @@ export class RestaurantSetupService extends TenantScopedService {
           ...(dto.phone !== undefined ? { phone: dto.phone } : {}),
           ...(dto.tax_rate !== undefined ? { taxRate: dto.tax_rate } : {}),
           ...(dto.service_rate !== undefined ? { serviceRate: dto.service_rate } : {}),
+          ...(dto.warehouse_id !== undefined ? { warehouseId: dto.warehouse_id } : {}),
           ...(dto.archived !== undefined
             ? { archivedAt: dto.archived ? (before.archivedAt ?? new Date()) : null }
             : {}),
@@ -278,7 +289,11 @@ export class RestaurantSetupService extends TenantScopedService {
         action: 'RESTAURANT_BRANCH_UPDATED',
         entityType: 'restaurant_branch',
         entityId: id,
-        oldValues: { name: before.name, archived: before.archivedAt !== null },
+        oldValues: {
+          name: before.name,
+          archived: before.archivedAt !== null,
+          warehouse_id: before.warehouseId,
+        },
         newValues: { fields: Object.keys(dto).sort() },
         ipAddress: origin.ipAddress,
         userAgent: origin.userAgent,

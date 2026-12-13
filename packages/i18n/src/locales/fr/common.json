@@ -3781,7 +3781,9 @@
       "discount": "Remise",
       "service": "Service ({rate} %)",
       "tax": "TVA ({rate} %)",
-      "total": "Total"
+      "total": "Total",
+      "cost": "Coût des ingrédients",
+      "gross_profit": "Marge brute"
     },
     "home": {
       "title": "Restaurant",
@@ -3832,7 +3834,10 @@
       "service_rate": "Frais de service %",
       "service_help": "Sur place uniquement. 0 pour aucun.",
       "archive": "Fermer cette succursale (l'historique est conservé)",
-      "archive_blocked": "Terminez ou annulez d'abord ses commandes ouvertes."
+      "archive_blocked": "Terminez ou annulez d'abord ses commandes ouvertes.",
+      "warehouse": "Stock de la cuisine",
+      "warehouse_help": "Les ingrédients de chaque commande sont sortis de cet emplacement.",
+      "warehouse_none": "Ne pas déduire le stock"
     },
     "tables": {
       "title": "Tables",
@@ -3941,7 +3946,7 @@
       "rows_invalid": "Chaque ligne doit avoir un nom et un prix valide.",
       "ingredients": "Ingrédients",
       "ingredients_help": "Servira à l'inventaire dans la prochaine phase.",
-      "recipe": "Recette",
+      "recipe": "Notes de recette",
       "recipe_help": "Vous seul voyez la recette.",
       "prep": "Instructions de préparation",
       "photo": "Photo",
@@ -4000,7 +4005,8 @@
       "item_notes_hint": "p. ex. Bien cuit",
       "add_to_order": "Ajouter · {total}",
       "ready_pickup": "La commande n° {number} est prête à retirer",
-      "ready_delivery": "La commande n° {number} est prête à livrer"
+      "ready_delivery": "La commande n° {number} est prête à livrer",
+      "stock_short": "Pas assez de {name} en stock (reste {available} {unit}). Réapprovisionnez ou modifiez la commande."
     },
     "kitchen": {
       "title": "Cuisine",
@@ -4114,6 +4120,38 @@
       "auto_advance": "Passer la commande à Prêt quand toutes les lignes sont cochées",
       "large_text": "Grand texte",
       "settings_help": "Les réglages sont enregistrés sur cet appareil uniquement."
+    },
+    "recipe": {
+      "title": "Recette et coût : {name}",
+      "costing_title": "Recette et coût",
+      "costing_help": "Reliez ce plat aux produits du stock, voyez son coût, et laissez chaque vente déduire ses ingrédients.",
+      "costing_after_save": "Enregistrez d'abord le plat, puis ajoutez sa recette.",
+      "open": "Recette et coût",
+      "help": "Indiquez la composition d'une portion, dans l'unité de chaque produit (par exemple 0.180 kg).",
+      "help_sizes": "Indiquez la composition d'une portion. Une taille peut avoir sa propre recette, qui remplace la recette générale pour cette taille.",
+      "recipe": "Recette",
+      "all_sizes": "Toutes les tailles",
+      "uses_item_recipe": "Utilise la recette générale.",
+      "own_recipe_for": "Recette propre pour {size}",
+      "empty": "Aucun ingrédient pour l'instant.",
+      "add_ingredient": "Ajouter un ingrédient",
+      "search_products": "Chercher un produit",
+      "search_hint": "Nom ou référence",
+      "no_products": "Aucun produit correspondant dans le stock.",
+      "products_failed": "Les produits n'ont pas pu être chargés. Réessayez.",
+      "quantity_for": "Quantité de {name}",
+      "quantity_invalid": "Chaque quantité doit être supérieure à zéro, avec trois décimales au plus.",
+      "remove": "Retirer",
+      "save": "Enregistrer la recette",
+      "saved": "Recette enregistrée. Les coûts sont à jour.",
+      "save_refused": "La recette n'a pas pu être enregistrée. Vérifiez les produits et les quantités.",
+      "unsaved": "Les coûts ci-dessous datent du dernier enregistrement.",
+      "costs_title": "Coût et marge par portion",
+      "size": "Taille",
+      "price": "Prix",
+      "cost": "Coût",
+      "margin": "Marge",
+      "remove_named": "Retirer {name}"
     }
   },
   "restaurants": {

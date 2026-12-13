@@ -3781,7 +3781,9 @@
       "discount": "Discount",
       "service": "Service ({rate}%)",
       "tax": "VAT ({rate}%)",
-      "total": "Total"
+      "total": "Total",
+      "cost": "Ingredient cost",
+      "gross_profit": "Gross profit"
     },
     "home": {
       "title": "Restaurant",
@@ -3832,7 +3834,10 @@
       "service_rate": "Service charge %",
       "service_help": "Dine-in orders only. 0 for none.",
       "archive": "Close this branch (keeps its history)",
-      "archive_blocked": "Finish or cancel its open orders before closing the branch."
+      "archive_blocked": "Finish or cancel its open orders before closing the branch.",
+      "warehouse": "Kitchen stock location",
+      "warehouse_help": "Ingredients of every order are taken out of this location.",
+      "warehouse_none": "Do not deduct stock"
     },
     "tables": {
       "title": "Tables",
@@ -3941,7 +3946,7 @@
       "rows_invalid": "Every row needs a name and a valid price.",
       "ingredients": "Ingredients",
       "ingredients_help": "Used for inventory in the next phase.",
-      "recipe": "Recipe",
+      "recipe": "Recipe notes",
       "recipe_help": "Only you see the recipe.",
       "prep": "Preparation instructions",
       "photo": "Photo",
@@ -4000,7 +4005,8 @@
       "item_notes_hint": "e.g. Well done",
       "add_to_order": "Add · {total}",
       "ready_pickup": "Order #{number} is ready for pickup",
-      "ready_delivery": "Order #{number} is ready for delivery"
+      "ready_delivery": "Order #{number} is ready for delivery",
+      "stock_short": "Not enough {name} in stock ({available} {unit} left). Restock it or change the order."
     },
     "kitchen": {
       "title": "Kitchen",
@@ -4114,6 +4120,38 @@
       "auto_advance": "Move the order to Done when every line is ticked",
       "large_text": "Large text",
       "settings_help": "Settings are saved on this device only."
+    },
+    "recipe": {
+      "title": "Recipe and cost: {name}",
+      "costing_title": "Recipe and cost",
+      "costing_help": "Link this dish to inventory products, see what it costs, and let every sale take its ingredients out of stock.",
+      "costing_after_save": "Save the dish first, then add its recipe.",
+      "open": "Recipe and cost",
+      "help": "Add what one portion is made of, in each product's own unit (for example 0.180 kg).",
+      "help_sizes": "Add what one portion is made of. A size can have its own recipe, which replaces the general one for that size.",
+      "recipe": "Recipe",
+      "all_sizes": "All sizes",
+      "uses_item_recipe": "Uses the general recipe.",
+      "own_recipe_for": "Own recipe for {size}",
+      "empty": "No ingredients yet.",
+      "add_ingredient": "Add ingredient",
+      "search_products": "Find a product",
+      "search_hint": "Name or SKU",
+      "no_products": "No matching products in inventory.",
+      "products_failed": "Products could not be loaded. Try again.",
+      "quantity_for": "Quantity of {name}",
+      "quantity_invalid": "Every quantity must be more than zero, with up to three decimals.",
+      "remove": "Remove",
+      "save": "Save recipe",
+      "saved": "Recipe saved. Costs are updated.",
+      "save_refused": "The recipe could not be saved. Check the products and quantities.",
+      "unsaved": "Costs below are from the last save.",
+      "costs_title": "Cost and margin per portion",
+      "size": "Size",
+      "price": "Price",
+      "cost": "Cost",
+      "margin": "Margin",
+      "remove_named": "Remove {name}"
     }
   },
   "restaurants": {

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
 
 import { AuthModule } from '../auth/auth.module.js';
+import { WarehouseModule } from '../warehouse/warehouse.module.js';
 
 import { RestaurantMenuService, MAX_MENU_IMAGE_BYTES } from './menu.service.js';
 import { RestaurantOrdersService } from './orders.service.js';
@@ -18,6 +19,7 @@ import { RestaurantSetupService } from './setup.service.js';
 @Module({
   imports: [
     AuthModule,
+    WarehouseModule,
     MulterModule.register({
       limits: { fileSize: MAX_MENU_IMAGE_BYTES + 1, files: 1, fields: 2, parts: 3, fieldSize: 64 },
     }),

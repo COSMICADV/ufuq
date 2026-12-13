@@ -35,11 +35,15 @@ import type {
   CategoryDto,
   CreateItemDto,
   OptionDto,
+  RecipeDto,
   SizeDto,
   UpdateCategoryDto,
   UpdateItemDto,
 } from './restaurant.dto.js';
 import { money } from './restaurant-rules.js';
+import { productCosts, recipesOf } from './recipe-costs.js';
+import { marginPercent, recipeCost, recipeFor } from './recipe-rules.js';
+import { parseQuantity, quantity } from '../warehouse/warehouse-rules.js';
 
 export const MAX_MENU_IMAGE_BYTES = 2 * 1024 * 1024;
 
@@ -84,6 +88,35 @@ export interface MenuPayload {
   readonly categories: readonly MenuCategoryPayload[];
   readonly items: readonly MenuItemPayload[];
   readonly can_manage: boolean;
+}
+
+/** Phase R2 — an item's recipe with today's costs (owner only). */
+export interface RecipePayload {
+  readonly item_id: string;
+  readonly lines: readonly {
+    readonly id: string;
+    /** Null: the item's recipe; else that size's own. */
+    readonly size_id: string | null;
+    readonly product: {
+      readonly id: string;
+      readonly name_ar: string;
+      readonly name_en: string;
+      readonly sku: string;
+      readonly unit: string;
+    };
+    readonly quantity: string;
+    readonly unit_cost: string;
+    readonly cost: string;
+  }[];
+  /** One row per size (or one row for an item without sizes). */
+  readonly costs: readonly {
+    readonly size_id: string | null;
+    readonly size_name: string | null;
+    readonly price: string;
+    /** Null without a recipe. */
+    readonly cost: string | null;
+    readonly margin_percent: string | null;
+  }[];
 }
 
 export interface ImageStream {
@@ -375,6 +408,146 @@ export class RestaurantMenuService extends TenantScopedService {
     });
   }
 
+  // -------------------------------------------------------------------------
+  // Recipes (phase R2)
+  // -------------------------------------------------------------------------
+
+  getRecipe(ctx: AuthContext, id: string): Promise<RecipePayload> {
+    return this.tenant(ctx, async (tx) => {
+      requireOwner(await resolveAccess(tx, ctx));
+      return this.recipe(tx, id);
+    });
+  }
+
+  /** Replaces the item's recipe as a whole: every size's lines and its own. */
+  setRecipe(
+    ctx: AuthContext,
+    id: string,
+    dto: RecipeDto,
+    origin: RequestOrigin,
+  ): Promise<RecipePayload> {
+    return this.tenant(ctx, async (tx) => {
+      requireOwner(await resolveAccess(tx, ctx));
+      const item = await tx.menuItem.findFirst({
+        where: { id },
+        select: { id: true, sizes: { select: { id: true } } },
+      });
+      if (!item) throw notFound();
+      const sizeIds = new Set(item.sizes.map((s) => s.id));
+      const seen = new Set<string>();
+      const lines = dto.lines.map((line, index) => {
+        const sizeId = line.size_id ?? null;
+        if (sizeId !== null && !sizeIds.has(sizeId))
+          throw fieldError({ [`lines.${String(index)}.size_id`]: ['invalid'] });
+        const qty = parseQuantity(line.quantity);
+        if (!qty) throw fieldError({ [`lines.${String(index)}.quantity`]: ['invalid'] });
+        const key = `${sizeId ?? '-'}|${line.product_id}`;
+        if (seen.has(key))
+          throw fieldError({ [`lines.${String(index)}.product_id`]: ['already_taken'] });
+        seen.add(key);
+        return { sizeId, productId: line.product_id, quantity: qty };
+      });
+      const productIds = [...new Set(lines.map((l) => l.productId))];
+      const products = await tx.product.findMany({
+        where: { id: { in: productIds }, deletedAt: null },
+        select: { id: true },
+      });
+      const found = new Set(products.map((p) => p.id));
+      lines.forEach((line, index) => {
+        if (!found.has(line.productId))
+          throw fieldError({ [`lines.${String(index)}.product_id`]: ['not_found'] });
+      });
+      const before = await tx.menuRecipeLine.count({ where: { itemId: id } });
+      await tx.menuRecipeLine.deleteMany({ where: { itemId: id } });
+      if (lines.length > 0) {
+        await tx.menuRecipeLine.createMany({
+          data: lines.map((line, index) => ({
+            id: generateId(),
+            companyId: ctx.companyId,
+            itemId: id,
+            sizeId: line.sizeId,
+            productId: line.productId,
+            quantity: line.quantity.toString(),
+            sortOrder: index,
+          })),
+        });
+      }
+      await this.audit.record(tx, {
+        companyId: ctx.companyId,
+        userId: ctx.userId,
+        action: 'MENU_ITEM_RECIPE_CHANGED',
+        entityType: 'menu_item',
+        entityId: id,
+        oldValues: { lines: before },
+        newValues: { lines: lines.length, products: productIds.length },
+        ipAddress: origin.ipAddress,
+        userAgent: origin.userAgent,
+      });
+      return this.recipe(tx, id);
+    });
+  }
+
+  private async recipe(tx: TenantClient, id: string): Promise<RecipePayload> {
+    const item = await tx.menuItem.findFirst({
+      where: { id },
+      include: { sizes: { orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] } },
+    });
+    if (!item) throw notFound();
+    const rows = await tx.menuRecipeLine.findMany({
+      where: { itemId: id },
+      orderBy: { sortOrder: 'asc' },
+      include: {
+        product: { select: { id: true, nameAr: true, nameEn: true, sku: true, unit: true } },
+      },
+    });
+    const recipe = (await recipesOf(tx, [id])).get(id) ?? [];
+    const costs = await productCosts(
+      tx,
+      rows.map((r) => r.productId),
+    );
+    const zero = money('0');
+    const rowsOut = rows.map((row) => {
+      const unitCost = costs.get(row.productId) ?? zero;
+      const line = recipeCost(
+        [{ sizeId: row.sizeId, productId: row.productId, quantity: quantity(row.quantity) }],
+        1,
+        costs,
+      );
+      return {
+        id: row.id,
+        size_id: row.sizeId,
+        product: {
+          id: row.product.id,
+          name_ar: row.product.nameAr,
+          name_en: row.product.nameEn,
+          sku: row.product.sku,
+          unit: row.product.unit,
+        },
+        quantity: quantity(row.quantity).toString(),
+        unit_cost: unitCost.toString(),
+        cost: (line ?? zero).toString(),
+      };
+    });
+    const sizes: { id: string | null; name: string | null; price: string }[] =
+      item.sizes.length > 0
+        ? item.sizes.map((s) => ({ id: s.id, name: s.name, price: money(s.price).toString() }))
+        : [{ id: null, name: null, price: money(item.price).toString() }];
+    return {
+      item_id: id,
+      lines: rowsOut,
+      costs: sizes.map((size) => {
+        const cost = recipeCost(recipeFor(recipe, size.id), 1, costs);
+        return {
+          size_id: size.id,
+          size_name: size.name,
+          price: size.price,
+          cost: cost === null ? null : cost.toString(),
+          margin_percent: marginPercent(money(size.price), cost),
+        };
+      }),
+    };
+  }
+
   private async category(tx: TenantClient, id: string): Promise<void> {
     const row = await tx.menuCategory.findFirst({ where: { id }, select: { id: true } });
     if (!row) throw fieldError({ category_id: ['not_found'] });
@@ -391,20 +564,36 @@ export class RestaurantMenuService extends TenantScopedService {
     const sizeNames = sizes.map((s) => s.name.toLocaleLowerCase());
     if (new Set(sizeNames).size !== sizeNames.length)
       throw fieldError({ sizes: ['already_taken'] });
-    await tx.menuItemSize.deleteMany({ where: { itemId } });
-    await tx.menuItemOption.deleteMany({ where: { itemId } });
-    if (sizes.length > 0) {
-      await tx.menuItemSize.createMany({
-        data: sizes.map((s, index) => ({
-          id: generateId(),
-          companyId: ctx.companyId,
-          itemId,
-          name: s.name,
-          price: s.price,
-          sortOrder: index,
-        })),
-      });
+    // A size keeps its id while its name stays (case aside), so the POS's
+    // open screens and the size's own recipe (phase R2) still point at it.
+    // A removed or renamed size is deleted, and its recipe lines with it.
+    const existing = await tx.menuItemSize.findMany({ where: { itemId } });
+    const byName = new Map(existing.map((row) => [row.name.toLocaleLowerCase(), row]));
+    const kept = new Set<string>();
+    for (const [index, size] of sizes.entries()) {
+      const match = byName.get(size.name.toLocaleLowerCase());
+      if (match) {
+        kept.add(match.id);
+        await tx.menuItemSize.update({
+          where: { id: match.id },
+          data: { name: size.name, price: size.price, sortOrder: index },
+        });
+      } else {
+        await tx.menuItemSize.create({
+          data: {
+            id: generateId(),
+            companyId: ctx.companyId,
+            itemId,
+            name: size.name,
+            price: size.price,
+            sortOrder: index,
+          },
+        });
+      }
     }
+    const removed = existing.filter((row) => !kept.has(row.id)).map((row) => row.id);
+    if (removed.length > 0) await tx.menuItemSize.deleteMany({ where: { id: { in: removed } } });
+    await tx.menuItemOption.deleteMany({ where: { itemId } });
     if (options.length > 0) {
       await tx.menuItemOption.createMany({
         data: options.map((o, index) => ({

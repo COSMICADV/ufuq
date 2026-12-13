@@ -3781,7 +3781,9 @@
       "discount": "Sconto",
       "service": "Servizio ({rate}%)",
       "tax": "IVA ({rate}%)",
-      "total": "Totale"
+      "total": "Totale",
+      "cost": "Costo ingredienti",
+      "gross_profit": "Margine lordo"
     },
     "home": {
       "title": "Ristorante",
@@ -3832,7 +3834,10 @@
       "service_rate": "Coperto/servizio %",
       "service_help": "Solo al tavolo. 0 per nessuno.",
       "archive": "Chiudi questa filiale (lo storico resta)",
-      "archive_blocked": "Completa o annulla prima gli ordini aperti."
+      "archive_blocked": "Completa o annulla prima gli ordini aperti.",
+      "warehouse": "Magazzino della cucina",
+      "warehouse_help": "Gli ingredienti di ogni ordine vengono scaricati da questo magazzino.",
+      "warehouse_none": "Non scaricare il magazzino"
     },
     "tables": {
       "title": "Tavoli",
@@ -3941,7 +3946,7 @@
       "rows_invalid": "Ogni riga richiede nome e prezzo valido.",
       "ingredients": "Ingredienti",
       "ingredients_help": "Servirà al magazzino nella prossima fase.",
-      "recipe": "Ricetta",
+      "recipe": "Note sulla ricetta",
       "recipe_help": "Solo tu vedi la ricetta.",
       "prep": "Istruzioni di preparazione",
       "photo": "Foto",
@@ -4000,7 +4005,8 @@
       "item_notes_hint": "es. Ben cotto",
       "add_to_order": "Aggiungi · {total}",
       "ready_pickup": "L'ordine #{number} è pronto per il ritiro",
-      "ready_delivery": "L'ordine #{number} è pronto per la consegna"
+      "ready_delivery": "L'ordine #{number} è pronto per la consegna",
+      "stock_short": "{name} insufficiente in magazzino (restano {available} {unit}). Riordina o modifica l'ordine."
     },
     "kitchen": {
       "title": "Cucina",
@@ -4114,6 +4120,38 @@
       "auto_advance": "Porta l'ordine a Pronto quando tutte le righe sono spuntate",
       "large_text": "Testo grande",
       "settings_help": "Le impostazioni sono salvate solo su questo dispositivo."
+    },
+    "recipe": {
+      "title": "Ricetta e costo: {name}",
+      "costing_title": "Ricetta e costo",
+      "costing_help": "Collega il piatto ai prodotti di magazzino, vedi quanto costa e lascia che ogni vendita scarichi i suoi ingredienti.",
+      "costing_after_save": "Salva prima il piatto, poi aggiungi la ricetta.",
+      "open": "Ricetta e costo",
+      "help": "Indica di cosa è fatta una porzione, nell'unità di ogni prodotto (per esempio 0.180 kg).",
+      "help_sizes": "Indica di cosa è fatta una porzione. Un formato può avere una ricetta propria, che sostituisce quella generale per quel formato.",
+      "recipe": "Ricetta",
+      "all_sizes": "Tutti i formati",
+      "uses_item_recipe": "Usa la ricetta generale.",
+      "own_recipe_for": "Ricetta propria per {size}",
+      "empty": "Ancora nessun ingrediente.",
+      "add_ingredient": "Aggiungi ingrediente",
+      "search_products": "Cerca un prodotto",
+      "search_hint": "Nome o codice",
+      "no_products": "Nessun prodotto corrispondente in magazzino.",
+      "products_failed": "Impossibile caricare i prodotti. Riprova.",
+      "quantity_for": "Quantità di {name}",
+      "quantity_invalid": "Ogni quantità deve essere maggiore di zero, con al massimo tre decimali.",
+      "remove": "Rimuovi",
+      "save": "Salva ricetta",
+      "saved": "Ricetta salvata. I costi sono aggiornati.",
+      "save_refused": "Impossibile salvare la ricetta. Controlla prodotti e quantità.",
+      "unsaved": "I costi qui sotto sono dell'ultimo salvataggio.",
+      "costs_title": "Costo e margine per porzione",
+      "size": "Formato",
+      "price": "Prezzo",
+      "cost": "Costo",
+      "margin": "Margine",
+      "remove_named": "Rimuovi {name}"
     }
   },
   "restaurants": {
