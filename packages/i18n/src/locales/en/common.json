@@ -4115,5 +4115,213 @@
       "large_text": "Large text",
       "settings_help": "Settings are saved on this device only."
     }
+  },
+  "restaurants": {
+    "title": "1to1OS Restaurants & Cafés — run your restaurant from one place",
+    "description": "Menu, POS, kitchen display, inventory with recipe costing, team and reports for restaurants and cafés, in one Arabic-first system.",
+    "nav": {
+      "label": "Restaurants & Cafés",
+      "sections": "Sections",
+      "flow": "How it works",
+      "devices": "Devices",
+      "login": "Sign in",
+      "business": "All businesses"
+    },
+    "eyebrow": "Restaurants & Cafés",
+    "headline": "Your whole restaurant, in one system",
+    "lead": "From the first order at the table to the last number in the report: menu, cashier, kitchen, stock, team and costs, all connected and updated as you work.",
+    "cta": "Start your restaurant",
+    "ctaSecondary": "See the sections",
+    "soon": "Soon",
+    "sectionSoon": "Coming soon",
+    "mock": {
+      "sales": "Sales today",
+      "orders": "Orders",
+      "avg": "Average ticket",
+      "kitchen": "In the kitchen",
+      "chart": "Sales by hour"
+    },
+    "sectionsTitle": "Eight sections around one dashboard",
+    "sectionsLead": "Everything a restaurant or café runs on, organised the way your team already works. Items marked Soon are on the way.",
+    "section": {
+      "menu": {
+        "name": "Menu",
+        "sub": "Menu management",
+        "items": {
+          "items": "Items and products",
+          "categories": "Categories",
+          "sizes": "Sizes and add-ons",
+          "prices": "Prices",
+          "recipes": "Recipes and costing",
+          "qr": "QR digital menu"
+        }
+      },
+      "operations": {
+        "name": "Operations",
+        "sub": "Front of house",
+        "items": {
+          "pos": "Point of sale",
+          "tables": "Tables",
+          "orders": "Customer orders",
+          "kds": "Kitchen display (KDS)",
+          "delivery": "Delivery and pickup",
+          "reservations": "Reservations",
+          "shifts": "Cashier shifts"
+        }
+      },
+      "crm": {
+        "name": "Customers & Marketing",
+        "sub": "CRM",
+        "items": {
+          "reviews": "Customer feedback",
+          "customers": "Customer database",
+          "loyalty": "Loyalty points",
+          "discounts": "Discounts",
+          "coupons": "Coupons",
+          "promotions": "Promotions"
+        }
+      },
+      "inventory": {
+        "name": "Inventory",
+        "sub": "Stock and suppliers",
+        "items": {
+          "warehouses": "Warehouses",
+          "materials": "Raw materials",
+          "units": "Units of measure",
+          "suppliers": "Suppliers",
+          "transfers": "Transfers",
+          "consumption": "Automatic deduction on every sale",
+          "purchases": "Purchase orders",
+          "counts": "Stock counts",
+          "waste": "Waste and expiry"
+        }
+      },
+      "team": {
+        "name": "Team",
+        "sub": "Human resources",
+        "items": {
+          "employees": "Employees",
+          "attendance": "Attendance",
+          "schedules": "Shifts and schedules",
+          "tasks": "Tasks",
+          "goals": "Goals and performance",
+          "requests": "Employee requests",
+          "leave": "Leave",
+          "payroll": "Payroll"
+        }
+      },
+      "finance": {
+        "name": "Finance",
+        "sub": "Money in and out",
+        "items": {
+          "treasury": "Treasury and cash",
+          "revenue": "Revenue",
+          "expenses": "Expenses",
+          "accounts": "Accounts and entries",
+          "supplierAccounts": "Supplier balances",
+          "pnl": "Profit and loss"
+        }
+      },
+      "system": {
+        "name": "System",
+        "sub": "Administration",
+        "items": {
+          "branches": "Branches",
+          "users": "Users",
+          "roles": "Roles and permissions",
+          "notifications": "Notifications",
+          "audit": "Activity log",
+          "settings": "Settings",
+          "payments": "Payment methods and taxes",
+          "devices": "Devices and printers"
+        }
+      },
+      "reports": {
+        "name": "Reports",
+        "sub": "Analytics",
+        "items": {
+          "stock": "Stock levels",
+          "movements": "Stock movements",
+          "employees": "Employee performance",
+          "payroll": "Payroll",
+          "sales": "Sales by hour and day",
+          "branches": "Branch performance",
+          "products": "Product mix",
+          "profit": "Profitability"
+        }
+      }
+    },
+    "flowTitle": "One order, every section updated",
+    "flowLead": "Nothing is entered twice. An order moves through the system and each step updates the next.",
+    "flow": {
+      "qr": {
+        "title": "Customer or QR",
+        "text": "The order starts at the table, the counter or the QR menu."
+      },
+      "pos": {
+        "title": "Point of sale",
+        "text": "The cashier or waiter confirms it in seconds."
+      },
+      "orders": {
+        "title": "Order management",
+        "text": "Every order is tracked from new to served."
+      },
+      "kds": {
+        "title": "Kitchen display",
+        "text": "The kitchen sees what to prepare, in order."
+      },
+      "stock": {
+        "title": "Inventory and recipes",
+        "text": "Ingredients are deducted by recipe, automatically."
+      },
+      "finance": {
+        "title": "Cost of every sale",
+        "text": "Each dish carries its real cost."
+      },
+      "reports": {
+        "title": "Reports",
+        "text": "You see the result, live."
+      }
+    },
+    "highlightsTitle": "Built for the way restaurants work",
+    "highlights": {
+      "devices": {
+        "title": "One system on every screen",
+        "text": "Computer, tablet and phone."
+      },
+      "recipes": {
+        "title": "Recipes and costing",
+        "text": "Know what every dish costs you."
+      },
+      "qr": {
+        "title": "QR digital menu",
+        "text": "Your menu on your customers' phones."
+      },
+      "cloud": {
+        "title": "Cloud and multi-branch",
+        "text": "Every branch, one account."
+      },
+      "offline": {
+        "title": "Works offline",
+        "text": "Keep selling when the internet drops."
+      }
+    },
+    "devicesTitle": "Desktop, tablet and mobile",
+    "devices": {
+      "desktop": {
+        "title": "Desktop",
+        "text": "Full management of the business."
+      },
+      "tablet": {
+        "title": "Tablet / POS",
+        "text": "A fast, flexible point of sale."
+      },
+      "mobile": {
+        "title": "Mobile",
+        "text": "Follow and manage from anywhere."
+      }
+    },
+    "closingTitle": "Ready to run your restaurant from one place?",
+    "closingLead": "Create your workspace, add your menu and start taking orders."
   }
 }

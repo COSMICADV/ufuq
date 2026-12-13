@@ -4115,5 +4115,213 @@
       "large_text": "Grand texte",
       "settings_help": "Les réglages sont enregistrés sur cet appareil uniquement."
     }
+  },
+  "restaurants": {
+    "title": "1to1OS Restaurants & Cafés — gérez votre restaurant depuis un seul endroit",
+    "description": "Carte, caisse, écran cuisine, stock avec coût des recettes, équipe et rapports pour restaurants et cafés, dans un seul système.",
+    "nav": {
+      "label": "Restaurants & Cafés",
+      "sections": "Sections",
+      "flow": "Fonctionnement",
+      "devices": "Appareils",
+      "login": "Se connecter",
+      "business": "Toutes les activités"
+    },
+    "eyebrow": "Restaurants & Cafés",
+    "headline": "Tout votre restaurant, dans un seul système",
+    "lead": "De la première commande à table au dernier chiffre du rapport : carte, caisse, cuisine, stock, équipe et coûts, reliés et mis à jour pendant que vous travaillez.",
+    "cta": "Lancer mon restaurant",
+    "ctaSecondary": "Voir les sections",
+    "soon": "Bientôt",
+    "sectionSoon": "Bientôt disponible",
+    "mock": {
+      "sales": "Ventes du jour",
+      "orders": "Commandes",
+      "avg": "Ticket moyen",
+      "kitchen": "En cuisine",
+      "chart": "Ventes par heure"
+    },
+    "sectionsTitle": "Huit sections autour d'un tableau de bord",
+    "sectionsLead": "Tout ce dont un restaurant ou un café a besoin, organisé comme votre équipe travaille déjà. Les éléments marqués Bientôt arrivent.",
+    "section": {
+      "menu": {
+        "name": "Carte",
+        "sub": "Gestion de la carte",
+        "items": {
+          "items": "Articles et produits",
+          "categories": "Catégories",
+          "sizes": "Tailles et suppléments",
+          "prices": "Prix",
+          "recipes": "Recettes et coûts",
+          "qr": "Carte numérique QR"
+        }
+      },
+      "operations": {
+        "name": "Exploitation",
+        "sub": "Salle et caisse",
+        "items": {
+          "pos": "Caisse",
+          "tables": "Tables",
+          "orders": "Commandes clients",
+          "kds": "Écran cuisine (KDS)",
+          "delivery": "Livraison et à emporter",
+          "reservations": "Réservations",
+          "shifts": "Services de caisse"
+        }
+      },
+      "crm": {
+        "name": "Clients & Marketing",
+        "sub": "CRM",
+        "items": {
+          "reviews": "Avis clients",
+          "customers": "Fichier clients",
+          "loyalty": "Points de fidélité",
+          "discounts": "Remises",
+          "coupons": "Coupons",
+          "promotions": "Promotions"
+        }
+      },
+      "inventory": {
+        "name": "Stock",
+        "sub": "Stock et fournisseurs",
+        "items": {
+          "warehouses": "Entrepôts",
+          "materials": "Matières premières",
+          "units": "Unités de mesure",
+          "suppliers": "Fournisseurs",
+          "transfers": "Transferts",
+          "consumption": "Déduction automatique à chaque vente",
+          "purchases": "Bons de commande",
+          "counts": "Inventaires",
+          "waste": "Pertes et péremption"
+        }
+      },
+      "team": {
+        "name": "Équipe",
+        "sub": "Ressources humaines",
+        "items": {
+          "employees": "Employés",
+          "attendance": "Présences",
+          "schedules": "Horaires",
+          "tasks": "Tâches",
+          "goals": "Objectifs et performance",
+          "requests": "Demandes des employés",
+          "leave": "Congés",
+          "payroll": "Paie"
+        }
+      },
+      "finance": {
+        "name": "Finance",
+        "sub": "Entrées et sorties",
+        "items": {
+          "treasury": "Trésorerie et caisse",
+          "revenue": "Recettes",
+          "expenses": "Dépenses",
+          "accounts": "Comptes et écritures",
+          "supplierAccounts": "Soldes fournisseurs",
+          "pnl": "Résultat"
+        }
+      },
+      "system": {
+        "name": "Système",
+        "sub": "Administration",
+        "items": {
+          "branches": "Établissements",
+          "users": "Utilisateurs",
+          "roles": "Rôles et permissions",
+          "notifications": "Notifications",
+          "audit": "Journal d'activité",
+          "settings": "Paramètres",
+          "payments": "Moyens de paiement et taxes",
+          "devices": "Appareils et imprimantes"
+        }
+      },
+      "reports": {
+        "name": "Rapports",
+        "sub": "Analyses",
+        "items": {
+          "stock": "Niveaux de stock",
+          "movements": "Mouvements de stock",
+          "employees": "Performance des employés",
+          "payroll": "Paie",
+          "sales": "Ventes par heure et par jour",
+          "branches": "Performance des établissements",
+          "products": "Mix produits",
+          "profit": "Rentabilité"
+        }
+      }
+    },
+    "flowTitle": "Une commande, toutes les sections à jour",
+    "flowLead": "Rien n'est saisi deux fois. La commande traverse le système et chaque étape met à jour la suivante.",
+    "flow": {
+      "qr": {
+        "title": "Client ou QR",
+        "text": "La commande part de la table, du comptoir ou de la carte QR."
+      },
+      "pos": {
+        "title": "Caisse",
+        "text": "Le caissier ou le serveur la confirme en quelques secondes."
+      },
+      "orders": {
+        "title": "Suivi des commandes",
+        "text": "Chaque commande est suivie jusqu'au service."
+      },
+      "kds": {
+        "title": "Écran cuisine",
+        "text": "La cuisine voit quoi préparer, dans l'ordre."
+      },
+      "stock": {
+        "title": "Stock et recettes",
+        "text": "Les ingrédients sont déduits selon la recette."
+      },
+      "finance": {
+        "title": "Coût de chaque vente",
+        "text": "Chaque plat porte son coût réel."
+      },
+      "reports": {
+        "title": "Rapports",
+        "text": "Vous voyez le résultat en direct."
+      }
+    },
+    "highlightsTitle": "Pensé pour le travail en restauration",
+    "highlights": {
+      "devices": {
+        "title": "Un système sur tous les écrans",
+        "text": "Ordinateur, tablette et téléphone."
+      },
+      "recipes": {
+        "title": "Recettes et coûts",
+        "text": "Connaissez le coût de chaque plat."
+      },
+      "qr": {
+        "title": "Carte numérique QR",
+        "text": "Votre carte sur le téléphone du client."
+      },
+      "cloud": {
+        "title": "Cloud et multi-établissements",
+        "text": "Tous vos établissements, un compte."
+      },
+      "offline": {
+        "title": "Fonctionne hors ligne",
+        "text": "Continuez à vendre sans internet."
+      }
+    },
+    "devicesTitle": "Ordinateur, tablette et mobile",
+    "devices": {
+      "desktop": {
+        "title": "Ordinateur",
+        "text": "Gestion complète de l'activité."
+      },
+      "tablet": {
+        "title": "Tablette / caisse",
+        "text": "Une caisse rapide et souple."
+      },
+      "mobile": {
+        "title": "Mobile",
+        "text": "Suivez et gérez de partout."
+      }
+    },
+    "closingTitle": "Prêt à gérer votre restaurant depuis un seul endroit ?",
+    "closingLead": "Créez votre espace, ajoutez votre carte et prenez vos premières commandes."
   }
 }

@@ -36,6 +36,7 @@ export default function proxy(request: NextRequest): NextResponse {
     '/login',
     '/register',
     '/business',
+    '/restaurants',
   ]);
   if (publicPaths.has(pathname)) {
     url.pathname = `/ar${pathname}`;
