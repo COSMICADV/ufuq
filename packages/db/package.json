@@ -17,9 +17,9 @@
   ],
   "scripts": {
     "build": "prisma generate && tsc -p tsconfig.json",
-    "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit --incremental false && tsc -p prisma/tsconfig.json --noEmit --incremental false",
+    "typecheck": "tsc -p tsconfig.json --noEmit --incremental false && tsc -p prisma/tsconfig.json --noEmit --incremental false",
     "lint": "eslint src prisma/seed.ts test",
-    "test": "prisma generate && vitest run",
+    "test": "vitest run",
     "prisma:generate": "prisma generate",
     "prisma:migrate:dev": "prisma migrate dev",
     "prisma:migrate:deploy": "prisma migrate deploy",
