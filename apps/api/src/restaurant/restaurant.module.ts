@@ -6,6 +6,7 @@ import { WarehouseModule } from '../warehouse/warehouse.module.js';
 
 import { RestaurantMenuService, MAX_MENU_IMAGE_BYTES } from './menu.service.js';
 import { RestaurantOrdersService } from './orders.service.js';
+import { RestaurantPaymentsService } from './payments.service.js';
 import { RestaurantController } from './restaurant.controller.js';
 import { RestaurantEvents } from './restaurant-events.js';
 import { RestaurantSetupService } from './setup.service.js';
@@ -30,6 +31,7 @@ import { RestaurantSetupService } from './setup.service.js';
     RestaurantMenuService,
     RestaurantOrdersService,
     RestaurantEvents,
+    RestaurantPaymentsService,
   ],
 })
 export class RestaurantModule {}

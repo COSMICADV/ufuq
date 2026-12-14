@@ -37,7 +37,10 @@ export type RestaurantAction =
   | 'pickup'
   | 'deliver'
   | 'tables.view'
-  | 'waiter.assign';
+  | 'waiter.assign'
+  | 'payments.take'
+  | 'payments.refund'
+  | 'shifts.use';
 
 export interface BranchRef {
   readonly id: string;
@@ -211,6 +214,8 @@ export interface Order {
     /** Phase R2: ingredient cost when sold; null when no line had a recipe. */
     readonly cost?: string | null;
   };
+  /** Phase R3; absent for kitchen staff. */
+  readonly payment?: OrderPayment;
   readonly history?: readonly {
     readonly from: OrderStatus | null;
     readonly to: OrderStatus;
@@ -527,12 +532,168 @@ export function setOrderStatus(
   });
 }
 
-export function cancelOrder(locale: Locale, id: string, reason: string): Promise<Order> {
+/** A free-text reason, or one from the company's list (with an optional note). */
+export function cancelOrder(
+  locale: Locale,
+  id: string,
+  reason: { readonly reason?: string; readonly reason_id?: string },
+): Promise<Order> {
   return fetchOne<Order>(`/restaurant/orders/${id}/cancel`, {
     locale,
     method: 'POST',
-    body: { reason },
+    body: reason,
   });
+}
+
+// --- Payments, shifts and reasons (phase R3) -------------------------------
+
+export type PaymentKind = 'cash' | 'card' | 'other';
+export type PaymentStatus = 'unpaid' | 'partial' | 'paid' | 'partially_refunded' | 'refunded';
+export type ReasonKind = 'cancel' | 'refund';
+
+export interface OrderPayment {
+  readonly status: PaymentStatus;
+  readonly paid: string;
+  readonly refunded: string;
+  readonly due: string;
+  readonly lines: readonly {
+    readonly id: string;
+    readonly type: 'payment' | 'refund';
+    readonly method_id: string;
+    readonly method: string;
+    readonly kind: PaymentKind;
+    /** Negative for a refund. */
+    readonly amount: string;
+    readonly reason: string | null;
+    readonly at: string;
+  }[];
+}
+
+export interface PaymentMethod {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: PaymentKind;
+  readonly active: boolean;
+}
+
+export interface Reason {
+  readonly id: string;
+  readonly kind: ReasonKind;
+  readonly name: string;
+  readonly active: boolean;
+}
+
+export interface Shift {
+  readonly id: string;
+  readonly branch: BranchRef;
+  readonly user: { readonly id: string; readonly name: string };
+  readonly opened_at: string;
+  readonly opening_cash: string;
+  readonly closed_at: string | null;
+  readonly expected_cash: string;
+  readonly counted_cash: string | null;
+  readonly difference: string | null;
+  readonly close_note: string | null;
+  readonly totals: {
+    readonly payments: string;
+    readonly refunds: string;
+    readonly net: string;
+    readonly orders: number;
+  };
+  readonly by_method: readonly {
+    readonly method_id: string;
+    readonly name: string;
+    readonly kind: PaymentKind;
+    readonly paid: string;
+    readonly refunded: string;
+    readonly net: string;
+  }[];
+}
+
+export function loadPaymentMethods(
+  locale: Locale,
+  signal?: AbortSignal,
+): Promise<readonly PaymentMethod[]> {
+  return fetchOne<PaymentMethod[]>('/restaurant/payment-methods', opts(locale, signal));
+}
+
+export function savePaymentMethod(
+  locale: Locale,
+  id: string | null,
+  body: { readonly name?: string; readonly kind?: PaymentKind; readonly active?: boolean },
+): Promise<readonly PaymentMethod[]> {
+  return fetchOne<PaymentMethod[]>(
+    id ? `/restaurant/payment-methods/${id}` : '/restaurant/payment-methods',
+    { locale, method: id ? 'PATCH' : 'POST', body },
+  );
+}
+
+export function loadReasons(
+  locale: Locale,
+  kind?: ReasonKind,
+  signal?: AbortSignal,
+): Promise<readonly Reason[]> {
+  return fetchOne<Reason[]>('/restaurant/reasons', {
+    ...opts(locale, signal),
+    ...(kind ? { query: { kind } } : {}),
+  });
+}
+
+export function saveReason(
+  locale: Locale,
+  id: string | null,
+  body: { readonly kind?: ReasonKind; readonly name?: string; readonly active?: boolean },
+): Promise<readonly Reason[]> {
+  return fetchOne<Reason[]>(id ? `/restaurant/reasons/${id}` : '/restaurant/reasons', {
+    locale,
+    method: id ? 'PATCH' : 'POST',
+    body,
+  });
+}
+
+export function loadCurrentShift(locale: Locale, signal?: AbortSignal): Promise<Shift | null> {
+  return fetchOne<Shift | null>('/restaurant/shifts/current', opts(locale, signal));
+}
+
+export function loadShifts(locale: Locale, signal?: AbortSignal): Promise<readonly Shift[]> {
+  return fetchOne<Shift[]>('/restaurant/shifts', opts(locale, signal));
+}
+
+export function openShift(
+  locale: Locale,
+  body: { readonly branch_id?: string; readonly opening_cash: string },
+): Promise<Shift> {
+  return fetchOne<Shift>('/restaurant/shifts', { locale, method: 'POST', body });
+}
+
+export function closeShift(
+  locale: Locale,
+  id: string,
+  body: { readonly counted_cash: string; readonly note?: string | null },
+): Promise<Shift> {
+  return fetchOne<Shift>(`/restaurant/shifts/${id}/close`, { locale, method: 'POST', body });
+}
+
+export function payOrder(
+  locale: Locale,
+  id: string,
+  body: { readonly client_key: string; readonly method_id: string; readonly amount: string },
+): Promise<Order> {
+  return fetchOne<Order>(`/restaurant/orders/${id}/payments`, { locale, method: 'POST', body });
+}
+
+export function refundOrder(
+  locale: Locale,
+  id: string,
+  body: {
+    readonly client_key: string;
+    readonly method_id: string;
+    readonly amount: string;
+    readonly reason_id?: string;
+    readonly note?: string;
+  },
+): Promise<Order> {
+  return fetchOne<Order>(`/restaurant/orders/${id}/refunds`, { locale, method: 'POST', body });
 }
 
 export function setOrderWaiter(

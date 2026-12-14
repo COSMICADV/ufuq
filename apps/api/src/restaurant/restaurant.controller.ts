@@ -51,6 +51,16 @@ import {
   UpdateStaffDto,
   UpdateTableDto,
   WaiterDto,
+  CloseShiftDto,
+  OpenShiftDto,
+  PaymentDto,
+  PaymentMethodDto,
+  ReasonDto,
+  ReasonsQueryDto,
+  RefundDto,
+  ShiftQueryDto,
+  UpdatePaymentMethodDto,
+  UpdateReasonDto,
 } from './restaurant.dto.js';
 import { RestaurantEvents } from './restaurant-events.js';
 import type { OrderEvent } from './restaurant-events.js';
@@ -58,6 +68,8 @@ import { RestaurantMenuService } from './menu.service.js';
 import type { MenuItemPayload, MenuPayload, RecipePayload, UploadedPart } from './menu.service.js';
 import { RestaurantOrdersService } from './orders.service.js';
 import type { OrderPayload } from './orders.service.js';
+import { RestaurantPaymentsService } from './payments.service.js';
+import type { PaymentMethodPayload, ReasonPayload, ShiftPayload } from './payments.service.js';
 import { RestaurantSetupService } from './setup.service.js';
 import type {
   BranchPayload,
@@ -86,6 +98,7 @@ export class RestaurantController {
     @Inject(RestaurantMenuService) private readonly menu: RestaurantMenuService,
     @Inject(RestaurantOrdersService) private readonly orders: RestaurantOrdersService,
     @Inject(RestaurantEvents) private readonly events: RestaurantEvents,
+    @Inject(RestaurantPaymentsService) private readonly payments: RestaurantPaymentsService,
   ) {}
 
   @Get('me')
@@ -125,6 +138,130 @@ export class RestaurantController {
     @RequestLocale() locale: Locale,
   ): Promise<SingleResponse<BranchPayload[]>> {
     return single(await this.setup.updateBranch(ctx, id, dto, origin), { locale });
+  }
+
+  // --- Payment methods, reasons, shifts and payments (phase R3) ------------
+
+  @Get('payment-methods')
+  async paymentMethods(
+    @CurrentUser() ctx: AuthContext,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<PaymentMethodPayload[]>> {
+    return single(await this.payments.methods(ctx), { locale });
+  }
+
+  @Post('payment-methods')
+  async createPaymentMethod(
+    @CurrentUser() ctx: AuthContext,
+    @Body() dto: PaymentMethodDto,
+    @RequestContext() origin: RequestOrigin,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<PaymentMethodPayload[]>> {
+    return single(await this.payments.createMethod(ctx, dto, origin), { locale });
+  }
+
+  @Patch('payment-methods/:id')
+  async updatePaymentMethod(
+    @CurrentUser() ctx: AuthContext,
+    @Param('id', uuid) id: string,
+    @Body() dto: UpdatePaymentMethodDto,
+    @RequestContext() origin: RequestOrigin,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<PaymentMethodPayload[]>> {
+    return single(await this.payments.updateMethod(ctx, id, dto, origin), { locale });
+  }
+
+  @Get('reasons')
+  async reasons(
+    @CurrentUser() ctx: AuthContext,
+    @Query() query: ReasonsQueryDto,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<ReasonPayload[]>> {
+    return single(await this.payments.reasons(ctx, query.kind), { locale });
+  }
+
+  @Post('reasons')
+  async createReason(
+    @CurrentUser() ctx: AuthContext,
+    @Body() dto: ReasonDto,
+    @RequestContext() origin: RequestOrigin,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<ReasonPayload[]>> {
+    return single(await this.payments.createReason(ctx, dto, origin), { locale });
+  }
+
+  @Patch('reasons/:id')
+  async updateReason(
+    @CurrentUser() ctx: AuthContext,
+    @Param('id', uuid) id: string,
+    @Body() dto: UpdateReasonDto,
+    @RequestContext() origin: RequestOrigin,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<ReasonPayload[]>> {
+    return single(await this.payments.updateReason(ctx, id, dto, origin), { locale });
+  }
+
+  @Get('shifts/current')
+  async currentShift(
+    @CurrentUser() ctx: AuthContext,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<ShiftPayload | null>> {
+    return single(await this.payments.currentShift(ctx), { locale });
+  }
+
+  @Get('shifts')
+  async shifts(
+    @CurrentUser() ctx: AuthContext,
+    @Query() query: ShiftQueryDto,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<ShiftPayload[]>> {
+    return single(await this.payments.listShifts(ctx, query.branch_id), { locale });
+  }
+
+  @Post('shifts')
+  async openShift(
+    @CurrentUser() ctx: AuthContext,
+    @Body() dto: OpenShiftDto,
+    @RequestContext() origin: RequestOrigin,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<ShiftPayload>> {
+    return single(await this.payments.openShift(ctx, dto, origin), { locale });
+  }
+
+  @Post('shifts/:id/close')
+  @HttpCode(200)
+  async closeShift(
+    @CurrentUser() ctx: AuthContext,
+    @Param('id', uuid) id: string,
+    @Body() dto: CloseShiftDto,
+    @RequestContext() origin: RequestOrigin,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<ShiftPayload>> {
+    return single(await this.payments.closeShift(ctx, id, dto, origin), { locale });
+  }
+
+  @Post('orders/:id/payments')
+  @HttpCode(200)
+  async pay(
+    @CurrentUser() ctx: AuthContext,
+    @Param('id', uuid) id: string,
+    @Body() dto: PaymentDto,
+    @RequestContext() origin: RequestOrigin,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<OrderPayload>> {
+    return single(await this.payments.pay(ctx, id, dto, origin), { locale });
+  }
+
+  @Post('orders/:id/refunds')
+  @HttpCode(200)
+  async refund(
+    @CurrentUser() ctx: AuthContext,
+    @Param('id', uuid) id: string,
+    @Body() dto: RefundDto,
+    @RequestContext() origin: RequestOrigin,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<OrderPayload>> {
+    return single(await this.payments.refund(ctx, id, dto, origin), { locale });
   }
 
   // --- Team -----------------------------------------------------------------
@@ -368,7 +505,10 @@ export class RestaurantController {
     @RequestContext() origin: RequestOrigin,
     @RequestLocale() locale: Locale,
   ): Promise<SingleResponse<OrderPayload>> {
-    return single(await this.orders.cancel(ctx, id, dto.reason, origin), { locale });
+    return single(
+      await this.orders.cancel(ctx, id, { reason: dto.reason, reason_id: dto.reason_id }, origin),
+      { locale },
+    );
   }
 
   @Patch('orders/:id/waiter')

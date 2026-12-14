@@ -26,6 +26,7 @@ import { hashPassword, PERMISSIONS, ROLE_PERMISSIONS, SYSTEM_ROLES } from '@ufuq
 import type { Env } from '@ufuq/config';
 import { generateId, withPlatformContext, withTenant } from '@ufuq/db';
 import type { PrismaClient } from '@ufuq/db';
+import { Decimal } from '@ufuq/money';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -1048,5 +1049,274 @@ describe('restaurant — recipes, cost and stock (phase R2)', () => {
       tx.stockMovement.count({ where: { referenceId: id } }),
     );
     expect(moved).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Phase R3 — payment methods, cashier shifts, payments, refunds, reasons
+// ---------------------------------------------------------------------------
+
+const methodIds = { cash: '', card: '' };
+let cashierShift = '';
+let paidOrder = '';
+let paidTotal = '';
+let refundReason = '';
+
+const amount = (value: string): Decimal => Decimal.parse(value, 2);
+
+describe('restaurant — payments and cashier shifts (phase R3)', () => {
+  it('starts every company with Cash; the owner adds more, staff only read', async () => {
+    const cashier = await api(CASHIER);
+    const first = await cashier.get('/restaurant/payment-methods');
+    expect(first.status).toBe(200);
+    expect(first.body.data).toEqual([
+      // The company works in Arabic, so its first method is named in Arabic.
+      { id: expect.any(String), name: 'نقدي', kind: 'cash', active: true },
+    ]);
+    methodIds.cash = first.body.data[0].id as string;
+
+    const owner = await api(OWNER);
+    const added = await owner
+      .post('/restaurant/payment-methods')
+      .send({ name: 'Card', kind: 'card' });
+    expect(added.status).toBe(201);
+    methodIds.card = (added.body.data as { id: string; name: string }[]).find(
+      (m) => m.name === 'Card',
+    )?.id as string;
+    // Names are unique whatever their case.
+    const twice = await owner
+      .post('/restaurant/payment-methods')
+      .send({ name: 'card', kind: 'other' });
+    expect(twice.body.error.fields.name).toContain('already_taken');
+    // The last active method cannot be switched off… but one of two can.
+    const wallet = await owner
+      .post('/restaurant/payment-methods')
+      .send({ name: 'Wallet', kind: 'other' });
+    const walletId = (wallet.body.data as { id: string; name: string }[]).find(
+      (m) => m.name === 'Wallet',
+    )?.id as string;
+    const off = await owner
+      .patch(`/restaurant/payment-methods/${walletId}`)
+      .send({ active: false });
+    expect(off.status).toBe(200);
+    // Staff see only active methods; nobody but the owner changes them.
+    expect(
+      ((await cashier.get('/restaurant/payment-methods')).body.data as { name: string }[]).map(
+        (m) => m.name,
+      ),
+    ).toEqual(['نقدي', 'Card']);
+    expect(
+      (await cashier.post('/restaurant/payment-methods').send({ name: 'X', kind: 'cash' })).status,
+    ).toBe(403);
+    expect((await (await api(KITCHEN)).get('/restaurant/payment-methods')).status).toBe(403);
+  });
+
+  it('money moves only through an open shift, one per person', async () => {
+    const cashier = await api(CASHIER);
+    const order = await cashier.post('/restaurant/orders').send({
+      client_key: 'order-key-r3-01',
+      type: 'takeaway',
+      items: [
+        { menu_item_id: latte, quantity: 2 },
+        { menu_item_id: burger, size_id: sizeLarge, quantity: 1 },
+      ],
+    });
+    expect(order.status).toBe(201);
+    paidOrder = order.body.data.id as string;
+    paidTotal = order.body.data.totals.total as string;
+    expect(order.body.data.payment).toMatchObject({ status: 'unpaid', due: paidTotal, lines: [] });
+
+    const early = await cashier.post(`/restaurant/orders/${paidOrder}/payments`).send({
+      client_key: 'pay-key-r3-00',
+      method_id: methodIds.cash,
+      amount: '10.00',
+    });
+    expect(early.status).toBe(409);
+    expect(early.body.error.code).toBe('SHIFT_REQUIRED');
+
+    expect((await cashier.get('/restaurant/shifts/current')).body.data).toBeNull();
+    const opened = await cashier.post('/restaurant/shifts').send({ opening_cash: '500.00' });
+    expect(opened.status).toBe(201);
+    cashierShift = opened.body.data.id as string;
+    expect(opened.body.data).toMatchObject({
+      opening_cash: '500.00',
+      expected_cash: '500.00',
+      closed_at: null,
+      branch: { id: branchA },
+    });
+    const again = await cashier.post('/restaurant/shifts').send({ opening_cash: '0.00' });
+    expect(again.body.error.code).toBe('SHIFT_ALREADY_OPEN');
+    expect((await cashier.get('/restaurant/shifts/current')).body.data.id).toBe(cashierShift);
+  });
+
+  it('takes a split payment, never more than is due, and a repeated tap only once', async () => {
+    const cashier = await api(CASHIER);
+    const pay = (key: string, method: string, value: string) =>
+      cashier
+        .post(`/restaurant/orders/${paidOrder}/payments`)
+        .send({ client_key: key, method_id: method, amount: value });
+
+    const cash = await pay('pay-key-r3-01', methodIds.cash, '100.00');
+    expect(cash.status).toBe(200);
+    const due = amount(paidTotal).subtract(amount('100.00')).toString();
+    expect(cash.body.data.payment).toMatchObject({ status: 'partial', paid: '100.00', due });
+    // The same tap again changes nothing.
+    expect((await pay('pay-key-r3-01', methodIds.cash, '100.00')).body.data.payment.paid).toBe(
+      '100.00',
+    );
+    // More than is due is refused.
+    const over = await pay(
+      'pay-key-r3-02',
+      methodIds.card,
+      amount(due).add(amount('0.01')).toString(),
+    );
+    expect(over.status).toBe(422);
+    expect(over.body.error.fields.amount).toContain('too_large');
+
+    const card = await pay('pay-key-r3-03', methodIds.card, due);
+    expect(card.body.data.payment).toMatchObject({ status: 'paid', due: '0.00', paid: paidTotal });
+    expect(card.body.data.payment.lines.map((l: { method: string }) => l.method)).toEqual([
+      'نقدي',
+      'Card',
+    ]);
+    const row = await withTenant(prisma, CAFE, (tx) =>
+      tx.restaurantOrder.findUniqueOrThrow({ where: { id: paidOrder } }),
+    );
+    expect(row.paidAt).not.toBeNull();
+
+    // The kitchen takes no money; another branch's cashier cannot see the order.
+    expect(
+      (
+        await (await api(KITCHEN))
+          .post(`/restaurant/orders/${paidOrder}/payments`)
+          .send({ client_key: 'pay-key-r3-04', method_id: methodIds.cash, amount: '1.00' })
+      ).status,
+    ).toBe(403);
+  });
+
+  it('refunds with a reason, no more than the method took, and a paid order is refunded before it is cancelled', async () => {
+    const owner = await api(OWNER);
+    const reason = await owner
+      .post('/restaurant/reasons')
+      .send({ kind: 'refund', name: 'Wrong item' });
+    expect(reason.status).toBe(201);
+    refundReason = (reason.body.data as { id: string; name: string }[]).find(
+      (r) => r.name === 'Wrong item',
+    )?.id as string;
+    await owner.post('/restaurant/reasons').send({ kind: 'cancel', name: 'Customer left' });
+
+    const cashier = await api(CASHIER);
+    // Staff read the active reasons for their screens.
+    const listed = await cashier.get('/restaurant/reasons?kind=refund');
+    expect(listed.body.data.map((r: { name: string }) => r.name)).toEqual(['Wrong item']);
+
+    const refund = (key: string, body: Record<string, unknown>) =>
+      cashier.post(`/restaurant/orders/${paidOrder}/refunds`).send({ client_key: key, ...body });
+
+    const tooMuch = await refund('refund-key-r3-01', {
+      method_id: methodIds.cash,
+      amount: '100.01',
+      reason_id: refundReason,
+    });
+    expect(tooMuch.body.error.fields.amount).toContain('too_large');
+    const noReason = await refund('refund-key-r3-02', {
+      method_id: methodIds.cash,
+      amount: '10.00',
+    });
+    expect(noReason.body.error.fields.note).toContain('required');
+
+    const part = await refund('refund-key-r3-03', {
+      method_id: methodIds.cash,
+      amount: '20.00',
+      reason_id: refundReason,
+      note: 'Latte instead of tea',
+    });
+    expect(part.status).toBe(200);
+    // A refund never makes the customer owe the money again.
+    expect(part.body.data.payment).toMatchObject({
+      status: 'partially_refunded',
+      refunded: '20.00',
+      due: '0.00',
+    });
+    expect(part.body.data.payment.lines[2]).toMatchObject({
+      type: 'refund',
+      amount: '-20.00',
+      reason: 'Wrong item — Latte instead of tea',
+    });
+
+    // Money is still held: cancelling is refused until it is given back.
+    const held = await cashier
+      .post(`/restaurant/orders/${paidOrder}/cancel`)
+      .send({ reason: 'Customer left' });
+    expect(held.status).toBe(409);
+    expect(held.body.error.code).toBe('ORDER_HAS_PAYMENTS');
+
+    const cardPaid = amount(paidTotal).subtract(amount('100.00')).toString();
+    await refund('refund-key-r3-04', {
+      method_id: methodIds.cash,
+      amount: '80.00',
+      note: 'Order cancelled',
+    });
+    const last = await refund('refund-key-r3-05', {
+      method_id: methodIds.card,
+      amount: cardPaid,
+      note: 'Order cancelled',
+    });
+    expect(last.body.data.payment.status).toBe('refunded');
+
+    const cancelReason = (
+      (await cashier.get('/restaurant/reasons?kind=cancel')).body.data as { id: string }[]
+    )[0]?.id;
+    const cancelled = await cashier
+      .post(`/restaurant/orders/${paidOrder}/cancel`)
+      .send({ reason_id: cancelReason });
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.body.data.cancel_reason).toBe('Customer left');
+  });
+
+  it('closing a shift compares the counted drawer with what it should hold', async () => {
+    const cashier = await api(CASHIER);
+    const current = (await cashier.get('/restaurant/shifts/current')).body.data;
+    // 500 opening + 100 cash taken − 20 − 80 cash given back
+    expect(current.expected_cash).toBe('500.00');
+    expect(current.totals).toMatchObject({ refunds: amount(paidTotal).toString(), orders: 1 });
+    const byMethod = current.by_method as { name: string; net: string }[];
+    expect(byMethod.map((m) => [m.name, m.net])).toEqual([
+      ['نقدي', '0.00'],
+      ['Card', '0.00'],
+    ]);
+
+    // Another cashier cannot close it; the cashier can.
+    expect(
+      (
+        await (await api(CASHIER_B)).post(`/restaurant/shifts/${cashierShift}/close`).send({
+          counted_cash: '0.00',
+        })
+      ).status,
+    ).toBe(404);
+    const closed = await cashier
+      .post(`/restaurant/shifts/${cashierShift}/close`)
+      .send({ counted_cash: '495.50', note: 'Short on change' });
+    expect(closed.status).toBe(200);
+    expect(closed.body.data).toMatchObject({
+      expected_cash: '500.00',
+      counted_cash: '495.50',
+      difference: '-4.50',
+      close_note: 'Short on change',
+    });
+    expect((await cashier.get('/restaurant/shifts/current')).body.data).toBeNull();
+    // Closed means closed.
+    expect(
+      (
+        await cashier
+          .post(`/restaurant/shifts/${cashierShift}/close`)
+          .send({ counted_cash: '1.00' })
+      ).status,
+    ).toBe(409);
+
+    // The owner sees every shift; a cashier does not list them.
+    const list = await (await api(OWNER)).get('/restaurant/shifts');
+    expect(list.body.data.map((s: { id: string }) => s.id)).toContain(cashierShift);
+    expect((await cashier.get('/restaurant/shifts')).status).toBe(403);
   });
 });

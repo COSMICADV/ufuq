@@ -176,6 +176,16 @@ function Home({
               </li>
             ))}
           </ol>
+          {/* Phase R3: money settings and the cashiers' shifts. */}
+          <p className="restaurant-setup__more">
+            <Link
+              className="button button--secondary button--sm"
+              href={`${base}/restaurant/payments`}
+            >
+              <span>{t('restaurant.payments.title')}</span>
+            </Link>
+            <span className="medical-muted">{t('restaurant.payments.hub_help')}</span>
+          </p>
         </section>
       ) : (
         <p className="medical-callout">

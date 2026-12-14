@@ -48,6 +48,9 @@ import { RestaurantEvents } from './restaurant-events.js';
 import type { OrderEvent } from './restaurant-events.js';
 import type { CreateOrderDto, OrdersQueryDto, OrderView } from './restaurant.dto.js';
 import { productCosts, recipesOf } from './recipe-costs.js';
+import { summarize } from './payment-rules.js';
+import type { PaymentStatus } from './payment-rules.js';
+import { resolveReason } from './reasons.js';
 import { consumption, recipeCost, recipeFor } from './recipe-rules.js';
 import {
   ACTIVE_STATUSES,
@@ -118,6 +121,24 @@ export interface OrderPayload {
     /** Phase R2, owner only: ingredient cost when sold; null when no line had a recipe. */
     readonly cost?: string | null;
   };
+  /** Phase R3; absent for kitchen staff. */
+  readonly payment?: {
+    readonly status: PaymentStatus;
+    readonly paid: string;
+    readonly refunded: string;
+    readonly due: string;
+    readonly lines: readonly {
+      readonly id: string;
+      readonly type: 'payment' | 'refund';
+      readonly method_id: string;
+      readonly method: string;
+      readonly kind: 'cash' | 'card' | 'other';
+      /** Negative for a refund. */
+      readonly amount: string;
+      readonly reason: string | null;
+      readonly at: string;
+    }[];
+  };
   readonly history?: readonly {
     readonly from: OrderStatus | null;
     readonly to: OrderStatus;
@@ -141,6 +162,19 @@ const ORDER_INCLUDE = {
           category: { select: { id: true, name: true, sortOrder: true } },
         },
       },
+    },
+  },
+  payments: {
+    orderBy: { createdAt: 'asc' },
+    select: {
+      id: true,
+      type: true,
+      amount: true,
+      methodId: true,
+      methodKind: true,
+      reason: true,
+      createdAt: true,
+      method: { select: { name: true } },
     },
   },
 } as const satisfies Prisma.RestaurantOrderInclude;
@@ -227,8 +261,36 @@ function orderPayload(
             service_rate: money(row.serviceRate).toString(),
             ...(costs ? { cost: row.cost === null ? null : money(row.cost).toString() } : {}),
           },
+          payment: paymentOf(row),
         }
       : {}),
+  };
+}
+
+function paymentOf(row: OrderRow): NonNullable<OrderPayload['payment']> {
+  const summary = summarize(
+    money(row.total),
+    row.payments.map((p) => ({
+      methodId: p.methodId,
+      kind: p.methodKind,
+      amount: money(p.amount),
+    })),
+  );
+  return {
+    status: summary.status,
+    paid: summary.paid.toString(),
+    refunded: summary.refunded.toString(),
+    due: summary.due.toString(),
+    lines: row.payments.map((p) => ({
+      id: p.id,
+      type: p.type,
+      method_id: p.methodId,
+      method: p.method.name,
+      kind: p.methodKind,
+      amount: money(p.amount).toString(),
+      reason: p.reason,
+      at: p.createdAt.toISOString(),
+    })),
   };
 }
 
@@ -695,7 +757,7 @@ export class RestaurantOrdersService extends TenantScopedService {
   async cancel(
     ctx: AuthContext,
     id: string,
-    reason: string,
+    given: { readonly reason?: string | undefined; readonly reason_id?: string | undefined },
     origin: RequestOrigin,
   ): Promise<OrderPayload> {
     let event: OrderEvent | null = null;
@@ -704,6 +766,15 @@ export class RestaurantOrdersService extends TenantScopedService {
       requireAction(access, 'orders.cancel');
       const row = await this.lock(tx, access, id);
       if (!cancellable(row.status)) throw invalidTransition();
+      // Phase R3: money taken is given back first, as a refund with a reason.
+      const held = await tx.restaurantOrderPayment.aggregate({
+        where: { orderId: id },
+        _sum: { amount: true },
+      });
+      if (held._sum.amount !== null && !money(held._sum.amount).isZero())
+        throw new AppException(ERROR_CODES.ORDER_HAS_PAYMENTS, 409);
+      const reason = (await resolveReason(tx, 'cancel', given.reason_id, given.reason, 'reason'))
+        .text;
       // Phase R2: nothing was cooked yet, so the ingredients go back.
       const restore =
         row.status === 'new' && row.stockDeductedAt !== null && row.stockRestoredAt === null;

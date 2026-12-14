@@ -9,12 +9,13 @@ import {
   cancelOrder,
   fromMinor,
   listOrders,
+  loadReasons,
   loadOrder,
   loadWaiters,
   setOrderWaiter,
   toMinor,
 } from '../../lib/restaurant';
-import type { Order, PersonRef, RestaurantMe } from '../../lib/restaurant';
+import type { Order, PersonRef, Reason, RestaurantMe } from '../../lib/restaurant';
 import { Button, Card, DataTable, Field, Modal, Select, Textarea } from '../design-system';
 import { Cell, LoadingState } from '../settings/screen-states';
 
@@ -33,6 +34,7 @@ import {
   useWorkBranch,
 } from './restaurant-parts';
 import type { Surface } from './restaurant-parts';
+import { PaymentBadge, PaymentSection, ShiftBar } from './payments';
 
 /** `/…/orders` — the branch's open orders and today's finished ones, with each order's history. */
 export function RestaurantOrders({
@@ -81,6 +83,8 @@ function OrdersScreen({
 
   return (
     <div>
+      {/* Phase R3: the cashier's drawer. */}
+      <ShiftBar locale={locale} t={t} me={me} branchId={branchId} />
       <div className="pos__toolbar">
         <BranchPicker t={t} me={me} branch={branch} onChange={chooseBranch} />
         <LiveIndicator t={t} live={live.live} />
@@ -146,7 +150,13 @@ function OrdersScreen({
                   {order.items.map((l) => `${String(l.quantity)}× ${l.name}`).join(', ')}
                 </Cell>,
                 <Cell key="total" label={t('restaurant.orders.total')}>
-                  {order.totals ? money(order.totals.total, me, locale) : '—'}
+                  <span className="order-total">
+                    {order.totals ? money(order.totals.total, me, locale) : '—'}
+                    {/* Phase R3: unpaid orders stand out in the list. */}
+                    {order.payment && order.status !== 'cancelled' ? (
+                      <PaymentBadge t={t} status={order.payment.status} />
+                    ) : null}
+                  </span>
                 </Cell>,
                 <Cell key="status" label={t('restaurant.orders.status')}>
                   <StatusBadge t={t} status={order.status} type={order.type} />
@@ -201,6 +211,9 @@ export function OrderDetail({
   const [waiters, setWaiters] = useState<readonly PersonRef[]>([]);
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
+  // Phase R3: the owner's list of cancel reasons; free text when it is empty or "Other".
+  const [reasons, setReasons] = useState<readonly Reason[]>([]);
+  const [reasonId, setReasonId] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -215,22 +228,43 @@ export function OrderDetail({
     );
   }, [locale, id, me]);
 
+  useEffect(() => {
+    if (!cancelling) return;
+    loadReasons(locale, 'cancel').then(
+      (list) => {
+        setReasons(list);
+        if (list[0]) setReasonId(list[0].id);
+      },
+      () => undefined,
+    );
+  }, [cancelling, locale]);
+
   const cancel = async (): Promise<void> => {
-    if (reason.trim().length < 2) {
+    if (!reasonId && reason.trim().length < 2) {
       setProblem(t('restaurant.orders.reason_required'));
       return;
     }
     setBusy(true);
     setProblem(null);
     try {
-      setOrder(await cancelOrder(locale, id, reason.trim()));
+      setOrder(
+        await cancelOrder(
+          locale,
+          id,
+          reasonId
+            ? { reason_id: reasonId, ...(reason.trim() ? { reason: reason.trim() } : {}) }
+            : { reason: reason.trim() },
+        ),
+      );
       setCancelling(false);
       onChanged();
     } catch (error) {
       setProblem(
-        error instanceof ApiError && error.status === 409
-          ? t('restaurant.orders.cannot_cancel')
-          : t('restaurant.orders.action_failed'),
+        error instanceof ApiError && error.code === 'ORDER_HAS_PAYMENTS'
+          ? t('restaurant.pay.refund_first')
+          : error instanceof ApiError && error.status === 409
+            ? t('restaurant.orders.cannot_cancel')
+            : t('restaurant.orders.action_failed'),
       );
     } finally {
       setBusy(false);
@@ -268,9 +302,25 @@ export function OrderDetail({
         (order.status === 'new' || order.status === 'preparing') ? (
           cancelling ? (
             <div className="order-detail__cancel">
+              {reasons.length > 0 ? (
+                <Field label={t('restaurant.orders.cancel_reason')}>
+                  <Select value={reasonId} onChange={(e) => setReasonId(e.target.value)}>
+                    {reasons.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name}
+                      </option>
+                    ))}
+                    <option value="">{t('restaurant.pay.other_reason')}</option>
+                  </Select>
+                </Field>
+              ) : null}
               <Field
-                label={t('restaurant.orders.cancel_reason')}
-                required
+                label={
+                  reasonId
+                    ? t('restaurant.pay.note_optional')
+                    : t('restaurant.orders.cancel_reason')
+                }
+                required={!reasonId}
                 {...(problem ? { error: problem } : {})}
               >
                 <Textarea
@@ -413,6 +463,17 @@ export function OrderDetail({
               ) : null}
             </dl>
           ) : null}
+          {/* Phase R3 */}
+          <PaymentSection
+            locale={locale}
+            t={t}
+            me={me}
+            order={order}
+            onOrder={(next) => {
+              setOrder(next);
+              onChanged();
+            }}
+          />
           {order.cancel_reason ? (
             <p className="pos__failure">
               {t('restaurant.orders.cancelled_because', { reason: order.cancel_reason })}
