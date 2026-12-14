@@ -27,6 +27,7 @@ import {
 import { NoControlCharacters, TrimmedText } from '../company-structure/validation.js';
 import { DecimalString, IsAmount } from '../payroll/dto/payroll.dto.js';
 
+import { RECIPE_LINES_MAX } from './recipe-rules.js';
 import { ORDER_STATUSES, ORDER_TYPES, RESTAURANT_ROLES, TIME_PATTERN } from './restaurant-rules.js';
 import type { OrderStatus, OrderType, RestaurantRoleKey } from './restaurant-rules.js';
 
@@ -101,6 +102,12 @@ export class UpdateBranchDto {
   @IsOptional()
   @IsBoolean()
   archived?: boolean;
+
+  /** The warehouse the kitchen draws ingredients from; null stops stock deduction. */
+  @IsOptional()
+  @ValidateIf((_: unknown, v: unknown) => v !== null)
+  @IsUUID()
+  warehouse_id?: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -324,6 +331,34 @@ export class UpdateItemDto extends ItemFields {
   @IsOptional()
   @IsBoolean()
   archived?: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Recipes (phase R2)
+// ---------------------------------------------------------------------------
+
+export class RecipeLineDto {
+  @IsUUID()
+  product_id!: string;
+
+  /** Null or absent: the item's recipe; a size id: that size's own recipe. */
+  @IsOptional()
+  @ValidateIf((_: unknown, v: unknown) => v !== null)
+  @IsUUID()
+  size_id?: string | null;
+
+  /** Per one unit of the item, in the product's unit; up to three decimals. */
+  @IsString()
+  @Matches(/^\d{1,12}(\.\d{1,3})?$/)
+  quantity!: string;
+}
+
+export class RecipeDto {
+  @IsArray()
+  @ArrayMaxSize(RECIPE_LINES_MAX)
+  @ValidateNested({ each: true })
+  @Type(() => RecipeLineDto)
+  lines!: RecipeLineDto[];
 }
 
 export class MenuQueryDto {

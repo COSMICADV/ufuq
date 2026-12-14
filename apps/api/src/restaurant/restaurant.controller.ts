@@ -43,6 +43,7 @@ import {
   ImageQueryDto,
   MenuQueryDto,
   OrdersQueryDto,
+  RecipeDto,
   StatusDto,
   UpdateBranchDto,
   UpdateCategoryDto,
@@ -54,7 +55,7 @@ import {
 import { RestaurantEvents } from './restaurant-events.js';
 import type { OrderEvent } from './restaurant-events.js';
 import { RestaurantMenuService } from './menu.service.js';
-import type { MenuItemPayload, MenuPayload, UploadedPart } from './menu.service.js';
+import type { MenuItemPayload, MenuPayload, RecipePayload, UploadedPart } from './menu.service.js';
 import { RestaurantOrdersService } from './orders.service.js';
 import type { OrderPayload } from './orders.service.js';
 import { RestaurantSetupService } from './setup.service.js';
@@ -251,6 +252,26 @@ export class RestaurantController {
     @RequestLocale() locale: Locale,
   ): Promise<SingleResponse<MenuItemPayload>> {
     return single(await this.menu.updateItem(ctx, id, dto, origin), { locale });
+  }
+
+  @Get('menu/items/:id/recipe')
+  async getRecipe(
+    @CurrentUser() ctx: AuthContext,
+    @Param('id', uuid) id: string,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<RecipePayload>> {
+    return single(await this.menu.getRecipe(ctx, id), { locale });
+  }
+
+  @Put('menu/items/:id/recipe')
+  async setRecipe(
+    @CurrentUser() ctx: AuthContext,
+    @Param('id', uuid) id: string,
+    @Body() dto: RecipeDto,
+    @RequestContext() origin: RequestOrigin,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<RecipePayload>> {
+    return single(await this.menu.setRecipe(ctx, id, dto, origin), { locale });
   }
 
   @Post('menu/items/:id/image')

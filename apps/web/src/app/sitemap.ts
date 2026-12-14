@@ -20,5 +20,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
         },
       })),
     ),
+    // The food activity's own page.
+    ...LOCALES.map((locale) => ({
+      url: new URL(`/${locale}/restaurants`, origin).href,
+      alternates: {
+        languages: Object.fromEntries(
+          LOCALES.map((l) => [l, new URL(`/${l}/restaurants`, origin).href]),
+        ),
+      },
+    })),
   ];
 }

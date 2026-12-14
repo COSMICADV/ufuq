@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
 import { ApiError, fetchMany, fetchOne, issueKeys } from '../../lib/api-client';
+import type { Warehouse } from '../../lib/warehouse';
 import {
   isMoney,
   loadBranches,
@@ -348,8 +349,26 @@ function BranchDialog({
   const [tax, setTax] = useState(branch?.tax_rate ?? '14.00');
   const [service, setService] = useState(branch?.service_rate ?? '0.00');
   const [archived, setArchived] = useState(branch?.archived ?? false);
+  const [warehouse, setWarehouse] = useState(branch?.warehouse_id ?? '');
+  const [warehouses, setWarehouses] = useState<readonly Warehouse[] | null>(null);
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [busy, setBusy] = useState(false);
+  // Phase R2: the locations a branch's kitchen can draw ingredients from.
+  useEffect(() => {
+    if (!branch) return;
+    const controller = new AbortController();
+    fetchMany<Warehouse>('/warehouses', {
+      locale,
+      signal: controller.signal,
+      query: { per_page: '100' },
+    }).then(
+      (result) => setWarehouses(result.items.filter((w) => w.is_active)),
+      () => {
+        if (!controller.signal.aborted) setWarehouses([]);
+      },
+    );
+    return () => controller.abort();
+  }, [branch, locale]);
   const save = async (): Promise<void> => {
     const problems: Record<string, string> = {};
     if (!name.trim()) problems.name = t('validation.required');
@@ -366,7 +385,7 @@ function BranchDialog({
           phone: phone.trim() || null,
           tax_rate: tax.trim(),
           service_rate: service.trim(),
-          ...(branch ? { archived } : {}),
+          ...(branch ? { archived, warehouse_id: warehouse || null } : {}),
         }),
       );
     } catch (error) {
@@ -444,6 +463,27 @@ function BranchDialog({
             />
           </Field>
         </div>
+        {branch ? (
+          <Field
+            label={t('restaurant.branches.warehouse')}
+            helper={t('restaurant.branches.warehouse_help')}
+            {...(errors.warehouse_id ? { error: errors.warehouse_id } : {})}
+          >
+            <select
+              className="input"
+              value={warehouse}
+              disabled={warehouses === null}
+              onChange={(e) => setWarehouse(e.target.value)}
+            >
+              <option value="">{t('restaurant.branches.warehouse_none')}</option>
+              {(warehouses ?? []).map((w) => (
+                <option key={w.id} value={w.id}>
+                  {locale === 'ar' ? w.name_ar : w.name_en}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : null}
         {branch ? (
           <Toggle
             label={t('restaurant.branches.archive')}

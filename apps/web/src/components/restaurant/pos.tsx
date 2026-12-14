@@ -282,7 +282,19 @@ function PosScreen({
       live.reload();
       refreshTables();
     } catch (error) {
-      if (error instanceof ApiError && error.status === 422) {
+      if (error instanceof ApiError && error.code === 'STOCK_INSUFFICIENT') {
+        // Phase R2: an ingredient is short in the branch's kitchen store.
+        const name =
+          (locale === 'ar' ? error.fields.product_name_ar : error.fields.product_name_en)?.[0] ??
+          '';
+        setFailure(
+          t('restaurant.pos.stock_short', {
+            name,
+            available: error.fields.available?.[0] ?? '0',
+            unit: error.fields.unit?.[0] ?? '',
+          }),
+        );
+      } else if (error instanceof ApiError && error.status === 422) {
         const mapped = issueKeys(error);
         setErrors(Object.fromEntries(Object.entries(mapped).map(([k, v]) => [k, t(v)])));
         setFailure(t('restaurant.pos.check_order'));

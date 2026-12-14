@@ -3781,7 +3781,9 @@
       "discount": "Rabatt",
       "service": "Service ({rate} %)",
       "tax": "MwSt. ({rate} %)",
-      "total": "Gesamt"
+      "total": "Gesamt",
+      "cost": "Zutatenkosten",
+      "gross_profit": "Rohertrag"
     },
     "home": {
       "title": "Restaurant",
@@ -3832,7 +3834,10 @@
       "service_rate": "Servicezuschlag %",
       "service_help": "Nur im Haus. 0 für keinen.",
       "archive": "Filiale schließen (Verlauf bleibt)",
-      "archive_blocked": "Schließen Sie zuerst die offenen Bestellungen ab."
+      "archive_blocked": "Schließen Sie zuerst die offenen Bestellungen ab.",
+      "warehouse": "Lagerort der Küche",
+      "warehouse_help": "Die Zutaten jeder Bestellung werden von diesem Lagerort abgebucht.",
+      "warehouse_none": "Keinen Bestand abbuchen"
     },
     "tables": {
       "title": "Tische",
@@ -3941,7 +3946,7 @@
       "rows_invalid": "Jede Zeile braucht Name und gültigen Preis.",
       "ingredients": "Zutaten",
       "ingredients_help": "Wird in der nächsten Phase für den Bestand genutzt.",
-      "recipe": "Rezept",
+      "recipe": "Rezeptnotizen",
       "recipe_help": "Nur Sie sehen das Rezept.",
       "prep": "Zubereitung",
       "photo": "Foto",
@@ -4000,7 +4005,8 @@
       "item_notes_hint": "z. B. Durchgebraten",
       "add_to_order": "Hinzufügen · {total}",
       "ready_pickup": "Bestellung #{number} ist abholbereit",
-      "ready_delivery": "Bestellung #{number} ist bereit zur Lieferung"
+      "ready_delivery": "Bestellung #{number} ist bereit zur Lieferung",
+      "stock_short": "Nicht genug {name} auf Lager (noch {available} {unit}). Nachfüllen oder Bestellung ändern."
     },
     "kitchen": {
       "title": "Küche",
@@ -4114,6 +4120,246 @@
       "auto_advance": "Bestellung auf Fertig setzen, wenn alle Positionen abgehakt sind",
       "large_text": "Große Schrift",
       "settings_help": "Einstellungen werden nur auf diesem Gerät gespeichert."
+    },
+    "recipe": {
+      "title": "Rezept und Kosten: {name}",
+      "costing_title": "Rezept und Kosten",
+      "costing_help": "Verknüpfen Sie das Gericht mit Lagerprodukten, sehen Sie seine Kosten und lassen Sie jeden Verkauf die Zutaten abbuchen.",
+      "costing_after_save": "Speichern Sie zuerst das Gericht, dann das Rezept.",
+      "open": "Rezept und Kosten",
+      "help": "Geben Sie an, woraus eine Portion besteht, in der Einheit jedes Produkts (zum Beispiel 0.180 kg).",
+      "help_sizes": "Geben Sie an, woraus eine Portion besteht. Eine Größe kann ein eigenes Rezept haben, das für diese Größe das allgemeine ersetzt.",
+      "recipe": "Rezept",
+      "all_sizes": "Alle Größen",
+      "uses_item_recipe": "Verwendet das allgemeine Rezept.",
+      "own_recipe_for": "Eigenes Rezept für {size}",
+      "empty": "Noch keine Zutaten.",
+      "add_ingredient": "Zutat hinzufügen",
+      "search_products": "Produkt suchen",
+      "search_hint": "Name oder Artikelnummer",
+      "no_products": "Keine passenden Produkte im Lager.",
+      "products_failed": "Produkte konnten nicht geladen werden. Bitte erneut versuchen.",
+      "quantity_for": "Menge von {name}",
+      "quantity_invalid": "Jede Menge muss größer als null sein, mit höchstens drei Nachkommastellen.",
+      "remove": "Entfernen",
+      "save": "Rezept speichern",
+      "saved": "Rezept gespeichert. Die Kosten sind aktualisiert.",
+      "save_refused": "Das Rezept konnte nicht gespeichert werden. Prüfen Sie Produkte und Mengen.",
+      "unsaved": "Die Kosten unten stammen vom letzten Speichern.",
+      "costs_title": "Kosten und Marge pro Portion",
+      "size": "Größe",
+      "price": "Preis",
+      "cost": "Kosten",
+      "margin": "Marge",
+      "remove_named": "{name} entfernen"
     }
+  },
+  "restaurants": {
+    "title": "1to1OS Restaurants & Cafés — Ihr Restaurant an einem Ort führen",
+    "description": "Speisekarte, Kasse, Küchenbildschirm, Lager mit Rezeptkalkulation, Team und Berichte für Restaurants und Cafés in einem System.",
+    "nav": {
+      "label": "Restaurants & Cafés",
+      "sections": "Bereiche",
+      "flow": "So funktioniert's",
+      "devices": "Geräte",
+      "login": "Anmelden",
+      "business": "Alle Branchen"
+    },
+    "eyebrow": "Restaurants & Cafés",
+    "headline": "Ihr ganzes Restaurant in einem System",
+    "lead": "Von der ersten Bestellung am Tisch bis zur letzten Zahl im Bericht: Speisekarte, Kasse, Küche, Lager, Team und Kosten, verbunden und laufend aktuell.",
+    "cta": "Restaurant starten",
+    "ctaSecondary": "Bereiche ansehen",
+    "soon": "Bald",
+    "sectionSoon": "Demnächst",
+    "mock": {
+      "sales": "Umsatz heute",
+      "orders": "Bestellungen",
+      "avg": "Durchschnittsbon",
+      "kitchen": "In der Küche",
+      "chart": "Umsatz pro Stunde"
+    },
+    "sectionsTitle": "Acht Bereiche rund um ein Dashboard",
+    "sectionsLead": "Alles, was ein Restaurant oder Café braucht, so geordnet, wie Ihr Team schon arbeitet. Mit Bald markierte Punkte folgen.",
+    "section": {
+      "menu": {
+        "name": "Speisekarte",
+        "sub": "Kartenverwaltung",
+        "items": {
+          "items": "Gerichte und Produkte",
+          "categories": "Kategorien",
+          "sizes": "Größen und Extras",
+          "prices": "Preise",
+          "recipes": "Rezepte und Kalkulation",
+          "qr": "Digitale QR-Speisekarte"
+        }
+      },
+      "operations": {
+        "name": "Betrieb",
+        "sub": "Gastraum und Kasse",
+        "items": {
+          "pos": "Kasse",
+          "tables": "Tische",
+          "orders": "Kundenbestellungen",
+          "kds": "Küchenbildschirm (KDS)",
+          "delivery": "Lieferung und Abholung",
+          "reservations": "Reservierungen",
+          "shifts": "Kassenschichten"
+        }
+      },
+      "crm": {
+        "name": "Kunden & Marketing",
+        "sub": "CRM",
+        "items": {
+          "reviews": "Kundenfeedback",
+          "customers": "Kundendatenbank",
+          "loyalty": "Treuepunkte",
+          "discounts": "Rabatte",
+          "coupons": "Gutscheine",
+          "promotions": "Aktionen"
+        }
+      },
+      "inventory": {
+        "name": "Lager",
+        "sub": "Bestand und Lieferanten",
+        "items": {
+          "warehouses": "Lager",
+          "materials": "Rohwaren",
+          "units": "Maßeinheiten",
+          "suppliers": "Lieferanten",
+          "transfers": "Umbuchungen",
+          "consumption": "Automatischer Abzug bei jedem Verkauf",
+          "purchases": "Bestellungen beim Lieferanten",
+          "counts": "Inventur",
+          "waste": "Schwund und Haltbarkeit"
+        }
+      },
+      "team": {
+        "name": "Team",
+        "sub": "Personal",
+        "items": {
+          "employees": "Mitarbeitende",
+          "attendance": "Anwesenheit",
+          "schedules": "Schichten und Pläne",
+          "tasks": "Aufgaben",
+          "goals": "Ziele und Leistung",
+          "requests": "Anträge",
+          "leave": "Urlaub",
+          "payroll": "Gehaltsabrechnung"
+        }
+      },
+      "finance": {
+        "name": "Finanzen",
+        "sub": "Ein- und Ausgaben",
+        "items": {
+          "treasury": "Kasse und Bargeld",
+          "revenue": "Einnahmen",
+          "expenses": "Ausgaben",
+          "accounts": "Konten und Buchungen",
+          "supplierAccounts": "Lieferantensalden",
+          "pnl": "Gewinn und Verlust"
+        }
+      },
+      "system": {
+        "name": "System",
+        "sub": "Verwaltung",
+        "items": {
+          "branches": "Filialen",
+          "users": "Benutzer",
+          "roles": "Rollen und Rechte",
+          "notifications": "Benachrichtigungen",
+          "audit": "Aktivitätsprotokoll",
+          "settings": "Einstellungen",
+          "payments": "Zahlungsarten und Steuern",
+          "devices": "Geräte und Drucker"
+        }
+      },
+      "reports": {
+        "name": "Berichte",
+        "sub": "Auswertungen",
+        "items": {
+          "stock": "Lagerbestände",
+          "movements": "Lagerbewegungen",
+          "employees": "Mitarbeiterleistung",
+          "payroll": "Gehaltsabrechnung",
+          "sales": "Umsatz nach Stunde und Tag",
+          "branches": "Filialleistung",
+          "products": "Artikelmix",
+          "profit": "Rentabilität"
+        }
+      }
+    },
+    "flowTitle": "Eine Bestellung, alle Bereiche aktuell",
+    "flowLead": "Nichts wird doppelt erfasst. Die Bestellung läuft durch das System und jeder Schritt aktualisiert den nächsten.",
+    "flow": {
+      "qr": {
+        "title": "Gast oder QR",
+        "text": "Die Bestellung beginnt am Tisch, an der Theke oder per QR-Karte."
+      },
+      "pos": {
+        "title": "Kasse",
+        "text": "Kassierer oder Service bestätigt sie in Sekunden."
+      },
+      "orders": {
+        "title": "Bestellverwaltung",
+        "text": "Jede Bestellung wird bis zum Servieren verfolgt."
+      },
+      "kds": {
+        "title": "Küchenbildschirm",
+        "text": "Die Küche sieht, was in welcher Reihenfolge dran ist."
+      },
+      "stock": {
+        "title": "Lager und Rezepte",
+        "text": "Zutaten werden nach Rezept automatisch abgebucht."
+      },
+      "finance": {
+        "title": "Kosten jedes Verkaufs",
+        "text": "Jedes Gericht trägt seine echten Kosten."
+      },
+      "reports": {
+        "title": "Berichte",
+        "text": "Sie sehen das Ergebnis live."
+      }
+    },
+    "highlightsTitle": "Gemacht für die Arbeit im Restaurant",
+    "highlights": {
+      "devices": {
+        "title": "Ein System auf jedem Bildschirm",
+        "text": "Computer, Tablet und Telefon."
+      },
+      "recipes": {
+        "title": "Rezepte und Kalkulation",
+        "text": "Wissen, was jedes Gericht kostet."
+      },
+      "qr": {
+        "title": "Digitale QR-Speisekarte",
+        "text": "Ihre Karte auf dem Handy des Gastes."
+      },
+      "cloud": {
+        "title": "Cloud und mehrere Filialen",
+        "text": "Alle Filialen, ein Konto."
+      },
+      "offline": {
+        "title": "Funktioniert offline",
+        "text": "Weiter verkaufen, wenn das Internet ausfällt."
+      }
+    },
+    "devicesTitle": "Computer, Tablet und Mobil",
+    "devices": {
+      "desktop": {
+        "title": "Computer",
+        "text": "Vollständige Verwaltung des Betriebs."
+      },
+      "tablet": {
+        "title": "Tablet / Kasse",
+        "text": "Eine schnelle, flexible Kasse."
+      },
+      "mobile": {
+        "title": "Mobil",
+        "text": "Von überall verfolgen und steuern."
+      }
+    },
+    "closingTitle": "Bereit, Ihr Restaurant an einem Ort zu führen?",
+    "closingLead": "Arbeitsbereich anlegen, Speisekarte hinzufügen und Bestellungen annehmen."
   }
 }

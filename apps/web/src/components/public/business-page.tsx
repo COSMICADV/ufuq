@@ -58,6 +58,9 @@ export function BusinessPage({ locale }: { readonly locale: Locale }): React.JSX
           </a>
           <nav className="home-nav biz-nav" aria-label={b('nav.label')} dir={dir}>
             <a href="#sections">{b('nav.features')}</a>
+            <a className="biz-nav__extra" href={`/${locale}/restaurants`}>
+              {t('restaurants.nav.label')}
+            </a>
             <a className="biz-nav__extra" href="#pricing">
               {t('site.nav.pricing')}
             </a>
@@ -128,6 +131,7 @@ export function BusinessPage({ locale }: { readonly locale: Locale }): React.JSX
           <nav className="home-footer__links" aria-label={t('home.footer.label')}>
             <a href={paths.home}>{b('home')}</a>
             <a href="#sections">{b('nav.features')}</a>
+            <a href={`/${locale}/restaurants`}>{t('restaurants.nav.label')}</a>
             <a href="#pricing">{t('site.nav.pricing')}</a>
             <a href={`/${locale}/contact`}>{t('site.nav.contact')}</a>
             <a href={paths.login}>{b('nav.login')}</a>

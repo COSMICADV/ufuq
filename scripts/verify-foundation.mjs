@@ -134,10 +134,20 @@ check('an incomplete environment fails fast', () => {
 });
 
 check('secrets are redacted before printing', () => {
-  const redacted = redactEnv(sampleEnv);
+  // Every secret is set, so a key missing from the redaction list shows.
+  const withSecrets = {
+    ...sampleEnv,
+    ...Object.fromEntries(SECRET_KEYS.map((key) => [key, `secret-value-of-${key}`])),
+  };
+  const redacted = redactEnv(withSecrets);
   for (const key of SECRET_KEYS) {
     assert(redacted[key] === '[redacted]', `${key} leaked`);
   }
+  assert(
+    !JSON.stringify(redacted).includes('secret-value-of-'),
+    'a secret value survived redaction',
+  );
+  assert(redacted.WEB_ORIGIN === sampleEnv.WEB_ORIGIN, 'a non-secret value was hidden');
   return SECRET_KEYS.length + ' keys redacted';
 });
 
@@ -162,8 +172,9 @@ check('switching to English switches direction', () => {
 check('both message catalogues resolve', () => {
   const ar = createTranslator('ar')('app.name');
   const en = createTranslator('en')('app.name');
-  assert(ar === 'أُفق', `Arabic app name was "${ar}"`);
-  assert(en === 'Ufuq', `English app name was "${en}"`);
+  // The product is 1to1OS in every language (renamed from Ufuq).
+  assert(ar === '1to1OS', `Arabic app name was "${ar}"`);
+  assert(en === '1to1OS', `English app name was "${en}"`);
   return `${ar} / ${en}`;
 });
 
@@ -349,14 +360,14 @@ if (!existsSync(apiDist) || !existsSync(webBuild)) {
       await checkAsync('the web application boots right to left in Arabic', async () => {
         const html = await (await fetch(`${webBase}/ar`)).text();
         assert(html.includes('<html lang="ar" dir="rtl">'), 'the document root is not Arabic RTL');
-        assert(html.includes('أُفق'), 'the Arabic catalogue did not render');
+        assert(html.includes('1to1OS'), 'the Arabic catalogue did not render');
         return '<html lang="ar" dir="rtl">';
       });
 
       await checkAsync('the same page switches to English left to right', async () => {
         const html = await (await fetch(`${webBase}/en`)).text();
         assert(html.includes('<html lang="en" dir="ltr">'), 'the document root is not English LTR');
-        assert(html.includes('Ufuq'), 'the English catalogue did not render');
+        assert(html.includes('1to1OS'), 'the English catalogue did not render');
         return '<html lang="en" dir="ltr">';
       });
 
@@ -368,26 +379,29 @@ if (!existsSync(apiDist) || !existsSync(webBuild)) {
         return 'both pages carry a server-rendered link to the other language';
       });
 
+      // `/` is the language picker; any other unprefixed address negotiates.
       await checkAsync('an unprefixed request negotiates a language', async () => {
-        const arabic = await fetch(`${webBase}/`, {
-          headers: { 'Accept-Language': 'ar' },
-          redirect: 'manual',
-        });
-        const english = await fetch(`${webBase}/`, {
-          headers: { 'Accept-Language': 'en-GB,en;q=0.9' },
-          redirect: 'manual',
-        });
-        const other = await fetch(`${webBase}/`, {
-          headers: { 'Accept-Language': 'fr-FR' },
-          redirect: 'manual',
-        });
-        assert(arabic.headers.get('location') === '/ar', 'ar did not reach /ar');
-        assert(english.headers.get('location') === '/en', 'en did not reach /en');
+        const target = async (language) => {
+          const response = await fetch(`${webBase}/admin`, {
+            headers: { 'Accept-Language': language },
+            redirect: 'manual',
+          });
+          return new URL(response.headers.get('location') ?? '/', webBase).pathname;
+        };
+        assert((await target('ar')) === '/ar/admin', 'ar did not reach /ar');
+        assert((await target('en-GB,en;q=0.9')) === '/en/admin', 'en did not reach /en');
+        assert((await target('fr-FR')) === '/fr/admin', 'fr did not reach /fr');
         assert(
-          other.headers.get('location') === '/ar',
+          (await target('ja')) === '/ar/admin',
           'an unsupported language did not fall back to Arabic',
         );
-        return '/ → /ar, /en, and /ar for anything unsupported';
+        return '/admin → /ar, /en, /fr, and /ar for anything unsupported';
+      });
+
+      await checkAsync('the root offers the languages', async () => {
+        const response = await fetch(`${webBase}/`, { redirect: 'manual' });
+        assert(response.status === 200, `status ${response.status}`);
+        return '/ → the language picker';
       });
     },
   );

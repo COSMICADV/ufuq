@@ -802,3 +802,251 @@ describe('restaurant — orders through the kitchen', () => {
     expect((await (await api(OWNER_SHOP)).get('/restaurant/stream')).status).toBe(404);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Phase R2 — recipes, cost and stock
+// ---------------------------------------------------------------------------
+
+let kitchenStore = '';
+const ingredient = { coffee: '', milk: '', beef: '' };
+
+async function stockOf(productId: string, warehouseId: string): Promise<string> {
+  const row = await withTenant(prisma, CAFE, (tx) =>
+    tx.productStock.findFirst({ where: { productId, warehouseId }, select: { quantity: true } }),
+  );
+  return row ? row.quantity.toString() : '0';
+}
+
+describe('restaurant — recipes, cost and stock (phase R2)', () => {
+  it('the owner writes a recipe from inventory products and sees its cost and margin', async () => {
+    const owner = await api(OWNER);
+    const store = await owner
+      .post('/warehouses')
+      .send({ name_ar: 'مخزن المطبخ', name_en: 'Kitchen store', type: 'branch' });
+    expect(store.status).toBe(201);
+    kitchenStore = store.body.data.id as string;
+    for (const [key, sku, unit, cost, qty] of [
+      ['coffee', 'ING-COF', 'kg', '900.00', '10'],
+      ['milk', 'ING-MLK', 'litre', '42.50', '20'],
+      ['beef', 'ING-BEF', 'kg', '400.00', '5'],
+    ] as const) {
+      const r = await owner.post('/products').send({
+        name_ar: key,
+        name_en: key,
+        sku,
+        unit,
+        cost_price: cost,
+        initial_stock: { warehouse_id: kitchenStore, quantity: qty, unit_cost: cost },
+      });
+      expect(r.status).toBe(201);
+      ingredient[key] = r.body.data.id as string;
+    }
+
+    const saved = await owner.put(`/restaurant/menu/items/${latte}/recipe`).send({
+      lines: [
+        { product_id: ingredient.coffee, quantity: '0.018' },
+        { product_id: ingredient.milk, quantity: '0.200' },
+      ],
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.data.lines).toHaveLength(2);
+    // 0.018 × 900 + 0.200 × 42.50 = 16.20 + 8.50
+    expect(saved.body.data.costs).toEqual([
+      { size_id: null, size_name: null, price: '65.00', cost: '24.70', margin_percent: '62.0' },
+    ]);
+    const read = await owner.get(`/restaurant/menu/items/${latte}/recipe`);
+    expect(read.body.data.lines[0]).toMatchObject({
+      size_id: null,
+      quantity: '0.018',
+      unit_cost: '900.00',
+      cost: '16.20',
+      product: { id: ingredient.coffee, unit: 'kg' },
+    });
+    // Only the owner reads or writes recipes.
+    expect((await (await api(CASHIER)).get(`/restaurant/menu/items/${latte}/recipe`)).status).toBe(
+      403,
+    );
+  });
+
+  it('refuses a foreign size, a repeated product, an unknown product and a zero quantity', async () => {
+    const owner = await api(OWNER);
+    const put = (lines: unknown[]) =>
+      owner.put(`/restaurant/menu/items/${latte}/recipe`).send({ lines });
+    expect(
+      (await put([{ product_id: ingredient.milk, size_id: sizeLarge, quantity: '1' }])).body.error
+        .fields['lines.0.size_id'],
+    ).toContain('invalid');
+    expect(
+      (
+        await put([
+          { product_id: ingredient.milk, quantity: '1' },
+          { product_id: ingredient.milk, quantity: '2' },
+        ])
+      ).body.error.fields['lines.1.product_id'],
+    ).toContain('already_taken');
+    expect(
+      (await put([{ product_id: generateId(), quantity: '1' }])).body.error.fields[
+        'lines.0.product_id'
+      ],
+    ).toContain('not_found');
+    expect((await put([{ product_id: ingredient.milk, quantity: '0' }])).status).toBe(422);
+    // Nothing was changed by the refused attempts.
+    const still = await owner.get(`/restaurant/menu/items/${latte}/recipe`);
+    expect(still.body.data.lines).toHaveLength(2);
+  });
+
+  it('a size can have its own recipe, and keeps it when the item is edited', async () => {
+    const owner = await api(OWNER);
+    const saved = await owner.put(`/restaurant/menu/items/${burger}/recipe`).send({
+      lines: [
+        { product_id: ingredient.beef, quantity: '0.150' },
+        { product_id: ingredient.beef, size_id: sizeLarge, quantity: '0.300' },
+      ],
+    });
+    expect(saved.status).toBe(200);
+    const costs = saved.body.data.costs as { size_name: string; cost: string }[];
+    expect(costs.map((c) => [c.size_name, c.cost])).toEqual([
+      ['Single', '60.00'],
+      ['Double', '120.00'],
+    ]);
+    // A price change re-sends the sizes; the Double keeps its id and its recipe.
+    const edited = await owner.patch(`/restaurant/menu/items/${burger}`).send({
+      sizes: [
+        { name: 'Single', price: '125.00' },
+        { name: 'Double', price: '175.00' },
+      ],
+    });
+    expect(edited.status).toBe(200);
+    expect(
+      (edited.body.data.sizes as { id: string; name: string }[]).find((s) => s.name === 'Double')
+        ?.id,
+    ).toBe(sizeLarge);
+    const after = await owner.get(`/restaurant/menu/items/${burger}/recipe`);
+    expect(after.body.data.lines).toHaveLength(2);
+    expect(
+      (after.body.data.costs as { size_name: string; margin_percent: string }[]).find(
+        (c) => c.size_name === 'Double',
+      )?.margin_percent,
+    ).toBe('31.4');
+  });
+
+  it('a confirmed order takes its ingredients out of the branch warehouse and keeps its cost', async () => {
+    const owner = await api(OWNER);
+    const linked = await owner
+      .patch(`/restaurant/branches/${branchA}`)
+      .send({ warehouse_id: kitchenStore });
+    expect(linked.status).toBe(200);
+    expect(
+      (linked.body.data as { id: string; warehouse_id: string | null }[]).find(
+        (b) => b.id === branchA,
+      )?.warehouse_id,
+    ).toBe(kitchenStore);
+
+    const cashier = await api(CASHIER);
+    const created = await cashier.post('/restaurant/orders').send({
+      client_key: 'order-key-r2-01',
+      type: 'takeaway',
+      items: [
+        { menu_item_id: latte, quantity: 2 },
+        { menu_item_id: burger, size_id: sizeLarge, quantity: 1 },
+      ],
+    });
+    expect(created.status).toBe(201);
+    // The cashier sees prices, never what the dishes cost.
+    expect(created.body.data.totals.total).toBeDefined();
+    expect('cost' in created.body.data.totals).toBe(false);
+    const id = created.body.data.id as string;
+    // 2 × 24.70 + 1 × 120.00
+    expect((await owner.get(`/restaurant/orders/${id}`)).body.data.totals.cost).toBe('169.40');
+    expect(await stockOf(ingredient.coffee, kitchenStore)).toBe('9.964');
+    expect(await stockOf(ingredient.milk, kitchenStore)).toBe('19.6');
+    expect(await stockOf(ingredient.beef, kitchenStore)).toBe('4.7');
+    const movements = await withTenant(prisma, CAFE, (tx) =>
+      tx.stockMovement.findMany({ where: { referenceId: id }, orderBy: { sequence: 'asc' } }),
+    );
+    expect(movements.map((m) => [m.type, m.referenceType])).toEqual([
+      ['sale', 'restaurant_order'],
+      ['sale', 'restaurant_order'],
+      ['sale', 'restaurant_order'],
+    ]);
+    const lines = await withTenant(prisma, CAFE, (tx) =>
+      tx.restaurantOrderItem.findMany({ where: { orderId: id }, orderBy: { sortOrder: 'asc' } }),
+    );
+    expect(lines.map((l) => l.cost?.toString())).toEqual(['49.4', '120']);
+
+    // The repeated tap is the same order and deducts nothing again.
+    const again = await cashier.post('/restaurant/orders').send({
+      client_key: 'order-key-r2-01',
+      type: 'takeaway',
+      items: [{ menu_item_id: latte, quantity: 2 }],
+    });
+    expect(again.body.data.id).toBe(id);
+    expect(await stockOf(ingredient.coffee, kitchenStore)).toBe('9.964');
+
+    // Cancelled before the kitchen started: everything goes back.
+    const cancelled = await cashier
+      .post(`/restaurant/orders/${id}/cancel`)
+      .send({ reason: 'Changed mind' });
+    expect(cancelled.status).toBe(200);
+    expect(await stockOf(ingredient.coffee, kitchenStore)).toBe('10');
+    expect(await stockOf(ingredient.milk, kitchenStore)).toBe('20');
+    expect(await stockOf(ingredient.beef, kitchenStore)).toBe('5');
+    const order = await withTenant(prisma, CAFE, (tx) =>
+      tx.restaurantOrder.findUniqueOrThrow({ where: { id } }),
+    );
+    expect(order.stockRestoredAt).not.toBeNull();
+  });
+
+  it('once the kitchen has started, a cancelled order stays deducted', async () => {
+    const cashier = await api(CASHIER);
+    const created = await cashier.post('/restaurant/orders').send({
+      client_key: 'order-key-r2-02',
+      type: 'takeaway',
+      items: [{ menu_item_id: latte, quantity: 1 }],
+    });
+    const id = created.body.data.id as string;
+    const started = await (await api(KITCHEN))
+      .post(`/restaurant/orders/${id}/status`)
+      .send({ status: 'preparing' });
+    expect(started.status).toBe(200);
+    await cashier.post(`/restaurant/orders/${id}/cancel`).send({ reason: 'Burnt' });
+    expect(await stockOf(ingredient.coffee, kitchenStore)).toBe('9.982');
+    const restored = await withTenant(prisma, CAFE, (tx) =>
+      tx.stockMovement.count({ where: { referenceId: id, type: 'return' } }),
+    );
+    expect(restored).toBe(0);
+  });
+
+  it('without negative stock allowed, a short ingredient refuses the order and nothing is saved', async () => {
+    const before = await withTenant(prisma, CAFE, (tx) => tx.restaurantOrder.count());
+    const short = await (await api(CASHIER)).post('/restaurant/orders').send({
+      client_key: 'order-key-r2-03',
+      type: 'takeaway',
+      items: [{ menu_item_id: burger, size_id: sizeLarge, quantity: 20 }],
+    });
+    expect(short.status).toBe(422);
+    expect(short.body.error.code).toBe('STOCK_INSUFFICIENT');
+    expect(short.body.error.fields.product_id).toEqual([ingredient.beef]);
+    expect(short.body.error.fields.product_name_en).toEqual(['beef']);
+    expect(short.body.error.fields.available).toEqual(['5.000']);
+    expect(await withTenant(prisma, CAFE, (tx) => tx.restaurantOrder.count())).toBe(before);
+    expect(await stockOf(ingredient.beef, kitchenStore)).toBe('5');
+  });
+
+  it('a branch without a warehouse records the cost but moves no stock', async () => {
+    const created = await (await api(CASHIER_B)).post('/restaurant/orders').send({
+      client_key: 'order-key-r2-04',
+      type: 'takeaway',
+      items: [{ menu_item_id: latte, quantity: 1 }],
+    });
+    expect(created.status).toBe(201);
+    const id = created.body.data.id as string;
+    expect((await (await api(OWNER)).get(`/restaurant/orders/${id}`)).body.data.totals.cost).toBe(
+      '24.70',
+    );
+    const moved = await withTenant(prisma, CAFE, (tx) =>
+      tx.stockMovement.count({ where: { referenceId: id } }),
+    );
+    expect(moved).toBe(0);
+  });
+});

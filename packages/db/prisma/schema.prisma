@@ -351,6 +351,7 @@ enum AuditAction {
   RESTAURANT_ORDER_STATUS_CHANGED      @map("restaurant_order.status_changed")
   RESTAURANT_ORDER_CANCELLED           @map("restaurant_order.cancelled")
   RESTAURANT_ORDER_WAITER_CHANGED      @map("restaurant_order.waiter_changed")
+  MENU_ITEM_RECIPE_CHANGED             @map("menu_item.recipe_changed")
   EMPLOYEE_CREATED                     @map("employee.created")
   EMPLOYEE_UPDATED                     @map("employee.updated")
   EMPLOYEE_DEACTIVATED                 @map("employee.deactivated")
@@ -544,6 +545,7 @@ model Company {
   menuCategories        MenuCategory[]
   menuItems             MenuItem[]
   menuItemSizes         MenuItemSize[]
+  menuRecipeLines       MenuRecipeLine[]
   menuItemOptions       MenuItemOption[]
   restaurantTables      RestaurantTable[]
   restaurantOrders      RestaurantOrder[]
@@ -1727,9 +1729,10 @@ model Warehouse {
   updatedAt DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt DateTime?     @map("deleted_at") @db.Timestamptz(3)
 
-  company   Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  stock     ProductStock[]
-  movements StockMovement[]
+  company            Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  stock              ProductStock[]
+  movements          StockMovement[]
+  restaurantBranches RestaurantBranch[]
 
   @@index([companyId])
   @@map("warehouses")
@@ -1756,11 +1759,12 @@ model Product {
   updatedAt    DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt    DateTime?     @map("deleted_at") @db.Timestamptz(3)
 
-  company   Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  category  ProductCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  supplier  Supplier?        @relation(fields: [supplierId], references: [id], onDelete: Restrict)
-  stock     ProductStock[]
-  movements StockMovement[]
+  company     Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  category    ProductCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  supplier    Supplier?        @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  stock       ProductStock[]
+  movements   StockMovement[]
+  recipeLines MenuRecipeLine[]
 
   @@unique([companyId, sku])
   @@index([categoryId])
@@ -2768,17 +2772,21 @@ model RestaurantBranch {
   taxRate         Decimal   @default(14.00) @map("tax_rate") @db.Decimal(5, 2)
   serviceRate     Decimal   @default(0.00) @map("service_rate") @db.Decimal(5, 2)
   nextOrderNumber Int       @default(1) @map("next_order_number")
+  /// The warehouse this branch's kitchen draws ingredients from (phase R2).
+  warehouseId     String?   @map("warehouse_id") @db.Uuid
   archivedAt      DateTime? @map("archived_at") @db.Timestamptz(3)
   createdBy       String    @map("created_by") @db.Uuid
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  staff   RestaurantStaff[]
-  tables  RestaurantTable[]
-  orders  RestaurantOrder[]
+  company   Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  warehouse Warehouse?        @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  staff     RestaurantStaff[]
+  tables    RestaurantTable[]
+  orders    RestaurantOrder[]
 
   @@unique([companyId, name])
+  @@index([warehouseId])
   @@map("restaurant_branches")
 }
 
@@ -2840,11 +2848,12 @@ model MenuItem {
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company    Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  category   MenuCategory          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  sizes      MenuItemSize[]
-  options    MenuItemOption[]
-  orderLines RestaurantOrderItem[]
+  company     Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  category    MenuCategory          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  sizes       MenuItemSize[]
+  options     MenuItemOption[]
+  orderLines  RestaurantOrderItem[]
+  recipeLines MenuRecipeLine[]
 
   @@index([companyId, categoryId])
   @@map("menu_items")
@@ -2858,11 +2867,34 @@ model MenuItemSize {
   price     Decimal @db.Decimal(15, 2)
   sortOrder Int     @default(0) @map("sort_order")
 
-  company Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  item    MenuItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  company     Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  item        MenuItem         @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  recipeLines MenuRecipeLine[]
 
   @@index([itemId])
   @@map("menu_item_sizes")
+}
+
+/// Phase R2. How much of one product one unit of a menu item uses. size_id
+/// NULL: the item's recipe; a size with its own lines uses only those.
+/// Uniqueness per (item, size, product) is a COALESCE index in the migration.
+model MenuRecipeLine {
+  id        String  @id @db.Uuid
+  companyId String  @map("company_id") @db.Uuid
+  itemId    String  @map("item_id") @db.Uuid
+  sizeId    String? @map("size_id") @db.Uuid
+  productId String  @map("product_id") @db.Uuid
+  quantity  Decimal @db.Decimal(15, 3)
+  sortOrder Int     @default(0) @map("sort_order") @db.SmallInt
+
+  company Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  item    MenuItem      @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  size    MenuItemSize? @relation(fields: [sizeId], references: [id], onDelete: Cascade)
+  product Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([itemId])
+  @@index([productId])
+  @@map("menu_recipe_lines")
 }
 
 model MenuItemOption {
@@ -2929,6 +2961,10 @@ model RestaurantOrder {
   fulfilledAt     DateTime?             @map("fulfilled_at") @db.Timestamptz(3)
   cancelledAt     DateTime?             @map("cancelled_at") @db.Timestamptz(3)
   cancelReason    String?               @map("cancel_reason") @db.VarChar(300)
+  /// Ingredient cost at the time of the order; null when no line had a recipe.
+  cost            Decimal?              @db.Decimal(15, 2)
+  stockDeductedAt DateTime?             @map("stock_deducted_at") @db.Timestamptz(3)
+  stockRestoredAt DateTime?             @map("stock_restored_at") @db.Timestamptz(3)
   createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -2949,18 +2985,20 @@ model RestaurantOrder {
 }
 
 model RestaurantOrderItem {
-  id         String  @id @db.Uuid
-  companyId  String  @map("company_id") @db.Uuid
-  orderId    String  @map("order_id") @db.Uuid
-  menuItemId String? @map("menu_item_id") @db.Uuid
-  name       String  @db.VarChar(120)
-  sizeName   String? @map("size_name") @db.VarChar(60)
-  unitPrice  Decimal @map("unit_price") @db.Decimal(15, 2)
-  quantity   Int     @db.SmallInt
-  lineTotal  Decimal @map("line_total") @db.Decimal(15, 2)
-  options    Json    @default("[]")
-  notes      String? @db.VarChar(300)
-  sortOrder  Int     @default(0) @map("sort_order") @db.SmallInt
+  id         String   @id @db.Uuid
+  companyId  String   @map("company_id") @db.Uuid
+  orderId    String   @map("order_id") @db.Uuid
+  menuItemId String?  @map("menu_item_id") @db.Uuid
+  name       String   @db.VarChar(120)
+  sizeName   String?  @map("size_name") @db.VarChar(60)
+  unitPrice  Decimal  @map("unit_price") @db.Decimal(15, 2)
+  quantity   Int      @db.SmallInt
+  lineTotal  Decimal  @map("line_total") @db.Decimal(15, 2)
+  options    Json     @default("[]")
+  notes      String?  @db.VarChar(300)
+  sortOrder  Int      @default(0) @map("sort_order") @db.SmallInt
+  /// Ingredient cost of the whole line (all units) when it was sold; null without a recipe.
+  cost       Decimal? @db.Decimal(15, 2)
 
   company  Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
   order    RestaurantOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)

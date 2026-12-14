@@ -3781,7 +3781,9 @@
       "discount": "Sconto",
       "service": "Servizio ({rate}%)",
       "tax": "IVA ({rate}%)",
-      "total": "Totale"
+      "total": "Totale",
+      "cost": "Costo ingredienti",
+      "gross_profit": "Margine lordo"
     },
     "home": {
       "title": "Ristorante",
@@ -3832,7 +3834,10 @@
       "service_rate": "Coperto/servizio %",
       "service_help": "Solo al tavolo. 0 per nessuno.",
       "archive": "Chiudi questa filiale (lo storico resta)",
-      "archive_blocked": "Completa o annulla prima gli ordini aperti."
+      "archive_blocked": "Completa o annulla prima gli ordini aperti.",
+      "warehouse": "Magazzino della cucina",
+      "warehouse_help": "Gli ingredienti di ogni ordine vengono scaricati da questo magazzino.",
+      "warehouse_none": "Non scaricare il magazzino"
     },
     "tables": {
       "title": "Tavoli",
@@ -3941,7 +3946,7 @@
       "rows_invalid": "Ogni riga richiede nome e prezzo valido.",
       "ingredients": "Ingredienti",
       "ingredients_help": "Servirà al magazzino nella prossima fase.",
-      "recipe": "Ricetta",
+      "recipe": "Note sulla ricetta",
       "recipe_help": "Solo tu vedi la ricetta.",
       "prep": "Istruzioni di preparazione",
       "photo": "Foto",
@@ -4000,7 +4005,8 @@
       "item_notes_hint": "es. Ben cotto",
       "add_to_order": "Aggiungi · {total}",
       "ready_pickup": "L'ordine #{number} è pronto per il ritiro",
-      "ready_delivery": "L'ordine #{number} è pronto per la consegna"
+      "ready_delivery": "L'ordine #{number} è pronto per la consegna",
+      "stock_short": "{name} insufficiente in magazzino (restano {available} {unit}). Riordina o modifica l'ordine."
     },
     "kitchen": {
       "title": "Cucina",
@@ -4114,6 +4120,246 @@
       "auto_advance": "Porta l'ordine a Pronto quando tutte le righe sono spuntate",
       "large_text": "Testo grande",
       "settings_help": "Le impostazioni sono salvate solo su questo dispositivo."
+    },
+    "recipe": {
+      "title": "Ricetta e costo: {name}",
+      "costing_title": "Ricetta e costo",
+      "costing_help": "Collega il piatto ai prodotti di magazzino, vedi quanto costa e lascia che ogni vendita scarichi i suoi ingredienti.",
+      "costing_after_save": "Salva prima il piatto, poi aggiungi la ricetta.",
+      "open": "Ricetta e costo",
+      "help": "Indica di cosa è fatta una porzione, nell'unità di ogni prodotto (per esempio 0.180 kg).",
+      "help_sizes": "Indica di cosa è fatta una porzione. Un formato può avere una ricetta propria, che sostituisce quella generale per quel formato.",
+      "recipe": "Ricetta",
+      "all_sizes": "Tutti i formati",
+      "uses_item_recipe": "Usa la ricetta generale.",
+      "own_recipe_for": "Ricetta propria per {size}",
+      "empty": "Ancora nessun ingrediente.",
+      "add_ingredient": "Aggiungi ingrediente",
+      "search_products": "Cerca un prodotto",
+      "search_hint": "Nome o codice",
+      "no_products": "Nessun prodotto corrispondente in magazzino.",
+      "products_failed": "Impossibile caricare i prodotti. Riprova.",
+      "quantity_for": "Quantità di {name}",
+      "quantity_invalid": "Ogni quantità deve essere maggiore di zero, con al massimo tre decimali.",
+      "remove": "Rimuovi",
+      "save": "Salva ricetta",
+      "saved": "Ricetta salvata. I costi sono aggiornati.",
+      "save_refused": "Impossibile salvare la ricetta. Controlla prodotti e quantità.",
+      "unsaved": "I costi qui sotto sono dell'ultimo salvataggio.",
+      "costs_title": "Costo e margine per porzione",
+      "size": "Formato",
+      "price": "Prezzo",
+      "cost": "Costo",
+      "margin": "Margine",
+      "remove_named": "Rimuovi {name}"
     }
+  },
+  "restaurants": {
+    "title": "1to1OS Ristoranti & Caffè — gestisci il tuo ristorante da un unico posto",
+    "description": "Menu, cassa, schermo cucina, magazzino con costo delle ricette, team e report per ristoranti e caffè, in un unico sistema.",
+    "nav": {
+      "label": "Ristoranti & Caffè",
+      "sections": "Sezioni",
+      "flow": "Come funziona",
+      "devices": "Dispositivi",
+      "login": "Accedi",
+      "business": "Tutte le attività"
+    },
+    "eyebrow": "Ristoranti & Caffè",
+    "headline": "Tutto il tuo ristorante, in un unico sistema",
+    "lead": "Dal primo ordine al tavolo all'ultimo numero del report: menu, cassa, cucina, magazzino, team e costi, collegati e aggiornati mentre lavori.",
+    "cta": "Avvia il tuo ristorante",
+    "ctaSecondary": "Vedi le sezioni",
+    "soon": "Presto",
+    "sectionSoon": "In arrivo",
+    "mock": {
+      "sales": "Vendite di oggi",
+      "orders": "Ordini",
+      "avg": "Scontrino medio",
+      "kitchen": "In cucina",
+      "chart": "Vendite per ora"
+    },
+    "sectionsTitle": "Otto sezioni attorno a un'unica dashboard",
+    "sectionsLead": "Tutto ciò che serve a un ristorante o a un caffè, organizzato come lavora già il tuo team. Le voci segnate Presto sono in arrivo.",
+    "section": {
+      "menu": {
+        "name": "Menu",
+        "sub": "Gestione del menu",
+        "items": {
+          "items": "Piatti e prodotti",
+          "categories": "Categorie",
+          "sizes": "Formati e aggiunte",
+          "prices": "Prezzi",
+          "recipes": "Ricette e costi",
+          "qr": "Menu digitale QR"
+        }
+      },
+      "operations": {
+        "name": "Operatività",
+        "sub": "Sala e cassa",
+        "items": {
+          "pos": "Cassa",
+          "tables": "Tavoli",
+          "orders": "Ordini dei clienti",
+          "kds": "Schermo cucina (KDS)",
+          "delivery": "Consegna e asporto",
+          "reservations": "Prenotazioni",
+          "shifts": "Turni di cassa"
+        }
+      },
+      "crm": {
+        "name": "Clienti & Marketing",
+        "sub": "CRM",
+        "items": {
+          "reviews": "Recensioni dei clienti",
+          "customers": "Anagrafica clienti",
+          "loyalty": "Punti fedeltà",
+          "discounts": "Sconti",
+          "coupons": "Coupon",
+          "promotions": "Promozioni"
+        }
+      },
+      "inventory": {
+        "name": "Magazzino",
+        "sub": "Scorte e fornitori",
+        "items": {
+          "warehouses": "Magazzini",
+          "materials": "Materie prime",
+          "units": "Unità di misura",
+          "suppliers": "Fornitori",
+          "transfers": "Trasferimenti",
+          "consumption": "Scarico automatico a ogni vendita",
+          "purchases": "Ordini di acquisto",
+          "counts": "Inventari",
+          "waste": "Scarti e scadenze"
+        }
+      },
+      "team": {
+        "name": "Team",
+        "sub": "Risorse umane",
+        "items": {
+          "employees": "Dipendenti",
+          "attendance": "Presenze",
+          "schedules": "Turni e orari",
+          "tasks": "Attività",
+          "goals": "Obiettivi e performance",
+          "requests": "Richieste dei dipendenti",
+          "leave": "Ferie e permessi",
+          "payroll": "Buste paga"
+        }
+      },
+      "finance": {
+        "name": "Finanza",
+        "sub": "Entrate e uscite",
+        "items": {
+          "treasury": "Tesoreria e cassa",
+          "revenue": "Ricavi",
+          "expenses": "Spese",
+          "accounts": "Conti e registrazioni",
+          "supplierAccounts": "Saldi fornitori",
+          "pnl": "Conto economico"
+        }
+      },
+      "system": {
+        "name": "Sistema",
+        "sub": "Amministrazione",
+        "items": {
+          "branches": "Sedi",
+          "users": "Utenti",
+          "roles": "Ruoli e permessi",
+          "notifications": "Notifiche",
+          "audit": "Registro attività",
+          "settings": "Impostazioni",
+          "payments": "Metodi di pagamento e tasse",
+          "devices": "Dispositivi e stampanti"
+        }
+      },
+      "reports": {
+        "name": "Report",
+        "sub": "Analisi",
+        "items": {
+          "stock": "Livelli di scorta",
+          "movements": "Movimenti di magazzino",
+          "employees": "Performance dei dipendenti",
+          "payroll": "Buste paga",
+          "sales": "Vendite per ora e giorno",
+          "branches": "Performance delle sedi",
+          "products": "Mix prodotti",
+          "profit": "Redditività"
+        }
+      }
+    },
+    "flowTitle": "Un ordine, tutte le sezioni aggiornate",
+    "flowLead": "Niente si inserisce due volte. L'ordine attraversa il sistema e ogni passaggio aggiorna il successivo.",
+    "flow": {
+      "qr": {
+        "title": "Cliente o QR",
+        "text": "L'ordine parte dal tavolo, dal banco o dal menu QR."
+      },
+      "pos": {
+        "title": "Cassa",
+        "text": "Il cassiere o il cameriere lo conferma in pochi secondi."
+      },
+      "orders": {
+        "title": "Gestione ordini",
+        "text": "Ogni ordine è seguito fino al servizio."
+      },
+      "kds": {
+        "title": "Schermo cucina",
+        "text": "La cucina vede cosa preparare, in ordine."
+      },
+      "stock": {
+        "title": "Magazzino e ricette",
+        "text": "Gli ingredienti si scaricano secondo la ricetta."
+      },
+      "finance": {
+        "title": "Costo di ogni vendita",
+        "text": "Ogni piatto porta il suo costo reale."
+      },
+      "reports": {
+        "title": "Report",
+        "text": "Vedi il risultato in tempo reale."
+      }
+    },
+    "highlightsTitle": "Pensato per come lavorano i ristoranti",
+    "highlights": {
+      "devices": {
+        "title": "Un sistema su ogni schermo",
+        "text": "Computer, tablet e telefono."
+      },
+      "recipes": {
+        "title": "Ricette e costi",
+        "text": "Sai quanto ti costa ogni piatto."
+      },
+      "qr": {
+        "title": "Menu digitale QR",
+        "text": "Il tuo menu sul telefono del cliente."
+      },
+      "cloud": {
+        "title": "Cloud e multi-sede",
+        "text": "Tutte le sedi, un account."
+      },
+      "offline": {
+        "title": "Funziona offline",
+        "text": "Continua a vendere senza internet."
+      }
+    },
+    "devicesTitle": "Computer, tablet e mobile",
+    "devices": {
+      "desktop": {
+        "title": "Computer",
+        "text": "Gestione completa dell'attività."
+      },
+      "tablet": {
+        "title": "Tablet / cassa",
+        "text": "Una cassa veloce e flessibile."
+      },
+      "mobile": {
+        "title": "Mobile",
+        "text": "Segui e gestisci ovunque."
+      }
+    },
+    "closingTitle": "Pronto a gestire il tuo ristorante da un unico posto?",
+    "closingLead": "Crea il tuo spazio, aggiungi il menu e inizia a prendere ordini."
   }
 }

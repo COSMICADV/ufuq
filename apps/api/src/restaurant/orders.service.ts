@@ -11,6 +11,14 @@
  *     cannot both move it; every change is kept in the order's own history
  *     and in the audit log.
  *   - Kitchen staff receive orders without any prices or totals.
+ *   - Phase R2: confirming an order costs every line from its recipe and,
+ *     when the branch draws from a warehouse, takes the ingredients out of
+ *     it through the stock ledger ('sale' movements referencing the order),
+ *     at the location's average cost, in the same transaction. The
+ *     company's negative-stock setting decides whether a short ingredient
+ *     refuses the order (422 STOCK_INSUFFICIENT) or lets it through.
+ *     Cancelling an order the kitchen has not started returns them
+ *     ('return' movements at the same cost); after that, the food was made.
  */
 
 import { Inject, Injectable, Logger } from '@nestjs/common';
@@ -30,12 +38,17 @@ import {
   TenantScopedService,
 } from '../company-structure/tenant-scoped.service.js';
 import { calendarDateIn, instantAt } from '../attendance/zoned-time.js';
+import { StockLedgerService } from '../warehouse/stock-ledger.service.js';
+import type { LedgerEntry } from '../warehouse/stock-ledger.service.js';
+import { quantity as toQuantity } from '../warehouse/warehouse-rules.js';
 
 import { can, requireAction, resolveAccess, resolveBranch } from './restaurant-access.js';
 import type { RestaurantAccess } from './restaurant-access.js';
 import { RestaurantEvents } from './restaurant-events.js';
 import type { OrderEvent } from './restaurant-events.js';
 import type { CreateOrderDto, OrdersQueryDto, OrderView } from './restaurant.dto.js';
+import { productCosts, recipesOf } from './recipe-costs.js';
+import { consumption, recipeCost, recipeFor } from './recipe-rules.js';
 import {
   ACTIVE_STATUSES,
   cancellable,
@@ -102,6 +115,8 @@ export interface OrderPayload {
     readonly total: string;
     readonly tax_rate: string;
     readonly service_rate: string;
+    /** Phase R2, owner only: ingredient cost when sold; null when no line had a recipe. */
+    readonly cost?: string | null;
   };
   readonly history?: readonly {
     readonly from: OrderStatus | null;
@@ -142,7 +157,13 @@ function iso(value: Date | null): string | null {
   return value ? value.toISOString() : null;
 }
 
-function orderPayload(row: OrderRow, prices: boolean, creator: string): OrderPayload {
+/** `costs`: the owner only — what dishes cost is not the cashier's business. */
+function orderPayload(
+  row: OrderRow,
+  prices: boolean,
+  creator: string,
+  costs = false,
+): OrderPayload {
   return {
     id: row.id,
     branch: row.branch,
@@ -204,6 +225,7 @@ function orderPayload(row: OrderRow, prices: boolean, creator: string): OrderPay
             total: money(row.total).toString(),
             tax_rate: money(row.taxRate).toString(),
             service_rate: money(row.serviceRate).toString(),
+            ...(costs ? { cost: row.cost === null ? null : money(row.cost).toString() } : {}),
           },
         }
       : {}),
@@ -222,6 +244,7 @@ export class RestaurantOrdersService extends TenantScopedService {
     @Inject(PRISMA_CLIENT) prisma: PrismaClient,
     @Inject(AuditDispatcher) private readonly audit: AuditDispatcher,
     @Inject(RestaurantEvents) private readonly events: RestaurantEvents,
+    @Inject(StockLedgerService) private readonly ledger: StockLedgerService,
   ) {
     super(prisma, audit);
   }
@@ -294,11 +317,13 @@ export class RestaurantOrdersService extends TenantScopedService {
             throw fieldError({ [`items.${String(index)}.menu_item_id`]: ['not_active'] });
           let basePrice = money(item.price);
           let sizeName: string | null = null;
+          let sizeId: string | null = null;
           if (item.sizes.length > 0) {
             const size = item.sizes.find((s) => s.id === line.size_id);
             if (!size) throw fieldError({ [`items.${String(index)}.size_id`]: ['required'] });
             basePrice = money(size.price);
             sizeName = size.name;
+            sizeId = size.id;
           } else if (line.size_id) {
             throw fieldError({ [`items.${String(index)}.size_id`]: ['invalid'] });
           }
@@ -316,6 +341,7 @@ export class RestaurantOrdersService extends TenantScopedService {
           return {
             item,
             sizeName,
+            sizeId,
             quantity: line.quantity,
             notes: line.notes ?? null,
             options: options.map(
@@ -338,6 +364,27 @@ export class RestaurantOrdersService extends TenantScopedService {
         });
         if (totals === 'discount_too_large') throw fieldError({ discount: ['invalid'] });
 
+        // Phase R2: what the order consumes, and what each line cost.
+        const id = generateId();
+        const recipes = await recipesOf(tx, itemIds);
+        const sold = lines.map((l) => ({
+          itemId: l.item.id,
+          sizeId: l.sizeId,
+          quantity: l.quantity,
+        }));
+        const used = consumption(sold, recipes);
+        const stock =
+          branch.warehouseId !== null && used.size > 0
+            ? await this.deduct(tx, ctx, branch.warehouseId, id, used)
+            : null;
+        const unitCosts = stock ?? (await productCosts(tx, [...used.keys()]));
+        const lineCosts = sold.map((l) =>
+          recipeCost(recipeFor(recipes.get(l.itemId) ?? [], l.sizeId), l.quantity, unitCosts),
+        );
+        const known = lineCosts.filter((c): c is Decimal => c !== null);
+        const orderCost =
+          known.length === 0 ? null : known.reduce((sum, c) => sum.add(c), money('0'));
+
         // The branch row is locked by this update until commit, so numbers never repeat.
         const counter = await tx.restaurantBranch.update({
           where: { id: branchId },
@@ -345,7 +392,6 @@ export class RestaurantOrdersService extends TenantScopedService {
           select: { nextOrderNumber: true },
         });
         const number = counter.nextOrderNumber - 1;
-        const id = generateId();
         await tx.restaurantOrder.create({
           data: {
             id,
@@ -368,6 +414,8 @@ export class RestaurantOrdersService extends TenantScopedService {
             serviceRate: branch.serviceRate,
             clientKey: dto.client_key,
             createdBy: ctx.userId,
+            cost: orderCost === null ? null : orderCost.toString(),
+            stockDeductedAt: stock === null ? null : new Date(),
           },
         });
         await tx.restaurantOrderItem.createMany({
@@ -384,6 +432,7 @@ export class RestaurantOrdersService extends TenantScopedService {
             options: l.options as unknown as Prisma.InputJsonValue,
             notes: l.notes,
             sortOrder: index,
+            cost: lineCosts[index]?.toString() ?? null,
           })),
         });
         await tx.restaurantOrderEvent.create({
@@ -408,6 +457,8 @@ export class RestaurantOrdersService extends TenantScopedService {
             type: dto.type,
             total: totals.total.toString(),
             lines: lines.length,
+            ...(orderCost === null ? {} : { cost: orderCost.toString() }),
+            ...(stock === null ? {} : { stock_deducted: used.size }),
           },
           ipAddress: origin.ipAddress,
           userAgent: origin.userAgent,
@@ -462,7 +513,9 @@ export class RestaurantOrdersService extends TenantScopedService {
         tx,
         rows.map((r) => r.createdBy),
       );
-      return rows.map((row) => orderPayload(row, prices, creators.get(row.createdBy) ?? ''));
+      return rows.map((row) =>
+        orderPayload(row, prices, creators.get(row.createdBy) ?? '', access.owner),
+      );
     });
   }
 
@@ -544,7 +597,7 @@ export class RestaurantOrdersService extends TenantScopedService {
     if (!visible) throw notFound();
     const prices = can(access, 'orders.prices');
     const creators = await this.creatorNames(tx, [row.createdBy]);
-    const payload = orderPayload(row, prices, creators.get(row.createdBy) ?? '');
+    const payload = orderPayload(row, prices, creators.get(row.createdBy) ?? '', access.owner);
     if (!withHistory) return payload;
     const events = await tx.restaurantOrderEvent.findMany({
       where: { orderId: id },
@@ -651,9 +704,18 @@ export class RestaurantOrdersService extends TenantScopedService {
       requireAction(access, 'orders.cancel');
       const row = await this.lock(tx, access, id);
       if (!cancellable(row.status)) throw invalidTransition();
+      // Phase R2: nothing was cooked yet, so the ingredients go back.
+      const restore =
+        row.status === 'new' && row.stockDeductedAt !== null && row.stockRestoredAt === null;
+      const restored = restore ? await this.restore(tx, ctx, id) : 0;
       await tx.restaurantOrder.update({
         where: { id },
-        data: { status: 'cancelled', cancelledAt: new Date(), cancelReason: reason },
+        data: {
+          status: 'cancelled',
+          cancelledAt: new Date(),
+          cancelReason: reason,
+          ...(restore ? { stockRestoredAt: new Date() } : {}),
+        },
       });
       await tx.restaurantOrderEvent.create({
         data: {
@@ -673,7 +735,7 @@ export class RestaurantOrdersService extends TenantScopedService {
         entityType: 'restaurant_order',
         entityId: id,
         oldValues: { status: row.status },
-        newValues: { status: 'cancelled' },
+        newValues: { status: 'cancelled', ...(restore ? { stock_restored: restored } : {}) },
         ipAddress: origin.ipAddress,
         userAgent: origin.userAgent,
       });
@@ -736,6 +798,8 @@ export class RestaurantOrdersService extends TenantScopedService {
     status: OrderStatus;
     waiterId: string | null;
     preparingAt: Date | null;
+    stockDeductedAt: Date | null;
+    stockRestoredAt: Date | null;
   }> {
     await tx.$executeRaw`SELECT 1 FROM restaurant_orders WHERE id = ${id}::uuid FOR UPDATE`;
     const row = await tx.restaurantOrder.findFirst({
@@ -748,10 +812,132 @@ export class RestaurantOrdersService extends TenantScopedService {
         status: true,
         waiterId: true,
         preparingAt: true,
+        stockDeductedAt: true,
+        stockRestoredAt: true,
       },
     });
     if (!row) throw notFound();
     return row;
+  }
+
+  // -------------------------------------------------------------------------
+  // Stock (phase R2)
+  // -------------------------------------------------------------------------
+
+  /**
+   * Take an order's ingredients out of the branch's warehouse. Locks the
+   * products, then the balances (the ledger's one order), and returns the
+   * unit cost each product left at — the location's average, or the
+   * product's cost price where the location holds none.
+   */
+  private async deduct(
+    tx: TenantClient,
+    ctx: AuthContext,
+    warehouseId: string,
+    orderId: string,
+    used: ReadonlyMap<string, Decimal>,
+  ): Promise<Map<string, Decimal>> {
+    const productIds = [...used.keys()];
+    const products = await this.ledger.lockProducts(tx, productIds);
+    const locked = await this.ledger.lock(
+      tx,
+      ctx.companyId,
+      productIds.map((productId) => ({ productId, warehouseId })),
+    );
+    const company = await tx.company.findFirstOrThrow({ select: { allowNegativeStock: true } });
+    const costs = new Map<string, Decimal>();
+    const entries: LedgerEntry[] = [];
+    for (const productId of productIds.sort()) {
+      const product = products.get(productId);
+      const balance = locked.get(`${productId}|${warehouseId}`);
+      const amount = used.get(productId);
+      // A product deleted since the recipe was written is skipped, not guessed at.
+      if (!product || !balance || !amount) continue;
+      const cost = balance.quantity.isPositive() ? balance.averageCost : product.costPrice;
+      costs.set(productId, cost);
+      entries.push({
+        productId,
+        warehouseId,
+        type: 'sale',
+        quantity: toQuantity(amount).negate(),
+        unitCost: cost,
+        referenceType: 'restaurant_order',
+        referenceId: orderId,
+      });
+    }
+    try {
+      await this.ledger.post(
+        tx,
+        ctx.companyId,
+        ctx.userId,
+        locked,
+        entries,
+        new Date(),
+        company.allowNegativeStock ? 'allow' : 'refuse',
+      );
+    } catch (error) {
+      // The cashier needs to know which ingredient is short, not just its id.
+      if (error instanceof AppException && error.appErrorCode === ERROR_CODES.STOCK_INSUFFICIENT) {
+        const productId = error.fields?.product_id?.[0] ?? '';
+        const product = await tx.product.findFirst({
+          where: { id: productId },
+          select: { nameAr: true, nameEn: true, unit: true },
+        });
+        throw new AppException(ERROR_CODES.STOCK_INSUFFICIENT, 422, {
+          fields: {
+            ...error.fields,
+            ...(product
+              ? {
+                  product_name_ar: [product.nameAr],
+                  product_name_en: [product.nameEn],
+                  unit: [product.unit],
+                }
+              : {}),
+          },
+        });
+      }
+      throw error;
+    }
+    return costs;
+  }
+
+  /** Put back what an order took, at the cost it left at. Returns the number of products. */
+  private async restore(tx: TenantClient, ctx: AuthContext, orderId: string): Promise<number> {
+    const taken = await tx.stockMovement.findMany({
+      where: { referenceType: 'restaurant_order', referenceId: orderId, type: 'sale' },
+      select: { productId: true, warehouseId: true, quantity: true, unitCost: true },
+      orderBy: { sequence: 'asc' },
+    });
+    if (taken.length === 0) return 0;
+    await this.ledger.lockProducts(
+      tx,
+      taken.map((m) => m.productId),
+    );
+    const locked = await this.ledger.lock(
+      tx,
+      ctx.companyId,
+      taken.map((m) => ({ productId: m.productId, warehouseId: m.warehouseId })),
+    );
+    await this.ledger.post(
+      tx,
+      ctx.companyId,
+      ctx.userId,
+      locked,
+      taken.map(
+        (m): LedgerEntry => ({
+          productId: m.productId,
+          warehouseId: m.warehouseId,
+          type: 'return',
+          quantity: toQuantity(m.quantity).abs(),
+          unitCost: money(m.unitCost ?? '0'),
+          referenceType: 'restaurant_order',
+          referenceId: orderId,
+          reason: 'restaurant_order_cancelled',
+        }),
+      ),
+      new Date(),
+    );
+    return taken.length;
   }
 
   private event(
