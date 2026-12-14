@@ -18,6 +18,34 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
+    # The built API connects to Postgres and Redis when it starts, so the boot
+    # check needs both. They match the sample environment in
+    # scripts/verify-foundation.mjs. (Tests do not use them: they run an
+    # in-memory Postgres of their own.)
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ufuq
+          POSTGRES_PASSWORD: ufuq_local_password
+          POSTGRES_DB: ufuq
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ufuq -d ufuq"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
       - uses: actions/checkout@v4
 
@@ -45,10 +73,15 @@ jobs:
         run: pnpm test
 
       # `verify` starts the built API and web applications, so the build has to
-      # come first. It needs no infrastructure: nothing in Phase 1 opens a
-      # database, a queue, or a bucket.
+      # come first, and the database has to carry every migration.
       - name: Build
         run: pnpm build
+
+      - name: Apply migrations
+        run: pnpm db:migrate
+        env:
+          DATABASE_URL: postgresql://ufuq:ufuq_local_password@localhost:5432/ufuq
+          DATABASE_MIGRATION_URL: postgresql://ufuq:ufuq_local_password@localhost:5432/ufuq
 
       - name: Verify foundation and application boot
         run: pnpm verify
