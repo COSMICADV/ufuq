@@ -1,0 +1,744 @@
+/**
+ * 1to1OS Business — Restaurants & Cafés, phase R3: payment methods, reasons,
+ * cashier shifts, and taking and refunding money on an order.
+ *
+ *   - Money moves only through the caller's open shift at the order's
+ *     branch (409 SHIFT_REQUIRED otherwise). One open shift per person.
+ *   - A payment takes at most what is still due; a refund gives back at most
+ *     what that method took on the order. Both lock the order first, so two
+ *     cashiers cannot overshoot it together. Both are idempotent by the
+ *     client's key: a repeated tap returns the order unchanged.
+ *   - Closing a shift records what the drawer should hold (opening cash +
+ *     cash payments − cash refunds) next to what was counted.
+ *   - The owner manages the lists of payment methods and reasons. A company
+ *     with no method gets "Cash" the first time the list is read.
+ */
+
+import { Inject, Injectable } from '@nestjs/common';
+import { generateId, Prisma } from '@ufuq/db';
+import type { PrismaClient, TenantClient } from '@ufuq/db';
+import type { Decimal } from '@ufuq/money';
+
+import { AuditDispatcher } from '../auth/audit-dispatcher.js';
+import type { AuthContext } from '../auth/auth-context.js';
+import { AppException } from '../common/app-exception.js';
+import { PRISMA_CLIENT } from '../common/db.tokens.js';
+import { ERROR_CODES } from '../common/errors.js';
+import type { RequestOrigin } from '../common/request-context.js';
+import {
+  fieldError,
+  notFound,
+  TenantScopedService,
+} from '../company-structure/tenant-scoped.service.js';
+
+import { RestaurantOrdersService } from './orders.service.js';
+import type { OrderPayload } from './orders.service.js';
+import {
+  defaultCashMethod,
+  expectedCash,
+  netByMethod,
+  paymentProblem,
+  refundProblem,
+  summarize,
+} from './payment-rules.js';
+import type { MoneyRow, PaymentKind, ReasonKind } from './payment-rules.js';
+import {
+  can,
+  requireAction,
+  requireOwner,
+  resolveAccess,
+  resolveBranch,
+} from './restaurant-access.js';
+import type { RestaurantAccess } from './restaurant-access.js';
+import type {
+  CloseShiftDto,
+  OpenShiftDto,
+  PaymentDto,
+  PaymentMethodDto,
+  ReasonDto,
+  RefundDto,
+  UpdatePaymentMethodDto,
+  UpdateReasonDto,
+} from './restaurant.dto.js';
+import { resolveReason } from './reasons.js';
+import { money } from './restaurant-rules.js';
+
+export interface PaymentMethodPayload {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: PaymentKind;
+  readonly active: boolean;
+}
+
+export interface ReasonPayload {
+  readonly id: string;
+  readonly kind: ReasonKind;
+  readonly name: string;
+  readonly active: boolean;
+}
+
+export interface ShiftPayload {
+  readonly id: string;
+  readonly branch: { readonly id: string; readonly name: string };
+  readonly user: { readonly id: string; readonly name: string };
+  readonly opened_at: string;
+  readonly opening_cash: string;
+  readonly closed_at: string | null;
+  /** While open: what the drawer should hold now. At close: what it should have held. */
+  readonly expected_cash: string;
+  readonly counted_cash: string | null;
+  /** Counted less expected; negative is a shortage. Null while open. */
+  readonly difference: string | null;
+  readonly close_note: string | null;
+  readonly totals: {
+    readonly payments: string;
+    readonly refunds: string;
+    readonly net: string;
+    readonly orders: number;
+  };
+  readonly by_method: readonly {
+    readonly method_id: string;
+    readonly name: string;
+    readonly kind: PaymentKind;
+    readonly paid: string;
+    readonly refunded: string;
+    readonly net: string;
+  }[];
+}
+
+const SHIFT_INCLUDE = {
+  branch: { select: { id: true, name: true } },
+  user: {
+    select: { id: true, email: true, employee: { select: { firstName: true, lastName: true } } },
+  },
+  payments: {
+    select: {
+      orderId: true,
+      methodId: true,
+      methodKind: true,
+      amount: true,
+      method: { select: { name: true } },
+    },
+  },
+} as const satisfies Prisma.RestaurantShiftInclude;
+type ShiftRow = Prisma.RestaurantShiftGetPayload<{ include: typeof SHIFT_INCLUDE }>;
+
+function shiftPayload(row: ShiftRow): ShiftPayload {
+  const rows: MoneyRow[] = row.payments.map((p) => ({
+    methodId: p.methodId,
+    kind: p.methodKind,
+    amount: money(p.amount),
+  }));
+  const opening = money(row.openingCash);
+  const expected = row.expectedCash ? money(row.expectedCash) : expectedCash(opening, rows);
+  const counted = row.countedCash ? money(row.countedCash) : null;
+  const zero = money('0');
+  const methods = new Map<
+    string,
+    { name: string; kind: PaymentKind; paid: Decimal; refunded: Decimal }
+  >();
+  let paid = zero;
+  let refunded = zero;
+  for (const p of row.payments) {
+    const amount = money(p.amount);
+    const entry = methods.get(p.methodId) ?? {
+      name: p.method.name,
+      kind: p.methodKind,
+      paid: zero,
+      refunded: zero,
+    };
+    if (amount.isPositive()) {
+      entry.paid = entry.paid.add(amount);
+      paid = paid.add(amount);
+    } else {
+      entry.refunded = entry.refunded.add(amount.negate());
+      refunded = refunded.add(amount.negate());
+    }
+    methods.set(p.methodId, entry);
+  }
+  const user = row.user.employee
+    ? `${row.user.employee.firstName} ${row.user.employee.lastName}`.trim()
+    : row.user.email;
+  return {
+    id: row.id,
+    branch: row.branch,
+    user: { id: row.user.id, name: user },
+    opened_at: row.openedAt.toISOString(),
+    opening_cash: opening.toString(),
+    closed_at: row.closedAt ? row.closedAt.toISOString() : null,
+    expected_cash: expected.toString(),
+    counted_cash: counted ? counted.toString() : null,
+    difference: counted ? counted.subtract(expected).toString() : null,
+    close_note: row.closeNote,
+    totals: {
+      payments: paid.toString(),
+      refunds: refunded.toString(),
+      net: paid.subtract(refunded).toString(),
+      orders: new Set(row.payments.map((p) => p.orderId)).size,
+    },
+    by_method: [...methods.entries()].map(([id, m]) => ({
+      method_id: id,
+      name: m.name,
+      kind: m.kind,
+      paid: m.paid.toString(),
+      refunded: m.refunded.toString(),
+      net: m.paid.subtract(m.refunded).toString(),
+    })),
+  };
+}
+
+function shiftRequired(): AppException {
+  return new AppException(ERROR_CODES.SHIFT_REQUIRED, 409);
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+}
+
+@Injectable()
+export class RestaurantPaymentsService extends TenantScopedService {
+  constructor(
+    @Inject(PRISMA_CLIENT) prisma: PrismaClient,
+    @Inject(AuditDispatcher) private readonly audit: AuditDispatcher,
+    @Inject(RestaurantOrdersService) private readonly orders: RestaurantOrdersService,
+  ) {
+    super(prisma, audit);
+  }
+
+  // -------------------------------------------------------------------------
+  // Payment methods
+  // -------------------------------------------------------------------------
+
+  /** The owner sees every method; staff who take money see the active ones. */
+  methods(ctx: AuthContext): Promise<PaymentMethodPayload[]> {
+    return this.tenant(ctx, async (tx) => {
+      const access = await resolveAccess(tx, ctx);
+      if (!access.owner) requireAction(access, 'payments.take');
+      await this.ensureCash(tx, ctx);
+      const rows = await tx.restaurantPaymentMethod.findMany({
+        where: access.owner ? {} : { active: true },
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      });
+      return rows.map((r) => ({ id: r.id, name: r.name, kind: r.kind, active: r.active }));
+    });
+  }
+
+  async createMethod(
+    ctx: AuthContext,
+    dto: PaymentMethodDto,
+    origin: RequestOrigin,
+  ): Promise<PaymentMethodPayload[]> {
+    try {
+      await this.tenant(ctx, async (tx) => {
+        requireOwner(await resolveAccess(tx, ctx));
+        await this.ensureCash(tx, ctx);
+        const count = await tx.restaurantPaymentMethod.count();
+        const id = generateId();
+        await tx.restaurantPaymentMethod.create({
+          data: { id, companyId: ctx.companyId, name: dto.name, kind: dto.kind, sortOrder: count },
+        });
+        await this.recordSetting(
+          tx,
+          ctx,
+          origin,
+          'RESTAURANT_PAYMENT_METHOD_CHANGED',
+          'restaurant_payment_method',
+          id,
+          null,
+          {
+            name: dto.name,
+            kind: dto.kind,
+          },
+        );
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) throw fieldError({ name: ['already_taken'] });
+      throw error;
+    }
+    return this.methods(ctx);
+  }
+
+  async updateMethod(
+    ctx: AuthContext,
+    id: string,
+    dto: UpdatePaymentMethodDto,
+    origin: RequestOrigin,
+  ): Promise<PaymentMethodPayload[]> {
+    try {
+      await this.tenant(ctx, async (tx) => {
+        requireOwner(await resolveAccess(tx, ctx));
+        const before = await tx.restaurantPaymentMethod.findFirst({ where: { id } });
+        if (!before) throw notFound();
+        if (dto.active === false && before.active) {
+          // Somebody has to be able to take money.
+          const others = await tx.restaurantPaymentMethod.count({
+            where: { active: true, id: { not: id } },
+          });
+          if (others === 0) throw fieldError({ active: ['invalid'] });
+        }
+        await tx.restaurantPaymentMethod.update({
+          where: { id },
+          data: {
+            ...(dto.name !== undefined ? { name: dto.name } : {}),
+            ...(dto.kind !== undefined ? { kind: dto.kind } : {}),
+            ...(dto.active !== undefined ? { active: dto.active } : {}),
+          },
+        });
+        await this.recordSetting(
+          tx,
+          ctx,
+          origin,
+          'RESTAURANT_PAYMENT_METHOD_CHANGED',
+          'restaurant_payment_method',
+          id,
+          { name: before.name, kind: before.kind, active: before.active },
+          { name: dto.name, kind: dto.kind, active: dto.active },
+        );
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) throw fieldError({ name: ['already_taken'] });
+      throw error;
+    }
+    return this.methods(ctx);
+  }
+
+  private async ensureCash(tx: TenantClient, ctx: AuthContext): Promise<void> {
+    if ((await tx.restaurantPaymentMethod.count()) > 0) return;
+    const company = await tx.company.findUnique({
+      where: { id: ctx.companyId },
+      select: { defaultLocale: true },
+    });
+    // Two first readers at once: the second insert is skipped, not an error.
+    await tx.restaurantPaymentMethod.createMany({
+      data: [
+        {
+          id: generateId(),
+          companyId: ctx.companyId,
+          ...defaultCashMethod(company?.defaultLocale ?? 'en'),
+        },
+      ],
+      skipDuplicates: true,
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Reasons
+  // -------------------------------------------------------------------------
+
+  reasons(ctx: AuthContext, kind: ReasonKind | undefined): Promise<ReasonPayload[]> {
+    return this.tenant(ctx, async (tx) => {
+      const access = await resolveAccess(tx, ctx);
+      if (!access.owner && !can(access, 'orders.cancel') && !can(access, 'payments.refund'))
+        requireAction(access, 'payments.refund');
+      const rows = await tx.restaurantReason.findMany({
+        where: { ...(kind ? { kind } : {}), ...(access.owner ? {} : { active: true }) },
+        orderBy: [{ kind: 'asc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }],
+      });
+      return rows.map((r) => ({ id: r.id, kind: r.kind, name: r.name, active: r.active }));
+    });
+  }
+
+  async createReason(
+    ctx: AuthContext,
+    dto: ReasonDto,
+    origin: RequestOrigin,
+  ): Promise<ReasonPayload[]> {
+    try {
+      await this.tenant(ctx, async (tx) => {
+        requireOwner(await resolveAccess(tx, ctx));
+        const count = await tx.restaurantReason.count({ where: { kind: dto.kind } });
+        const id = generateId();
+        await tx.restaurantReason.create({
+          data: { id, companyId: ctx.companyId, kind: dto.kind, name: dto.name, sortOrder: count },
+        });
+        await this.recordSetting(
+          tx,
+          ctx,
+          origin,
+          'RESTAURANT_REASON_CHANGED',
+          'restaurant_reason',
+          id,
+          null,
+          {
+            kind: dto.kind,
+            name: dto.name,
+          },
+        );
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) throw fieldError({ name: ['already_taken'] });
+      throw error;
+    }
+    return this.reasons(ctx, undefined);
+  }
+
+  async updateReason(
+    ctx: AuthContext,
+    id: string,
+    dto: UpdateReasonDto,
+    origin: RequestOrigin,
+  ): Promise<ReasonPayload[]> {
+    try {
+      await this.tenant(ctx, async (tx) => {
+        requireOwner(await resolveAccess(tx, ctx));
+        const before = await tx.restaurantReason.findFirst({ where: { id } });
+        if (!before) throw notFound();
+        await tx.restaurantReason.update({
+          where: { id },
+          data: {
+            ...(dto.name !== undefined ? { name: dto.name } : {}),
+            ...(dto.active !== undefined ? { active: dto.active } : {}),
+          },
+        });
+        await this.recordSetting(
+          tx,
+          ctx,
+          origin,
+          'RESTAURANT_REASON_CHANGED',
+          'restaurant_reason',
+          id,
+          { name: before.name, active: before.active },
+          { name: dto.name, active: dto.active },
+        );
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) throw fieldError({ name: ['already_taken'] });
+      throw error;
+    }
+    return this.reasons(ctx, undefined);
+  }
+
+  // -------------------------------------------------------------------------
+  // Shifts
+  // -------------------------------------------------------------------------
+
+  /** The caller's open shift, wherever it is; null when they have none. */
+  currentShift(ctx: AuthContext): Promise<ShiftPayload | null> {
+    return this.tenant(ctx, async (tx) => {
+      const access = await resolveAccess(tx, ctx);
+      this.requireMoney(access);
+      const row = await tx.restaurantShift.findFirst({
+        where: { userId: ctx.userId, closedAt: null },
+        include: SHIFT_INCLUDE,
+      });
+      return row ? shiftPayload(row) : null;
+    });
+  }
+
+  async openShift(
+    ctx: AuthContext,
+    dto: OpenShiftDto,
+    origin: RequestOrigin,
+  ): Promise<ShiftPayload> {
+    try {
+      return await this.tenant(ctx, async (tx) => {
+        const access = await resolveAccess(tx, ctx);
+        this.requireMoney(access);
+        const branchId = await resolveBranch(tx, access, dto.branch_id);
+        const open = await tx.restaurantShift.findFirst({
+          where: { userId: ctx.userId, closedAt: null },
+          select: { id: true },
+        });
+        if (open) throw new AppException(ERROR_CODES.SHIFT_ALREADY_OPEN, 409);
+        const id = generateId();
+        await tx.restaurantShift.create({
+          data: {
+            id,
+            companyId: ctx.companyId,
+            branchId,
+            userId: ctx.userId,
+            openingCash: dto.opening_cash,
+          },
+        });
+        await this.audit.record(tx, {
+          companyId: ctx.companyId,
+          userId: ctx.userId,
+          action: 'RESTAURANT_SHIFT_OPENED',
+          entityType: 'restaurant_shift',
+          entityId: id,
+          newValues: { branch_id: branchId, opening_cash: dto.opening_cash },
+          ipAddress: origin.ipAddress,
+          userAgent: origin.userAgent,
+        });
+        return shiftPayload(
+          await tx.restaurantShift.findUniqueOrThrow({ where: { id }, include: SHIFT_INCLUDE }),
+        );
+      });
+    } catch (error) {
+      // Two opens at once: the one-open-shift index refuses the second.
+      if (isUniqueViolation(error)) throw new AppException(ERROR_CODES.SHIFT_ALREADY_OPEN, 409);
+      throw error;
+    }
+  }
+
+  /** The cashier closes their own shift; the owner may close anyone's (a forgotten drawer). */
+  closeShift(
+    ctx: AuthContext,
+    id: string,
+    dto: CloseShiftDto,
+    origin: RequestOrigin,
+  ): Promise<ShiftPayload> {
+    return this.tenant(ctx, async (tx) => {
+      const access = await resolveAccess(tx, ctx);
+      this.requireMoney(access);
+      await tx.$executeRaw`SELECT 1 FROM restaurant_shifts WHERE id = ${id}::uuid FOR UPDATE`;
+      const row = await tx.restaurantShift.findFirst({
+        where: { id, ...(access.owner ? {} : { userId: ctx.userId }) },
+        include: SHIFT_INCLUDE,
+      });
+      if (!row) throw notFound();
+      if (row.closedAt) throw new AppException(ERROR_CODES.INVALID_STATUS_TRANSITION, 409);
+      const expected = shiftPayload(row).expected_cash;
+      await tx.restaurantShift.update({
+        where: { id },
+        data: {
+          closedAt: new Date(),
+          closedBy: ctx.userId,
+          expectedCash: expected,
+          countedCash: dto.counted_cash,
+          closeNote: dto.note?.trim() || null,
+        },
+      });
+      await this.audit.record(tx, {
+        companyId: ctx.companyId,
+        userId: ctx.userId,
+        action: 'RESTAURANT_SHIFT_CLOSED',
+        entityType: 'restaurant_shift',
+        entityId: id,
+        newValues: { expected_cash: expected, counted_cash: dto.counted_cash },
+        ipAddress: origin.ipAddress,
+        userAgent: origin.userAgent,
+      });
+      return shiftPayload(
+        await tx.restaurantShift.findUniqueOrThrow({ where: { id }, include: SHIFT_INCLUDE }),
+      );
+    });
+  }
+
+  /** The owner's view: recent shifts, newest first. */
+  listShifts(ctx: AuthContext, branchId: string | undefined): Promise<ShiftPayload[]> {
+    return this.tenant(ctx, async (tx) => {
+      requireOwner(await resolveAccess(tx, ctx));
+      const rows = await tx.restaurantShift.findMany({
+        where: branchId ? { branchId } : {},
+        orderBy: { openedAt: 'desc' },
+        take: 60,
+        include: SHIFT_INCLUDE,
+      });
+      return rows.map(shiftPayload);
+    });
+  }
+
+  private requireMoney(access: RestaurantAccess): void {
+    if (!access.owner) requireAction(access, 'shifts.use');
+    else requireOwner(access);
+  }
+
+  // -------------------------------------------------------------------------
+  // Payments and refunds
+  // -------------------------------------------------------------------------
+
+  async pay(
+    ctx: AuthContext,
+    orderId: string,
+    dto: PaymentDto,
+    origin: RequestOrigin,
+  ): Promise<OrderPayload> {
+    try {
+      await this.tenant(ctx, async (tx) => {
+        const access = await resolveAccess(tx, ctx);
+        requireAction(access, 'payments.take');
+        if (await this.repeated(tx, dto.client_key, orderId)) return;
+        const { order, rows, shiftId } = await this.prepare(tx, ctx, access, orderId);
+        const method = await tx.restaurantPaymentMethod.findFirst({
+          where: { id: dto.method_id, active: true },
+        });
+        if (!method) throw fieldError({ method_id: ['not_found'] });
+        const total = money(order.total);
+        const amount = money(dto.amount);
+        const before = summarize(total, rows);
+        const problem = paymentProblem(amount, before.due);
+        if (problem) throw fieldError({ amount: [problem] });
+        await tx.restaurantOrderPayment.create({
+          data: {
+            id: generateId(),
+            companyId: ctx.companyId,
+            orderId,
+            shiftId,
+            methodId: method.id,
+            methodKind: method.kind,
+            type: 'payment',
+            amount: amount.toString(),
+            clientKey: dto.client_key,
+            createdBy: ctx.userId,
+          },
+        });
+        const after = summarize(total, [
+          ...rows,
+          { methodId: method.id, kind: method.kind, amount },
+        ]);
+        if (!after.due.isPositive() && order.paidAt === null) {
+          await tx.restaurantOrder.update({ where: { id: orderId }, data: { paidAt: new Date() } });
+        }
+        await this.audit.record(tx, {
+          companyId: ctx.companyId,
+          userId: ctx.userId,
+          action: 'RESTAURANT_ORDER_PAID',
+          entityType: 'restaurant_order',
+          entityId: orderId,
+          newValues: {
+            method: method.name,
+            amount: amount.toString(),
+            due: after.due.toString(),
+            shift_id: shiftId,
+          },
+          ipAddress: origin.ipAddress,
+          userAgent: origin.userAgent,
+        });
+      });
+    } catch (error) {
+      // The same tap, sent twice at once: the second insert hits the key.
+      if (!isUniqueViolation(error)) throw error;
+    }
+    return this.orders.get(ctx, orderId);
+  }
+
+  async refund(
+    ctx: AuthContext,
+    orderId: string,
+    dto: RefundDto,
+    origin: RequestOrigin,
+  ): Promise<OrderPayload> {
+    try {
+      await this.tenant(ctx, async (tx) => {
+        const access = await resolveAccess(tx, ctx);
+        requireAction(access, 'payments.refund');
+        if (await this.repeated(tx, dto.client_key, orderId)) return;
+        const { rows, shiftId } = await this.prepare(tx, ctx, access, orderId, true);
+        const method = await tx.restaurantPaymentMethod.findFirst({
+          where: { id: dto.method_id },
+        });
+        if (!method) throw fieldError({ method_id: ['not_found'] });
+        const amount = money(dto.amount);
+        const paidWith = netByMethod(rows).get(method.id) ?? money('0');
+        const problem = refundProblem(amount, paidWith);
+        if (problem) throw fieldError({ amount: [problem] });
+        const reason = await resolveReason(tx, 'refund', dto.reason_id, dto.note, 'note');
+        await tx.restaurantOrderPayment.create({
+          data: {
+            id: generateId(),
+            companyId: ctx.companyId,
+            orderId,
+            shiftId,
+            methodId: method.id,
+            methodKind: method.kind,
+            type: 'refund',
+            amount: amount.negate().toString(),
+            reasonId: reason.id,
+            reason: reason.text,
+            clientKey: dto.client_key,
+            createdBy: ctx.userId,
+          },
+        });
+        await this.audit.record(tx, {
+          companyId: ctx.companyId,
+          userId: ctx.userId,
+          action: 'RESTAURANT_ORDER_REFUNDED',
+          entityType: 'restaurant_order',
+          entityId: orderId,
+          newValues: {
+            method: method.name,
+            amount: amount.toString(),
+            reason: reason.text,
+            shift_id: shiftId,
+          },
+          ipAddress: origin.ipAddress,
+          userAgent: origin.userAgent,
+        });
+      });
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+    }
+    return this.orders.get(ctx, orderId);
+  }
+
+  /** A key already used: the same request again (no-op), or a reuse on another order (refused). */
+  private async repeated(tx: TenantClient, clientKey: string, orderId: string): Promise<boolean> {
+    const seen = await tx.restaurantOrderPayment.findFirst({
+      where: { clientKey },
+      select: { orderId: true },
+    });
+    if (!seen) return false;
+    if (seen.orderId !== orderId) throw fieldError({ client_key: ['already_taken'] });
+    return true;
+  }
+
+  /**
+   * Lock the order, check the caller may touch it and has an open shift at
+   * its branch, and read what has been paid so far.
+   */
+  private async prepare(
+    tx: TenantClient,
+    ctx: AuthContext,
+    access: RestaurantAccess,
+    orderId: string,
+    refund = false,
+  ): Promise<{
+    order: { total: Prisma.Decimal; paidAt: Date | null; branchId: string };
+    rows: MoneyRow[];
+    shiftId: string;
+  }> {
+    await tx.$executeRaw`SELECT 1 FROM restaurant_orders WHERE id = ${orderId}::uuid FOR UPDATE`;
+    const order = await tx.restaurantOrder.findFirst({
+      where: { id: orderId, ...(access.owner ? {} : { branchId: access.branchId ?? '' }) },
+      select: {
+        total: true,
+        paidAt: true,
+        branchId: true,
+        status: true,
+        payments: { select: { methodId: true, methodKind: true, amount: true } },
+      },
+    });
+    if (!order) throw notFound();
+    // A cancelled order takes no money (it only gives it back).
+    if (order.status === 'cancelled' && !refund)
+      throw new AppException(ERROR_CODES.INVALID_STATUS_TRANSITION, 409);
+    const shift = await tx.restaurantShift.findFirst({
+      where: { userId: ctx.userId, branchId: order.branchId, closedAt: null },
+      select: { id: true },
+    });
+    if (!shift) throw shiftRequired();
+    return {
+      order,
+      rows: order.payments.map((p) => ({
+        methodId: p.methodId,
+        kind: p.methodKind,
+        amount: money(p.amount),
+      })),
+      shiftId: shift.id,
+    };
+  }
+
+  private async recordSetting(
+    tx: TenantClient,
+    ctx: AuthContext,
+    origin: RequestOrigin,
+    action: 'RESTAURANT_PAYMENT_METHOD_CHANGED' | 'RESTAURANT_REASON_CHANGED',
+    entityType: string,
+    entityId: string,
+    oldValues: Prisma.InputJsonObject | null,
+    newValues: Prisma.InputJsonObject,
+  ): Promise<void> {
+    await this.audit.record(tx, {
+      companyId: ctx.companyId,
+      userId: ctx.userId,
+      action,
+      entityType,
+      entityId,
+      ...(oldValues ? { oldValues } : {}),
+      newValues,
+      ipAddress: origin.ipAddress,
+      userAgent: origin.userAgent,
+    });
+  }
+}

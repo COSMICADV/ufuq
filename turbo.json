@@ -20,6 +20,14 @@
       "dependsOn": ["^build"],
       "outputs": []
     },
+    "@ufuq/db#typecheck": {
+      "dependsOn": ["build"],
+      "outputs": []
+    },
+    "@ufuq/db#test": {
+      "dependsOn": ["build"],
+      "outputs": []
+    },
     "dev": {
       "cache": false,
       "persistent": true

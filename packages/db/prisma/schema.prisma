@@ -352,6 +352,12 @@ enum AuditAction {
   RESTAURANT_ORDER_CANCELLED           @map("restaurant_order.cancelled")
   RESTAURANT_ORDER_WAITER_CHANGED      @map("restaurant_order.waiter_changed")
   MENU_ITEM_RECIPE_CHANGED             @map("menu_item.recipe_changed")
+  RESTAURANT_SHIFT_OPENED              @map("restaurant_shift.opened")
+  RESTAURANT_SHIFT_CLOSED              @map("restaurant_shift.closed")
+  RESTAURANT_ORDER_PAID                @map("restaurant_order.paid")
+  RESTAURANT_ORDER_REFUNDED            @map("restaurant_order.refunded")
+  RESTAURANT_PAYMENT_METHOD_CHANGED    @map("restaurant_payment_method.changed")
+  RESTAURANT_REASON_CHANGED            @map("restaurant_reason.changed")
   EMPLOYEE_CREATED                     @map("employee.created")
   EMPLOYEE_UPDATED                     @map("employee.updated")
   EMPLOYEE_DEACTIVATED                 @map("employee.deactivated")
@@ -540,17 +546,21 @@ model Company {
   subscription         CompanySubscription?
   subscriptionPayments SubscriptionPayment[]
 
-  restaurantBranches    RestaurantBranch[]
-  restaurantStaff       RestaurantStaff[]
-  menuCategories        MenuCategory[]
-  menuItems             MenuItem[]
-  menuItemSizes         MenuItemSize[]
-  menuRecipeLines       MenuRecipeLine[]
-  menuItemOptions       MenuItemOption[]
-  restaurantTables      RestaurantTable[]
-  restaurantOrders      RestaurantOrder[]
-  restaurantOrderItems  RestaurantOrderItem[]
-  restaurantOrderEvents RestaurantOrderEvent[]
+  restaurantBranches       RestaurantBranch[]
+  restaurantStaff          RestaurantStaff[]
+  menuCategories           MenuCategory[]
+  menuItems                MenuItem[]
+  menuItemSizes            MenuItemSize[]
+  menuRecipeLines          MenuRecipeLine[]
+  restaurantPaymentMethods RestaurantPaymentMethod[]
+  restaurantReasons        RestaurantReason[]
+  restaurantShifts         RestaurantShift[]
+  restaurantOrderPayments  RestaurantOrderPayment[]
+  menuItemOptions          MenuItemOption[]
+  restaurantTables         RestaurantTable[]
+  restaurantOrders         RestaurantOrder[]
+  restaurantOrderItems     RestaurantOrderItem[]
+  restaurantOrderEvents    RestaurantOrderEvent[]
 
   @@index([status])
   @@map("companies")
@@ -936,7 +946,9 @@ model User {
   medicalDocumentsCreated  MedicalDocument[]         @relation("medical_document_created_by")
   medicalDocumentsUpdated  MedicalDocument[]         @relation("medical_document_updated_by")
 
-  subscriptionPayments SubscriptionPayment[] @relation("subscription_payment_created_by")
+  subscriptionPayments SubscriptionPayment[]    @relation("subscription_payment_created_by")
+  restaurantShifts     RestaurantShift[]        @relation("RestaurantShiftUser")
+  restaurantPayments   RestaurantOrderPayment[] @relation("RestaurantPaymentCreator")
 
   @@unique([companyId, email])
   @@index([companyId, status])
@@ -2784,6 +2796,7 @@ model RestaurantBranch {
   staff     RestaurantStaff[]
   tables    RestaurantTable[]
   orders    RestaurantOrder[]
+  shifts    RestaurantShift[]
 
   @@unique([companyId, name])
   @@index([warehouseId])
@@ -2964,16 +2977,19 @@ model RestaurantOrder {
   /// Ingredient cost at the time of the order; null when no line had a recipe.
   cost            Decimal?              @db.Decimal(15, 2)
   stockDeductedAt DateTime?             @map("stock_deducted_at") @db.Timestamptz(3)
+  /// Phase R3: when the payments first covered the total (a refund does not clear it).
+  paidAt          DateTime?             @map("paid_at") @db.Timestamptz(3)
   stockRestoredAt DateTime?             @map("stock_restored_at") @db.Timestamptz(3)
   createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  branch  RestaurantBranch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  table   RestaurantTable?       @relation(fields: [tableId], references: [id], onDelete: Restrict)
-  waiter  Employee?              @relation("order_waiter", fields: [waiterId], references: [id], onDelete: SetNull)
-  items   RestaurantOrderItem[]
-  events  RestaurantOrderEvent[]
+  company  Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch   RestaurantBranch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  table    RestaurantTable?         @relation(fields: [tableId], references: [id], onDelete: Restrict)
+  waiter   Employee?                @relation("order_waiter", fields: [waiterId], references: [id], onDelete: SetNull)
+  items    RestaurantOrderItem[]
+  events   RestaurantOrderEvent[]
+  payments RestaurantOrderPayment[]
 
   @@unique([branchId, number])
   @@unique([companyId, clientKey])
@@ -3024,4 +3040,114 @@ model RestaurantOrderEvent {
 
   @@index([orderId, createdAt])
   @@map("restaurant_order_events")
+}
+
+// ---------------------------------------------------------------------------
+// Restaurants & Cafés — phase R3: payments, cashier shifts, reasons.
+// ---------------------------------------------------------------------------
+
+enum RestaurantPaymentKind {
+  cash
+  card
+  other
+
+  @@map("restaurant_payment_kind")
+}
+
+enum RestaurantReasonKind {
+  cancel
+  refund
+
+  @@map("restaurant_reason_kind")
+}
+
+enum RestaurantPaymentType {
+  payment
+  refund
+
+  @@map("restaurant_payment_type")
+}
+
+/// Unique per company by lower(name): a functional index in the migration.
+model RestaurantPaymentMethod {
+  id        String                @id @db.Uuid
+  companyId String                @map("company_id") @db.Uuid
+  name      String                @db.VarChar(60)
+  kind      RestaurantPaymentKind
+  active    Boolean               @default(true)
+  sortOrder Int                   @default(0) @map("sort_order") @db.SmallInt
+  createdAt DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company  Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  payments RestaurantOrderPayment[]
+
+  @@map("restaurant_payment_methods")
+}
+
+/// Unique per company and kind by lower(name): a functional index in the migration.
+model RestaurantReason {
+  id        String               @id @db.Uuid
+  companyId String               @map("company_id") @db.Uuid
+  kind      RestaurantReasonKind
+  name      String               @db.VarChar(100)
+  active    Boolean              @default(true)
+  sortOrder Int                  @default(0) @map("sort_order") @db.SmallInt
+  createdAt DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company  Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  payments RestaurantOrderPayment[]
+
+  @@map("restaurant_reasons")
+}
+
+/// One open shift per user: a partial unique index in the migration.
+model RestaurantShift {
+  id           String    @id @db.Uuid
+  companyId    String    @map("company_id") @db.Uuid
+  branchId     String    @map("branch_id") @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  openedAt     DateTime  @default(now()) @map("opened_at") @db.Timestamptz(3)
+  openingCash  Decimal   @map("opening_cash") @db.Decimal(15, 2)
+  closedAt     DateTime? @map("closed_at") @db.Timestamptz(3)
+  closedBy     String?   @map("closed_by") @db.Uuid
+  expectedCash Decimal?  @map("expected_cash") @db.Decimal(15, 2)
+  countedCash  Decimal?  @map("counted_cash") @db.Decimal(15, 2)
+  closeNote    String?   @map("close_note") @db.VarChar(300)
+
+  company  Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch   RestaurantBranch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  user     User                     @relation("RestaurantShiftUser", fields: [userId], references: [id], onDelete: Restrict)
+  payments RestaurantOrderPayment[]
+
+  @@index([branchId, openedAt])
+  @@map("restaurant_shifts")
+}
+
+/// Written once: a refund is its own row with a negative amount.
+model RestaurantOrderPayment {
+  id         String                @id @db.Uuid
+  companyId  String                @map("company_id") @db.Uuid
+  orderId    String                @map("order_id") @db.Uuid
+  shiftId    String                @map("shift_id") @db.Uuid
+  methodId   String                @map("method_id") @db.Uuid
+  methodKind RestaurantPaymentKind @map("method_kind")
+  type       RestaurantPaymentType
+  amount     Decimal               @db.Decimal(15, 2)
+  reasonId   String?               @map("reason_id") @db.Uuid
+  reason     String?               @db.VarChar(300)
+  clientKey  String                @map("client_key") @db.VarChar(64)
+  createdBy  String                @map("created_by") @db.Uuid
+  createdAt  DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company       Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  order         RestaurantOrder         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  shift         RestaurantShift         @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  method        RestaurantPaymentMethod @relation(fields: [methodId], references: [id], onDelete: Restrict)
+  reasonRow     RestaurantReason?       @relation(fields: [reasonId], references: [id], onDelete: Restrict)
+  createdByUser User                    @relation("RestaurantPaymentCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, clientKey])
+  @@index([orderId])
+  @@index([shiftId])
+  @@map("restaurant_order_payments")
 }

@@ -52,7 +52,7 @@ export const RESTAURANT_SECTIONS: readonly RestaurantSection[] = [
       { key: 'kds' },
       { key: 'delivery' },
       { key: 'reservations', soon: true },
-      { key: 'shifts', soon: true },
+      { key: 'shifts' },
     ],
   },
   {
@@ -113,7 +113,7 @@ export const RESTAURANT_SECTIONS: readonly RestaurantSection[] = [
       { key: 'notifications' },
       { key: 'audit' },
       { key: 'settings' },
-      { key: 'payments', soon: true },
+      { key: 'payments' },
       { key: 'devices', soon: true },
     ],
   },

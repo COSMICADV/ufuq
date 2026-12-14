@@ -45,6 +45,7 @@ import {
   useWorkBranch,
 } from './restaurant-parts';
 import type { Surface } from './restaurant-parts';
+import { PaymentSection, ShiftBar } from './payments';
 
 interface CartLine {
   readonly key: string;
@@ -327,6 +328,8 @@ function PosScreen({
           {t('restaurant.nav.orders')}
         </Link>
       </div>
+      {/* Phase R3: the cashier's drawer. */}
+      <ShiftBar locale={locale} t={t} me={me} branchId={branch?.id ?? null} />
 
       {alerts.length > 0 ? (
         <div className="pos__alerts" role="alert">
@@ -492,6 +495,18 @@ function PosScreen({
             <div className="pos__confirmed" role="status">
               <strong>{t('restaurant.pos.sent', { number: String(confirmed.number) })}</strong>
               <span>{t('restaurant.pos.sent_help')}</span>
+              {/* Phase R3: take the money now (or later, from the order). */}
+              {canDo(me, 'payments.take') && confirmed.payment ? (
+                <PaymentSection
+                  key={confirmed.id}
+                  locale={locale}
+                  t={t}
+                  me={me}
+                  order={confirmed}
+                  onOrder={setConfirmed}
+                  startOpen={confirmed.type !== 'dine_in'}
+                />
+              ) : null}
             </div>
           ) : null}
 

@@ -113,6 +113,11 @@ export const ERROR_CODES = {
   // Phase 14 — DOCUMENT 17 rule 5 / FLOW 18: negative stock is enabled but
   // the Admin has not acknowledged this movement's warning yet.
   STOCK_NEGATIVE_WARNING: 'STOCK_NEGATIVE_WARNING',
+  // Restaurants phase R3: money moves only through an open cashier shift,
+  // one per person; an order holding money is refunded before it is cancelled.
+  SHIFT_REQUIRED: 'SHIFT_REQUIRED',
+  SHIFT_ALREADY_OPEN: 'SHIFT_ALREADY_OPEN',
+  ORDER_HAS_PAYMENTS: 'ORDER_HAS_PAYMENTS',
   IDEMPOTENCY_KEY_REQUIRED: 'IDEMPOTENCY_KEY_REQUIRED',
   REPORT_RANGE_CONFIRMATION_REQUIRED: 'REPORT_RANGE_CONFIRMATION_REQUIRED',
   REPORT_NOT_GENERATED: 'REPORT_NOT_GENERATED',
@@ -175,6 +180,9 @@ const MESSAGE_KEY_BY_CODE: Record<ErrorCode, string> = {
   WAREHOUSE_INACTIVE: 'error.warehouse_inactive',
   STOCK_INSUFFICIENT: 'error.stock_insufficient',
   STOCK_NEGATIVE_WARNING: 'error.stock_negative_warning',
+  SHIFT_REQUIRED: 'error.shift_required',
+  SHIFT_ALREADY_OPEN: 'error.shift_already_open',
+  ORDER_HAS_PAYMENTS: 'error.order_has_payments',
   IDEMPOTENCY_KEY_REQUIRED: 'error.idempotency_key_required',
   REPORT_RANGE_CONFIRMATION_REQUIRED: 'error.report_range_confirmation_required',
   REPORT_NOT_GENERATED: 'error.report_not_generated',

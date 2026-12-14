@@ -49,6 +49,10 @@ export const ACTIONS = [
   'deliver',
   'tables.view',
   'waiter.assign',
+  // Phase R3: money. A shift is the cashier's own drawer.
+  'payments.take',
+  'payments.refund',
+  'shifts.use',
 ] as const;
 export type RestaurantAction = (typeof ACTIONS)[number];
 
@@ -64,6 +68,9 @@ export const ROLE_ACTIONS: Readonly<Record<RestaurantRoleKey, readonly Restauran
     'deliver',
     'tables.view',
     'waiter.assign',
+    'payments.take',
+    'payments.refund',
+    'shifts.use',
   ],
   waiter: ['waiter.view', 'serve', 'tables.view'],
   kitchen: ['kitchen.view', 'kitchen.update'],

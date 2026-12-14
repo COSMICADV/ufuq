@@ -28,6 +28,8 @@ import { NoControlCharacters, TrimmedText } from '../company-structure/validatio
 import { DecimalString, IsAmount } from '../payroll/dto/payroll.dto.js';
 
 import { RECIPE_LINES_MAX } from './recipe-rules.js';
+import { PAYMENT_KINDS, REASON_KINDS } from './payment-rules.js';
+import type { PaymentKind, ReasonKind } from './payment-rules.js';
 import { ORDER_STATUSES, ORDER_TYPES, RESTAURANT_ROLES, TIME_PATTERN } from './restaurant-rules.js';
 import type { OrderStatus, OrderType, RestaurantRoleKey } from './restaurant-rules.js';
 
@@ -480,9 +482,16 @@ export class StatusDto {
 }
 
 export class CancelDto {
+  /** Free text: required without a listed reason, else an optional note. */
+  @ValidateIf((dto: CancelDto) => dto.reason_id === undefined || dto.reason !== undefined)
   @Text(300)
   @MinLength(2)
-  reason!: string;
+  reason?: string;
+
+  /** Phase R3: a cancel reason from the company's list. */
+  @IsOptional()
+  @IsUUID()
+  reason_id?: string;
 }
 
 export class WaiterDto {
@@ -496,4 +505,123 @@ export class ImageQueryDto {
   @IsString()
   @MaxLength(12)
   v?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Payments, shifts and reasons (phase R3)
+// ---------------------------------------------------------------------------
+
+export class PaymentMethodDto {
+  @Text(60)
+  @MinLength(1)
+  name!: string;
+
+  @IsIn(PAYMENT_KINDS)
+  kind!: PaymentKind;
+}
+
+export class UpdatePaymentMethodDto {
+  @IsOptional()
+  @Text(60)
+  @MinLength(1)
+  name?: string;
+
+  @IsOptional()
+  @IsIn(PAYMENT_KINDS)
+  kind?: PaymentKind;
+
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+}
+
+export class ReasonDto {
+  @IsIn(REASON_KINDS)
+  kind!: ReasonKind;
+
+  @Text(100)
+  @MinLength(2)
+  name!: string;
+}
+
+export class UpdateReasonDto {
+  @IsOptional()
+  @Text(100)
+  @MinLength(2)
+  name?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+}
+
+export class ReasonsQueryDto {
+  @IsOptional()
+  @IsIn(REASON_KINDS)
+  kind?: ReasonKind;
+}
+
+export class OpenShiftDto {
+  @IsOptional()
+  @IsUUID()
+  branch_id?: string;
+
+  @DecimalString()
+  @IsAmount('non_negative')
+  opening_cash!: string;
+}
+
+export class CloseShiftDto {
+  @DecimalString()
+  @IsAmount('non_negative')
+  counted_cash!: string;
+
+  @IsOptional()
+  @ValidateIf((_: unknown, v: unknown) => v !== null)
+  @Text(300)
+  note?: string | null;
+}
+
+export class ShiftQueryDto {
+  @IsOptional()
+  @IsUUID()
+  branch_id?: string;
+}
+
+export class PaymentDto {
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{8,64}$/)
+  client_key!: string;
+
+  @IsUUID()
+  method_id!: string;
+
+  @DecimalString()
+  @IsAmount('positive')
+  amount!: string;
+}
+
+export class RefundDto {
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{8,64}$/)
+  client_key!: string;
+
+  /** The method the money goes back through. */
+  @IsUUID()
+  method_id!: string;
+
+  @DecimalString()
+  @IsAmount('positive')
+  amount!: string;
+
+  /** A reason from the company's list; required when the list has any. */
+  @IsOptional()
+  @IsUUID()
+  reason_id?: string;
+
+  /** Free text: required without a listed reason, else an optional note. */
+  @IsOptional()
+  @ValidateIf((_: unknown, v: unknown) => v !== null)
+  @Text(200)
+  note?: string | null;
 }
