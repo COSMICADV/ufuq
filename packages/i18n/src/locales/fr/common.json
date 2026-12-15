@@ -3707,6 +3707,25 @@
       "refund_4_body": "Appelez-nous ou écrivez-nous via la page Contact avec le numéro de facture indiqué dans « Abonnement et factures ».",
       "refund_5_title": "Délai",
       "refund_5_body": "Les remboursements acceptés sont émis sous 14 jours ; la banque peut mettre quelques jours ouvrés de plus à les afficher."
+    },
+    "personal": {
+      "title": "1to1OS Personal — toute votre vie au même endroit",
+      "description": "Un compte personnel gratuit pour organiser vos dépenses, votre santé, votre voiture, vos tâches et vos rendez-vous.",
+      "eyebrow": "1to1OS Personal",
+      "headline": "Toute votre vie au même endroit",
+      "lead": "Un compte personnel pour vos dépenses, votre santé, votre voiture, vos tâches et vos rendez-vous — sur téléphone ou ordinateur.",
+      "free": "Gratuit",
+      "cta": "Commencer gratuitement",
+      "login": "Se connecter",
+      "features": "Sections",
+      "sections_title": "Que contient Personal ?",
+      "sections_lead": "Des sections prêtes aujourd’hui, et d’autres bientôt.",
+      "available": "Disponible",
+      "privacy_title": "Vos données n’appartiennent qu’à vous",
+      "privacy_body": "Votre compte personnel est entièrement séparé de toute entreprise, et personne d’autre ne peut voir vos données.",
+      "bottom_title": "Prêt à commencer ?",
+      "bottom_lead": "Créez votre compte en une minute, sans carte ni engagement.",
+      "see_services": "Voir ce qui est inclus"
     }
   },
   "restaurant": {

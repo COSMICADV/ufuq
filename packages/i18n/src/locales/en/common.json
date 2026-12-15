@@ -3707,6 +3707,25 @@
       "refund_4_body": "Call us or write through the Contact page with the invoice number shown in “Subscription & billing”.",
       "refund_5_title": "Refund timing",
       "refund_5_body": "Approved refunds are issued within 14 days; the bank may take a few more business days to show them on your statement."
+    },
+    "personal": {
+      "title": "1to1OS Personal — your whole life in one place",
+      "description": "A free personal account to organise your expenses, health, car, tasks and appointments.",
+      "eyebrow": "1to1OS Personal",
+      "headline": "Your whole life in one place",
+      "lead": "A personal account for your expenses, health, car, tasks and appointments — on your phone or computer.",
+      "free": "Free",
+      "cta": "Start free",
+      "login": "Sign in",
+      "features": "Sections",
+      "sections_title": "What’s in Personal?",
+      "sections_lead": "Sections ready today, and more coming soon.",
+      "available": "Available",
+      "privacy_title": "Your data is yours alone",
+      "privacy_body": "Your personal account is fully separate from any company, and no one else can see your data.",
+      "bottom_title": "Ready to start?",
+      "bottom_lead": "Create your account in a minute — no card, no commitment.",
+      "see_services": "See what’s included"
     }
   },
   "restaurant": {

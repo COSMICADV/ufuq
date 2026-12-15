@@ -3707,6 +3707,25 @@
       "refund_4_body": "Rufen Sie uns an oder schreiben Sie über die Kontaktseite mit der Rechnungsnummer aus „Abonnement & Rechnungen“.",
       "refund_5_title": "Dauer",
       "refund_5_body": "Genehmigte Erstattungen werden innerhalb von 14 Tagen veranlasst; die Bank kann einige Werktage mehr benötigen."
+    },
+    "personal": {
+      "title": "1to1OS Personal — Ihr ganzes Leben an einem Ort",
+      "description": "Ein kostenloses persönliches Konto für Ausgaben, Gesundheit, Auto, Aufgaben und Termine.",
+      "eyebrow": "1to1OS Personal",
+      "headline": "Ihr ganzes Leben an einem Ort",
+      "lead": "Ein persönliches Konto für Ausgaben, Gesundheit, Auto, Aufgaben und Termine – auf dem Handy oder am Computer.",
+      "free": "Kostenlos",
+      "cta": "Kostenlos starten",
+      "login": "Anmelden",
+      "features": "Bereiche",
+      "sections_title": "Was steckt in Personal?",
+      "sections_lead": "Bereiche, die heute bereitstehen, und weitere, die bald kommen.",
+      "available": "Verfügbar",
+      "privacy_title": "Ihre Daten gehören nur Ihnen",
+      "privacy_body": "Ihr persönliches Konto ist vollständig von jedem Unternehmen getrennt, und niemand sonst kann Ihre Daten sehen.",
+      "bottom_title": "Bereit loszulegen?",
+      "bottom_lead": "Erstellen Sie Ihr Konto in einer Minute – ohne Karte, ohne Verpflichtung.",
+      "see_services": "Was enthalten ist"
     }
   },
   "restaurant": {

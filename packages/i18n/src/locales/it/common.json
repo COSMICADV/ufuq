@@ -3707,6 +3707,25 @@
       "refund_4_body": "Chiamaci o scrivici dalla pagina Contatti con il numero di fattura indicato in «Abbonamento e fatture».",
       "refund_5_title": "Tempi",
       "refund_5_body": "I rimborsi approvati vengono emessi entro 14 giorni; la banca può impiegare qualche giorno lavorativo in più per mostrarli."
+    },
+    "personal": {
+      "title": "1to1OS Personal — tutta la tua vita in un unico posto",
+      "description": "Un account personale gratuito per organizzare spese, salute, auto, attività e appuntamenti.",
+      "eyebrow": "1to1OS Personal",
+      "headline": "Tutta la tua vita in un unico posto",
+      "lead": "Un account personale per spese, salute, auto, attività e appuntamenti — da telefono o computer.",
+      "free": "Gratis",
+      "cta": "Inizia gratis",
+      "login": "Accedi",
+      "features": "Sezioni",
+      "sections_title": "Cosa c’è in Personal?",
+      "sections_lead": "Sezioni pronte oggi e altre in arrivo.",
+      "available": "Disponibile",
+      "privacy_title": "I tuoi dati sono solo tuoi",
+      "privacy_body": "Il tuo account personale è completamente separato da qualsiasi azienda e nessun altro può vedere i tuoi dati.",
+      "bottom_title": "Pronto a iniziare?",
+      "bottom_lead": "Crea il tuo account in un minuto, senza carta e senza impegno.",
+      "see_services": "Scopri cosa include"
     }
   },
   "restaurant": {

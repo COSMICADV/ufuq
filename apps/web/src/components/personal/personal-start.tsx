@@ -189,6 +189,11 @@ export function PersonalStart({ locale }: { readonly locale: Locale }): React.JS
                     {t('personal.have_account')}{' '}
                     <Link href={publicPath(locale, 'login')}>{t('personal.sign_in')}</Link>
                   </p>
+                  <p className="pstart__signin">
+                    <Link href={`/${locale}/personal/about`}>
+                      {t('site.personal.see_services')}
+                    </Link>
+                  </p>
                 </>
               )}
             </>
@@ -262,6 +267,9 @@ export function PersonalStart({ locale }: { readonly locale: Locale }): React.JS
               <p className="pstart__signin">
                 {t('personal.have_account')}{' '}
                 <Link href={publicPath(locale, 'login')}>{t('personal.sign_in')}</Link>
+              </p>
+              <p className="pstart__signin">
+                <Link href={`/${locale}/personal/about`}>{t('site.personal.see_services')}</Link>
               </p>
             </form>
           )}

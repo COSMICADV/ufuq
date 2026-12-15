@@ -7,7 +7,6 @@ import { LanguageSwitch } from '../language-switch';
 import { languageNames } from '../../lib/language-names';
 import { ThemePicker } from '../theme-picker';
 import { publicPath } from '../../lib/public-content';
-import { personalStart } from '../../lib/personal';
 
 import { LegalFooter } from './legal-footer';
 
@@ -35,7 +34,8 @@ export function homePaths(locale: Locale): {
     home: publicPath(locale, 'home'),
     // The Business page: its sections, the activity choice, then sign-up.
     business: `/${locale}/business`,
-    personal: personalStart(locale),
+    // Personal's services first; sign-up is one button from there.
+    personal: `/${locale}/personal/about`,
     login,
     register: publicPath(locale, 'register'),
   };
