@@ -469,6 +469,8 @@ function Team({
                   <option value="">{t('supermarket.team.none_role')}</option>
                   <option value="cashier">{t('supermarket.role.cashier')}</option>
                   <option value="supervisor">{t('supermarket.role.supervisor')}</option>
+                  <option value="branch_manager">{t('supermarket.role.branch_manager')}</option>
+                  <option value="buyer">{t('supermarket.role.buyer')}</option>
                 </Select>
               </Cell>,
               <Cell key="b" label={t('supermarket.team.branch')}>
@@ -773,6 +775,7 @@ function ProductDialog({
   readonly onSaved: (product: CatalogueProduct) => void;
 }): React.JSX.Element {
   const [weighed, setWeighed] = useState(product.sold_by_weight);
+  const [direct, setDirect] = useState(product.order_direct);
   const [codes, setCodes] = useState(product.barcodes.map((b) => ({ ...b })));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -787,7 +790,11 @@ function ProductDialog({
     setError(null);
     try {
       onSaved(
-        await saveStoreProduct(locale, product.id, { sold_by_weight: weighed, barcodes: codes }),
+        await saveStoreProduct(locale, product.id, {
+          sold_by_weight: weighed,
+          order_direct: direct,
+          barcodes: codes,
+        }),
       );
     } catch (failure) {
       setError(problemText(t, failure, locale));
@@ -816,6 +823,11 @@ function ProductDialog({
           label={t('supermarket.products.by_weight_help')}
           checked={weighed}
           onChange={(e) => setWeighed(e.target.checked)}
+        />
+        <Toggle
+          label={t('supermarket.products.order_direct_help')}
+          checked={direct}
+          onChange={(e) => setDirect(e.target.checked)}
         />
         <h3>{t('supermarket.products.barcodes')}</h3>
         <p className="store-muted">{t('supermarket.products.barcodes_help')}</p>

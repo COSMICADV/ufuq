@@ -436,6 +436,14 @@ enum AuditAction {
   SUPERMARKET_PRODUCT_CHANGED          @map("supermarket_product.changed")
   POS_CASH_MOVED                       @map("pos_cash.moved")
   POS_PIN_CHANGED                      @map("pos_pin.changed")
+  PURCHASE_ORDER_CREATED               @map("purchase_order.created")
+  PURCHASE_ORDER_SUBMITTED             @map("purchase_order.submitted")
+  PURCHASE_ORDER_APPROVED              @map("purchase_order.approved")
+  PURCHASE_ORDER_ENDED                 @map("purchase_order.ended")
+  GOODS_RECEIVED                       @map("goods.received")
+  SUPPLIER_BILL_RECORDED               @map("supplier_bill.recorded")
+  SUPPLIER_BILL_APPROVED               @map("supplier_bill.approved")
+  SUPPLIER_BILL_PAID                   @map("supplier_bill.paid")
 
   @@map("audit_action")
 }
@@ -573,6 +581,12 @@ model Company {
   storeSaleLines           StoreSaleLine[]
   storeSalePayments        StoreSalePayment[]
   posCashMovements         PosCashMovement[]
+  purchaseOrders           PurchaseOrder[]
+  purchaseOrderLines       PurchaseOrderLine[]
+  goodsReceipts            GoodsReceipt[]
+  goodsReceiptLines        GoodsReceiptLine[]
+  supplierBills            SupplierBill[]
+  supplierBillLines        SupplierBillLine[]
 
   @@index([status])
   @@map("companies")
@@ -965,6 +979,9 @@ model User {
   storeSales           StoreSale[]              @relation("StoreSaleCreator")
   storeSalePayments    StoreSalePayment[]       @relation("StoreSalePaymentCreator")
   posCashMovements     PosCashMovement[]        @relation("PosCashMovementCreator")
+  purchaseOrders       PurchaseOrder[]          @relation("PurchaseOrderCreator")
+  goodsReceipts        GoodsReceipt[]           @relation("GoodsReceiptCreator")
+  supplierBills        SupplierBill[]           @relation("SupplierBillCreator")
 
   @@unique([companyId, email])
   @@index([companyId, status])
@@ -1761,6 +1778,8 @@ model Warehouse {
   stock              ProductStock[]
   movements          StockMovement[]
   restaurantBranches RestaurantBranch[]
+  purchaseOrders     PurchaseOrder[]
+  goodsReceipts      GoodsReceipt[]
 
   @@index([companyId])
   @@map("warehouses")
@@ -1787,16 +1806,20 @@ model Product {
   updatedAt    DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt    DateTime?     @map("deleted_at") @db.Timestamptz(3)
 
-  company        Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  category       ProductCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  supplier       Supplier?        @relation(fields: [supplierId], references: [id], onDelete: Restrict)
-  stock          ProductStock[]
-  movements      StockMovement[]
-  recipeLines    MenuRecipeLine[]
+  company            Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  category           ProductCategory?    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  supplier           Supplier?           @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  stock              ProductStock[]
+  movements          StockMovement[]
+  recipeLines        MenuRecipeLine[]
   /// Supermarket: weighed at the till (any quantity), not counted in whole pieces.
-  soldByWeight   Boolean          @default(false) @map("sold_by_weight")
-  barcodes       ProductBarcode[]
-  storeSaleLines StoreSaleLine[]
+  soldByWeight       Boolean             @default(false) @map("sold_by_weight")
+  barcodes           ProductBarcode[]
+  storeSaleLines     StoreSaleLine[]
+  /// Supermarket: a branch manager may order it for their own branch without approval (bread, milk).
+  orderDirect        Boolean             @default(false) @map("order_direct")
+  purchaseOrderLines PurchaseOrderLine[]
+  goodsReceiptLines  GoodsReceiptLine[]
 
   @@unique([companyId, sku])
   @@index([categoryId])
@@ -1836,8 +1859,10 @@ model Supplier {
   updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt     DateTime?      @map("deleted_at") @db.Timestamptz(3)
 
-  company  Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  products Product[]
+  company        Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  products       Product[]
+  purchaseOrders PurchaseOrder[]
+  bills          SupplierBill[]
 
   @@index([companyId])
   @@map("suppliers")
@@ -2765,6 +2790,8 @@ enum RestaurantRole {
   kitchen
   delivery
   supervisor
+  buyer
+  branch_manager
 
   @@map("restaurant_role")
 }
@@ -3349,4 +3376,190 @@ model PosCashMovement {
 
   @@index([shiftId])
   @@map("pos_cash_movements")
+}
+
+// ===========================================================================
+// 1to1OS Business — Supermarket, phase 2a: buying. A purchase order to a
+// supplier, approved, received into a warehouse (through the stock ledger),
+// and billed — each bill checked against what was ordered and received.
+// ===========================================================================
+
+enum PurchaseOrderStatus {
+  draft
+  submitted
+  approved
+  partially_received
+  received
+  closed
+  cancelled
+
+  @@map("purchase_order_status")
+}
+
+enum SupplierBillStatus {
+  matched
+  needs_review
+  approved
+  paid
+  cancelled
+
+  @@map("supplier_bill_status")
+}
+
+model PurchaseOrder {
+  id           String              @id @db.Uuid
+  companyId    String              @map("company_id") @db.Uuid
+  number       Int
+  supplierId   String              @map("supplier_id") @db.Uuid
+  warehouseId  String              @map("warehouse_id") @db.Uuid
+  status       PurchaseOrderStatus @default(draft)
+  note         String?             @db.VarChar(500)
+  expectedOn   DateTime?           @map("expected_on") @db.Date
+  total        Decimal             @db.Decimal(15, 2)
+  submittedAt  DateTime?           @map("submitted_at") @db.Timestamptz(3)
+  approvedBy   String?             @map("approved_by") @db.Uuid
+  approvedAt   DateTime?           @map("approved_at") @db.Timestamptz(3)
+  /// Approved on submit: a branch manager's order of direct-order goods only.
+  autoApproved Boolean             @default(false) @map("auto_approved")
+  endedAt      DateTime?           @map("ended_at") @db.Timestamptz(3)
+  endedBy      String?             @map("ended_by") @db.Uuid
+  endReason    String?             @map("end_reason") @db.VarChar(300)
+  createdBy    String              @map("created_by") @db.Uuid
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company   Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  supplier  Supplier            @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  warehouse Warehouse           @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  creator   User                @relation("PurchaseOrderCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  lines     PurchaseOrderLine[]
+  receipts  GoodsReceipt[]
+  bills     SupplierBill[]
+
+  @@unique([companyId, number])
+  @@index([companyId, status])
+  @@index([warehouseId])
+  @@index([supplierId])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderLine {
+  id               String  @id @db.Uuid
+  companyId        String  @map("company_id") @db.Uuid
+  orderId          String  @map("order_id") @db.Uuid
+  productId        String  @map("product_id") @db.Uuid
+  quantity         Decimal @db.Decimal(15, 3)
+  unitCost         Decimal @map("unit_cost") @db.Decimal(15, 2)
+  /// Kept in step with the receipts and bills, under the order's row lock.
+  receivedQuantity Decimal @default(0) @map("received_quantity") @db.Decimal(15, 3)
+  damagedQuantity  Decimal @default(0) @map("damaged_quantity") @db.Decimal(15, 3)
+  billedQuantity   Decimal @default(0) @map("billed_quantity") @db.Decimal(15, 3)
+  sortOrder        Int     @default(0) @map("sort_order") @db.SmallInt
+
+  company      Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  order        PurchaseOrder      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product      Product            @relation(fields: [productId], references: [id], onDelete: Restrict)
+  receiptLines GoodsReceiptLine[]
+  billLines    SupplierBillLine[]
+
+  @@unique([orderId, productId])
+  @@map("purchase_order_lines")
+}
+
+model GoodsReceipt {
+  id          String   @id @db.Uuid
+  companyId   String   @map("company_id") @db.Uuid
+  orderId     String   @map("order_id") @db.Uuid
+  warehouseId String   @map("warehouse_id") @db.Uuid
+  note        String?  @db.VarChar(500)
+  clientKey   String   @map("client_key") @db.VarChar(64)
+  receivedBy  String   @map("received_by") @db.Uuid
+  receivedAt  DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  company   Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  order     PurchaseOrder      @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  warehouse Warehouse          @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  receiver  User               @relation("GoodsReceiptCreator", fields: [receivedBy], references: [id], onDelete: Restrict)
+  lines     GoodsReceiptLine[]
+
+  @@unique([companyId, clientKey])
+  @@index([orderId])
+  @@map("goods_receipts")
+}
+
+model GoodsReceiptLine {
+  id          String    @id @db.Uuid
+  companyId   String    @map("company_id") @db.Uuid
+  receiptId   String    @map("receipt_id") @db.Uuid
+  orderLineId String    @map("order_line_id") @db.Uuid
+  productId   String    @map("product_id") @db.Uuid
+  /// Accepted into stock.
+  quantity    Decimal   @db.Decimal(15, 3)
+  /// Arrived damaged: refused, not stocked, not to be paid.
+  damaged     Decimal   @default(0) @db.Decimal(15, 3)
+  unitCost    Decimal   @map("unit_cost") @db.Decimal(15, 2)
+  lotCode     String?   @map("lot_code") @db.VarChar(60)
+  expiryDate  DateTime? @map("expiry_date") @db.Date
+
+  company   Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  receipt   GoodsReceipt      @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  orderLine PurchaseOrderLine @relation(fields: [orderLineId], references: [id], onDelete: Restrict)
+  product   Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([receiptId])
+  @@index([orderLineId])
+  @@index([productId, expiryDate])
+  @@map("goods_receipt_lines")
+}
+
+model SupplierBill {
+  id               String             @id @db.Uuid
+  companyId        String             @map("company_id") @db.Uuid
+  orderId          String             @map("order_id") @db.Uuid
+  supplierId       String             @map("supplier_id") @db.Uuid
+  /// The supplier's own invoice number.
+  reference        String             @db.VarChar(60)
+  billDate         DateTime           @map("bill_date") @db.Date
+  total            Decimal            @db.Decimal(15, 2)
+  status           SupplierBillStatus
+  /// What did not match, line by line, when it was recorded.
+  mismatches       Json               @default("[]")
+  approvedBy       String?            @map("approved_by") @db.Uuid
+  approvedAt       DateTime?          @map("approved_at") @db.Timestamptz(3)
+  approveNote      String?            @map("approve_note") @db.VarChar(300)
+  paidAt           DateTime?          @map("paid_at") @db.Timestamptz(3)
+  paidBy           String?            @map("paid_by") @db.Uuid
+  paymentMethod    String?            @map("payment_method") @db.VarChar(60)
+  paymentReference String?            @map("payment_reference") @db.VarChar(100)
+  createdBy        String             @map("created_by") @db.Uuid
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company  Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  order    PurchaseOrder      @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  supplier Supplier           @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  creator  User               @relation("SupplierBillCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  lines    SupplierBillLine[]
+
+  @@unique([companyId, supplierId, reference])
+  @@index([orderId])
+  @@index([companyId, status])
+  @@map("supplier_bills")
+}
+
+model SupplierBillLine {
+  id          String  @id @db.Uuid
+  companyId   String  @map("company_id") @db.Uuid
+  billId      String  @map("bill_id") @db.Uuid
+  orderLineId String  @map("order_line_id") @db.Uuid
+  quantity    Decimal @db.Decimal(15, 3)
+  unitPrice   Decimal @map("unit_price") @db.Decimal(15, 2)
+  lineTotal   Decimal @map("line_total") @db.Decimal(15, 2)
+
+  company   Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  bill      SupplierBill      @relation(fields: [billId], references: [id], onDelete: Cascade)
+  orderLine PurchaseOrderLine @relation(fields: [orderLineId], references: [id], onDelete: Restrict)
+
+  @@index([billId])
+  @@index([orderLineId])
+  @@map("supplier_bill_lines")
 }

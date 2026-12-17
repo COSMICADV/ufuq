@@ -25,9 +25,17 @@ export function isPosActivity(value: string | null | undefined): value is PosAct
 export const OWNER_ROLES: readonly string[] = ['admin', 'super_admin'];
 
 export const RESTAURANT_ROLES = ['cashier', 'waiter', 'kitchen', 'delivery'] as const;
-export const SUPERMARKET_ROLES = ['cashier', 'supervisor'] as const;
+export const SUPERMARKET_ROLES = ['cashier', 'supervisor', 'branch_manager', 'buyer'] as const;
 /** Every role a team member can hold, in either kind of business. */
-export const STAFF_ROLES = ['cashier', 'waiter', 'kitchen', 'delivery', 'supervisor'] as const;
+export const STAFF_ROLES = [
+  'cashier',
+  'waiter',
+  'kitchen',
+  'delivery',
+  'supervisor',
+  'branch_manager',
+  'buyer',
+] as const;
 export type RestaurantRoleKey = (typeof STAFF_ROLES)[number];
 
 /** The roles the owner may give in this kind of business. */
@@ -97,8 +105,10 @@ export const ROLE_ACTIONS: Readonly<Record<RestaurantRoleKey, readonly Restauran
   kitchen: ['kitchen.view', 'kitchen.update'],
   // Phase R2 adds the delivery dashboard; until then a delivery employee only signs in.
   delivery: [],
-  // A supermarket role: it holds no restaurant action (see the supermarket module).
+  // Supermarket roles: they hold no restaurant action (see the supermarket module).
   supervisor: [],
+  branch_manager: [],
+  buyer: [],
 };
 
 export function roleAllows(role: RestaurantRoleKey, action: RestaurantAction): boolean {

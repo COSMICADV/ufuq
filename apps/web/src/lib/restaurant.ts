@@ -14,7 +14,7 @@ import { apiUrl, fetchOne, uploadForm } from './api-client';
 export const RESTAURANT_ROLES = ['cashier', 'waiter', 'kitchen', 'delivery'] as const;
 export type RestaurantRole = (typeof RESTAURANT_ROLES)[number];
 /** A team member's role in either kind of business: a supermarket adds supervisors. */
-export type StaffRole = RestaurantRole | 'supervisor';
+export type StaffRole = RestaurantRole | 'supervisor' | 'branch_manager' | 'buyer';
 
 export type OrderType = 'dine_in' | 'takeaway' | 'delivery';
 export type OrderStatus =

@@ -216,6 +216,12 @@ const SUPERMARKET_NAV = [
     (me: SupermarketMe) => me.actions.includes('sales.view_own'),
   ],
   [
+    'purchasing',
+    'buying',
+    'M3 6h2l2 10h11l2-7H6M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2M17 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
+    (me: SupermarketMe) => me.actions.includes('buy.view'),
+  ],
+  [
     'store-day',
     'day',
     'M4 5h16v15H4ZM4 10h16M9 3v4M15 3v4',

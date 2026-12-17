@@ -90,6 +90,7 @@ export const INDUSTRY_SECTIONS = [
   'till',
   'sales',
   'store-day',
+  'purchasing',
   'warehouse',
   'inventory',
   'queue',

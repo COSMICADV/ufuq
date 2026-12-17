@@ -23,6 +23,7 @@ const rice: CatalogueProduct = {
   unit: 'piece',
   price: '45.00',
   sold_by_weight: false,
+  order_direct: false,
   barcodes: [
     { code: '6221000000011', pack_quantity: '1' },
     { code: '6221000000028', pack_quantity: '6' },
@@ -36,6 +37,7 @@ const tomato: CatalogueProduct = {
   unit: 'kg',
   price: '12.50',
   sold_by_weight: true,
+  order_direct: true,
   barcodes: [],
 };
 

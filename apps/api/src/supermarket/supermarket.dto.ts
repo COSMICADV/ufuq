@@ -81,6 +81,11 @@ export class UpdateProductDto {
   @IsBoolean()
   sold_by_weight?: boolean;
 
+  /** A branch manager may order it for their own branch without approval. */
+  @IsOptional()
+  @IsBoolean()
+  order_direct?: boolean;
+
   /** Replaces every barcode of the product. */
   @IsOptional()
   @IsArray()
