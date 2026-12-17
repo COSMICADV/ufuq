@@ -23,6 +23,8 @@ import { publicPath } from '../lib/public-content';
 import { personalBase } from '../lib/personal';
 import { loadMedicalMe } from '../lib/medical';
 import { loadRestaurantMe } from '../lib/restaurant';
+import { loadSupermarketMe } from '../lib/supermarket';
+import type { SupermarketMe } from '../lib/supermarket';
 import type { RestaurantMe } from '../lib/restaurant';
 import { displayName } from '../lib/brand';
 import { useIdentity, useLogoUrl } from './brand/use-identity';
@@ -189,6 +191,38 @@ const RESTAURANT_NAV = [
   ],
 ] as const;
 
+/**
+ * Supermarket sections — shown only to a company whose activity is
+ * Supermarket (GET /supermarket/me), each to whoever may open it.
+ * [path, catalogue key (`supermarket.nav.*`), icon, who sees it].
+ */
+const SUPERMARKET_NAV = [
+  [
+    'supermarket',
+    'setup',
+    'M3 9h18l-2-5H5ZM4 9v11h16V9M9 20v-6h6v6',
+    (me: SupermarketMe) => me.owner,
+  ],
+  [
+    'till',
+    'till',
+    'M3 4h18v12H3ZM8 20h8M12 16v4M7 8h4M7 12h10',
+    (me: SupermarketMe) => me.actions.includes('sell'),
+  ],
+  [
+    'sales',
+    'sales',
+    'M7 3h10v18l-2-1.5L12 21l-3-1.5L7 21ZM10 8h4M10 12h4M10 16h2',
+    (me: SupermarketMe) => me.actions.includes('sales.view_own'),
+  ],
+  [
+    'store-day',
+    'day',
+    'M4 5h16v15H4ZM4 10h16M9 3v4M15 3v4',
+    (me: SupermarketMe) => me.actions.includes('sales.view_branch'),
+  ],
+] as const;
+
 /** The catalogue key (`shell.nav.*`) of each section's label. */
 function navKey(path: string, surface: 'admin' | 'app'): string {
   if (path === '') return surface === 'app' ? 'home' : 'overview';
@@ -260,6 +294,7 @@ export function ProductShell({
   const router = useRouter();
   const [medical, setMedical] = useState<MedicalMe | null>(null);
   const [restaurant, setRestaurant] = useState<RestaurantMe | null>(null);
+  const [supermarket, setSupermarket] = useState<SupermarketMe | null>(null);
   const companyUser = ready !== null && ready.roleKey !== 'personal';
   useEffect(() => {
     if (!companyUser) return;
@@ -269,6 +304,9 @@ export function ProductShell({
     });
     loadRestaurantMe(locale, controller.signal).then(setRestaurant, () => {
       // No restaurant section is a safe answer to any failure.
+    });
+    loadSupermarketMe(locale, controller.signal).then(setSupermarket, () => {
+      // No supermarket section is a safe answer to any failure.
     });
     return () => {
       controller.abort();
@@ -382,6 +420,20 @@ export function ProductShell({
         );
       })
     : [];
+  const supermarketLinks = supermarket?.enabled
+    ? SUPERMARKET_NAV.filter(
+        ([path, , , show]) => sectionAllowed(billing, path) && show(supermarket),
+      ).map(([path, key, icon]) => {
+        const href = `${base}/${path}`;
+        const current = pathname === href || pathname.startsWith(`${href}/`);
+        return (
+          <Link key={path} href={href} onClick={close} aria-current={current ? 'page' : undefined}>
+            <NavIcon path={icon} />
+            <span>{t(`supermarket.nav.${key}`)}</span>
+          </Link>
+        );
+      })
+    : [];
   const salary =
     surface === 'app' &&
     ready?.employeeId &&
@@ -416,6 +468,7 @@ export function ProductShell({
         <nav className="product-nav" aria-label={t('shell.main_nav')}>
           {links.slice(0, 1)}
           {restaurantLinks}
+          {supermarketLinks}
           {medicalLinks}
           {links.slice(1)}
           {salary}
@@ -475,6 +528,7 @@ export function ProductShell({
           <nav className="product-nav" aria-label={t('shell.all_sections')}>
             {links.slice(0, 1)}
             {restaurantLinks}
+            {supermarketLinks}
             {medicalLinks}
             {links.slice(1)}
             {salary}

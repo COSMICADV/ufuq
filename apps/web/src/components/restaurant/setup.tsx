@@ -1113,7 +1113,8 @@ function StaffDialog({
   const r = member.restaurant;
   const [values, setValues] = useState<ShiftValues>({
     branchId: r?.branch.id ?? me.branches[0]?.id ?? '',
-    role: r?.role ?? 'cashier',
+    // A supervisor is a supermarket role; a restaurant never holds one.
+    role: r && r.role !== 'supervisor' ? r.role : 'cashier',
     jobTitle: r?.job_title ?? '',
     days: [...(r?.working_days ?? [6, 7, 1, 2, 3])],
     start: r?.shift_start ?? '',

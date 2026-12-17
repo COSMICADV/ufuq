@@ -30,7 +30,7 @@ import { DecimalString, IsAmount } from '../payroll/dto/payroll.dto.js';
 import { RECIPE_LINES_MAX } from './recipe-rules.js';
 import { PAYMENT_KINDS, REASON_KINDS } from './payment-rules.js';
 import type { PaymentKind, ReasonKind } from './payment-rules.js';
-import { ORDER_STATUSES, ORDER_TYPES, RESTAURANT_ROLES, TIME_PATTERN } from './restaurant-rules.js';
+import { ORDER_STATUSES, ORDER_TYPES, STAFF_ROLES, TIME_PATTERN } from './restaurant-rules.js';
 import type { OrderStatus, OrderType, RestaurantRoleKey } from './restaurant-rules.js';
 
 const RATE_MAX = '100.00';
@@ -120,7 +120,8 @@ export class UpdateStaffDto {
   @IsUUID()
   branch_id!: string;
 
-  @IsIn(RESTAURANT_ROLES)
+  /** Which of these the business may give is checked by the service. */
+  @IsIn(STAFF_ROLES)
   role!: RestaurantRoleKey;
 
   @OptionalText(80)

@@ -8,11 +8,32 @@ import { Decimal } from '@ufuq/money';
 
 export const RESTAURANT_ACTIVITY = 'food';
 
+/**
+ * Supermarkets share the restaurant's sales base — branches, the team,
+ * payment methods, reasons and cashier shifts — and sell from the till
+ * (the supermarket module) instead of the restaurant's order flow.
+ */
+export const SUPERMARKET_ACTIVITY = 'supermarket';
+export const POS_ACTIVITIES = [RESTAURANT_ACTIVITY, SUPERMARKET_ACTIVITY] as const;
+export type PosActivity = (typeof POS_ACTIVITIES)[number];
+
+export function isPosActivity(value: string | null | undefined): value is PosActivity {
+  return (POS_ACTIVITIES as readonly string[]).includes(value ?? '');
+}
+
 /** The company roles that act as the restaurant owner. */
 export const OWNER_ROLES: readonly string[] = ['admin', 'super_admin'];
 
 export const RESTAURANT_ROLES = ['cashier', 'waiter', 'kitchen', 'delivery'] as const;
-export type RestaurantRoleKey = (typeof RESTAURANT_ROLES)[number];
+export const SUPERMARKET_ROLES = ['cashier', 'supervisor'] as const;
+/** Every role a team member can hold, in either kind of business. */
+export const STAFF_ROLES = ['cashier', 'waiter', 'kitchen', 'delivery', 'supervisor'] as const;
+export type RestaurantRoleKey = (typeof STAFF_ROLES)[number];
+
+/** The roles the owner may give in this kind of business. */
+export function rolesFor(activity: PosActivity): readonly RestaurantRoleKey[] {
+  return activity === SUPERMARKET_ACTIVITY ? SUPERMARKET_ROLES : RESTAURANT_ROLES;
+}
 
 export const ORDER_TYPES = ['dine_in', 'takeaway', 'delivery'] as const;
 export type OrderType = (typeof ORDER_TYPES)[number];
@@ -76,6 +97,8 @@ export const ROLE_ACTIONS: Readonly<Record<RestaurantRoleKey, readonly Restauran
   kitchen: ['kitchen.view', 'kitchen.update'],
   // Phase R2 adds the delivery dashboard; until then a delivery employee only signs in.
   delivery: [],
+  // A supermarket role: it holds no restaurant action (see the supermarket module).
+  supervisor: [],
 };
 
 export function roleAllows(role: RestaurantRoleKey, action: RestaurantAction): boolean {
