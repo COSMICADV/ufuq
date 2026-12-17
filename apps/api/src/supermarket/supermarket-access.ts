@@ -15,7 +15,11 @@ import { resolveBranch, resolvePosAccess } from '../restaurant/restaurant-access
 import type { RestaurantAccess } from '../restaurant/restaurant-access.js';
 import { SUPERMARKET_ACTIVITY } from '../restaurant/restaurant-rules.js';
 
-import { SUPERMARKET_ACTIONS, supermarketRoleAllows } from './supermarket-rules.js';
+import {
+  isSupermarketRole,
+  SUPERMARKET_ACTIONS,
+  supermarketRoleAllows,
+} from './supermarket-rules.js';
 import type { SupermarketAction, SupermarketRole } from './supermarket-rules.js';
 
 export interface SupermarketAccess {
@@ -33,7 +37,7 @@ export async function resolveSupermarket(
 ): Promise<SupermarketAccess> {
   const base = await resolvePosAccess(tx, ctx);
   const enabled = base.activity === SUPERMARKET_ACTIVITY;
-  const role = base.role === 'cashier' || base.role === 'supervisor' ? base.role : null;
+  const role = isSupermarketRole(base.role) ? base.role : null;
   return {
     enabled,
     owner: enabled && base.owner,

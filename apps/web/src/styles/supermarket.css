@@ -548,3 +548,103 @@ button.store-qty {
     margin: 4mm;
   }
 }
+
+/* --- Buying (phase 2a) ------------------------------------------------------- */
+
+.store-order-line {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(90px, 1fr) minmax(90px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.store-arrival {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+.store-arrival legend {
+  padding-inline: 6px;
+  font-weight: 600;
+}
+.store-table-wrap {
+  overflow-x: auto;
+}
+.store-table {
+  /* Not the app's data-table minimum: this table sits inside a dialog. */
+  min-inline-size: 0;
+  inline-size: 100%;
+  border-collapse: collapse;
+  background: none;
+  font-size: var(--font-body-sm);
+}
+.store-table th,
+.store-table td {
+  padding: 8px;
+  text-align: start;
+  border-block-end: 1px solid var(--border-subtle);
+}
+.store-table th {
+  position: static;
+}
+.store-table td.store-num {
+  text-align: end;
+}
+@media (max-width: 640px) {
+  .store-order-line {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* --- Buying (phase 2a) ------------------------------------------------------- */
+
+.store-order-line {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(90px, 1fr) minmax(90px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.store-arrival {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+.store-arrival legend {
+  padding-inline: 6px;
+  font-weight: 600;
+}
+.store-table-wrap {
+  overflow-x: auto;
+}
+.store-table {
+  /* Not the app's data-table minimum: this table sits inside a dialog. */
+  min-inline-size: 0;
+  inline-size: 100%;
+  border-collapse: collapse;
+  background: none;
+  font-size: var(--font-body-sm);
+}
+.store-table th,
+.store-table td {
+  padding: 8px;
+  text-align: start;
+  border-block-end: 1px solid var(--border-subtle);
+}
+.store-table th {
+  position: static;
+}
+.store-table td.store-num {
+  text-align: end;
+}
+@media (max-width: 640px) {
+  .store-order-line {
+    grid-template-columns: 1fr 1fr;
+  }
+}

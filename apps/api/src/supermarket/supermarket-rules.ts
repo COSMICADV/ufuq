@@ -39,28 +39,52 @@ export const SUPERMARKET_ACTIONS = [
   'void',
   'return',
   'cash.move',
+  // Phase 2a: buying.
+  /** See purchase orders (a branch role: its own branch's warehouse only). */
+  'buy.view',
+  /** Draft and submit purchase orders. */
+  'buy.create',
+  /** Approve purchase orders, and approve and pay supplier bills. */
+  'buy.approve',
+  /** Receive a delivery against an approved order. */
+  'receive',
 ] as const;
 export type SupermarketAction = (typeof SUPERMARKET_ACTIONS)[number];
 
-export type SupermarketRole = 'cashier' | 'supervisor';
+export type SupermarketRole = 'cashier' | 'supervisor' | 'branch_manager' | 'buyer';
+
+const SUPERVISOR: readonly SupermarketAction[] = [
+  'sell',
+  'sales.view_own',
+  'sales.view_branch',
+  'approve',
+  'void',
+  'return',
+  'cash.move',
+  'buy.view',
+  'receive',
+];
 
 export const SUPERMARKET_ROLE_ACTIONS: Readonly<
   Record<SupermarketRole, readonly SupermarketAction[]>
 > = {
   cashier: ['sell', 'sales.view_own', 'cash.move'],
-  supervisor: [
-    'sell',
-    'sales.view_own',
-    'sales.view_branch',
-    'approve',
-    'void',
-    'return',
-    'cash.move',
-  ],
+  supervisor: SUPERVISOR,
+  // A supervisor who also orders for their own branch.
+  branch_manager: [...SUPERVISOR, 'buy.create'],
+  // Head-office buying, for every warehouse; no till.
+  buyer: ['buy.view', 'buy.create', 'buy.approve', 'receive'],
 };
 
+/** The roles that work for one branch only (a buyer works for all of them). */
+export const BRANCH_ROLES: readonly SupermarketRole[] = ['cashier', 'supervisor', 'branch_manager'];
+
+export function isSupermarketRole(role: string | null): role is SupermarketRole {
+  return role !== null && role in SUPERMARKET_ROLE_ACTIONS;
+}
+
 export function supermarketRoleAllows(role: string | null, action: SupermarketAction): boolean {
-  if (role !== 'cashier' && role !== 'supervisor') return false;
+  if (!isSupermarketRole(role)) return false;
   return SUPERMARKET_ROLE_ACTIONS[role].includes(action);
 }
 

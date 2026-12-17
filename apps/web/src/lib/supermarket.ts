@@ -14,7 +14,7 @@ import type { Locale } from '@ufuq/i18n';
 import { ApiError, fetchOne } from './api-client';
 import type { PaymentKind } from './restaurant';
 
-export type SupermarketRole = 'cashier' | 'supervisor';
+export type SupermarketRole = 'cashier' | 'supervisor' | 'branch_manager' | 'buyer';
 export type SupermarketAction =
   | 'sell'
   | 'sales.view_own'
@@ -22,7 +22,11 @@ export type SupermarketAction =
   | 'approve'
   | 'void'
   | 'return'
-  | 'cash.move';
+  | 'cash.move'
+  | 'buy.view'
+  | 'buy.create'
+  | 'buy.approve'
+  | 'receive';
 
 export interface TillBranch {
   readonly id: string;
@@ -68,6 +72,7 @@ export interface CatalogueProduct {
   readonly unit: string;
   readonly price: string;
   readonly sold_by_weight: boolean;
+  readonly order_direct: boolean;
   readonly barcodes: readonly { readonly code: string; readonly pack_quantity: string }[];
 }
 
@@ -225,6 +230,7 @@ export function saveStoreProduct(
   id: string,
   body: {
     readonly sold_by_weight?: boolean;
+    readonly order_direct?: boolean;
     readonly barcodes?: readonly { readonly code: string; readonly pack_quantity: string }[];
   },
 ): Promise<CatalogueProduct> {

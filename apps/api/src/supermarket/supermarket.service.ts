@@ -135,6 +135,7 @@ export interface CatalogueProduct {
   readonly unit: string;
   readonly price: string;
   readonly sold_by_weight: boolean;
+  readonly order_direct: boolean;
   readonly barcodes: readonly { readonly code: string; readonly pack_quantity: string }[];
 }
 
@@ -456,7 +457,7 @@ export class SupermarketService extends TenantScopedService {
   ): Promise<SupermarketMePayload['approvers']> {
     const supervisors = await tx.restaurantStaff.findMany({
       where: {
-        role: 'supervisor',
+        role: { in: ['supervisor', 'branch_manager'] },
         active: true,
         ...(branchId ? { branchId } : {}),
         employee: { status: 'active', deletedAt: null, userId: { not: null } },
@@ -571,7 +572,7 @@ export class SupermarketService extends TenantScopedService {
     const staff = await tx.restaurantStaff.findFirst({
       where: {
         employeeId: user.employee.id,
-        role: 'supervisor',
+        role: { in: ['supervisor', 'branch_manager'] },
         active: true,
         branchId,
         employee: { status: 'active', deletedAt: null },
@@ -614,6 +615,7 @@ export class SupermarketService extends TenantScopedService {
         unit: true,
         sellingPrice: true,
         soldByWeight: true,
+        orderDirect: true,
         barcodes: { select: { code: true, packQuantity: true }, orderBy: { createdAt: 'asc' } },
       },
     });
@@ -625,6 +627,7 @@ export class SupermarketService extends TenantScopedService {
       unit: r.unit,
       price: money(r.sellingPrice).toString(),
       sold_by_weight: r.soldByWeight,
+      order_direct: r.orderDirect,
       barcodes: r.barcodes.map((b) => ({
         code: b.code,
         pack_quantity: quantity(b.packQuantity).toString(),
@@ -643,7 +646,12 @@ export class SupermarketService extends TenantScopedService {
         requireOwner(await resolveSupermarket(tx, ctx));
         const product = await tx.product.findFirst({
           where: { id, deletedAt: null },
-          select: { id: true, soldByWeight: true, barcodes: { select: { code: true } } },
+          select: {
+            id: true,
+            soldByWeight: true,
+            orderDirect: true,
+            barcodes: { select: { code: true } },
+          },
         });
         if (!product) throw notFound();
         if (dto.barcodes) {
@@ -678,8 +686,14 @@ export class SupermarketService extends TenantScopedService {
             })),
           });
         }
-        if (dto.sold_by_weight !== undefined) {
-          await tx.product.update({ where: { id }, data: { soldByWeight: dto.sold_by_weight } });
+        if (dto.sold_by_weight !== undefined || dto.order_direct !== undefined) {
+          await tx.product.update({
+            where: { id },
+            data: {
+              ...(dto.sold_by_weight !== undefined ? { soldByWeight: dto.sold_by_weight } : {}),
+              ...(dto.order_direct !== undefined ? { orderDirect: dto.order_direct } : {}),
+            },
+          });
         }
         await this.audit.record(tx, {
           companyId: ctx.companyId,
@@ -689,10 +703,12 @@ export class SupermarketService extends TenantScopedService {
           entityId: id,
           oldValues: {
             sold_by_weight: product.soldByWeight,
+            order_direct: product.orderDirect,
             barcodes: product.barcodes.map((b) => b.code),
           },
           newValues: {
             ...(dto.sold_by_weight !== undefined ? { sold_by_weight: dto.sold_by_weight } : {}),
+            ...(dto.order_direct !== undefined ? { order_direct: dto.order_direct } : {}),
             ...(dto.barcodes ? { barcodes: dto.barcodes.map((b) => b.code) } : {}),
           },
           ipAddress: origin.ipAddress,
