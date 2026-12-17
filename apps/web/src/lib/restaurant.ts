@@ -13,6 +13,8 @@ import { apiUrl, fetchOne, uploadForm } from './api-client';
 
 export const RESTAURANT_ROLES = ['cashier', 'waiter', 'kitchen', 'delivery'] as const;
 export type RestaurantRole = (typeof RESTAURANT_ROLES)[number];
+/** A team member's role in either kind of business: a supermarket adds supervisors. */
+export type StaffRole = RestaurantRole | 'supervisor';
 
 export type OrderType = 'dine_in' | 'takeaway' | 'delivery';
 export type OrderStatus =
@@ -86,7 +88,7 @@ export interface StaffMember {
   readonly has_login: boolean;
   readonly restaurant: {
     readonly branch: BranchRef;
-    readonly role: RestaurantRole;
+    readonly role: StaffRole;
     readonly job_title: string | null;
     readonly working_days: readonly number[];
     readonly shift_start: string | null;
@@ -290,7 +292,7 @@ export function loadStaff(locale: Locale, signal?: AbortSignal): Promise<StaffMe
 
 export interface StaffInput {
   readonly branch_id: string;
-  readonly role: RestaurantRole;
+  readonly role: StaffRole;
   readonly job_title: string | null;
   readonly working_days: readonly number[];
   readonly shift_start: string | null;

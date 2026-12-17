@@ -80,7 +80,17 @@ export type FieldIssue =
   | 'decreasing'
   | 'exceeds_next'
   | 'unusual'
-  | 'reset_not_latest';
+  | 'reset_not_latest'
+  // 1to1OS Business — Supermarket till: a PIN locked after failed tries, a
+  // repeated barcode, a branch with no warehouse to sell from, a fraction of
+  // a piece, and payments that do not make the total.
+  | 'locked'
+  | 'duplicate'
+  | 'warehouse_required'
+  | 'whole'
+  | 'not_equal'
+  | 'not_cash'
+  | 'too_small';
 
 @Injectable()
 export abstract class TenantScopedService {

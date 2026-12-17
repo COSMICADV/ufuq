@@ -26,6 +26,7 @@ import {
   requireAction,
   requireOwner,
   resolveAccess,
+  resolvePosAccess,
   resolveBranch,
 } from './restaurant-access.js';
 import type { RestaurantAccess } from './restaurant-access.js';
@@ -36,7 +37,7 @@ import type {
   UpdateStaffDto,
   UpdateTableDto,
 } from './restaurant.dto.js';
-import { money, RESTAURANT_ROLES, shiftMinutes } from './restaurant-rules.js';
+import { money, rolesFor, shiftMinutes } from './restaurant-rules.js';
 import type { RestaurantAction, RestaurantRoleKey } from './restaurant-rules.js';
 
 export interface BranchRef {
@@ -190,7 +191,7 @@ export class RestaurantSetupService extends TenantScopedService {
 
   branches(ctx: AuthContext): Promise<BranchPayload[]> {
     return this.tenant(ctx, async (tx) => {
-      requireOwner(await resolveAccess(tx, ctx));
+      requireOwner(await resolvePosAccess(tx, ctx), true);
       const rows = await tx.restaurantBranch.findMany({
         orderBy: [{ archivedAt: { sort: 'asc', nulls: 'first' } }, { name: 'asc' }],
         include: { _count: { select: { staff: true, tables: { where: { archivedAt: null } } } } },
@@ -216,7 +217,7 @@ export class RestaurantSetupService extends TenantScopedService {
     origin: RequestOrigin,
   ): Promise<BranchPayload[]> {
     await this.tenant(ctx, async (tx) => {
-      requireOwner(await resolveAccess(tx, ctx));
+      requireOwner(await resolvePosAccess(tx, ctx), true);
       await this.uniqueBranchName(tx, dto.name, null);
       const id = generateId();
       await tx.restaurantBranch.create({
@@ -252,7 +253,7 @@ export class RestaurantSetupService extends TenantScopedService {
     origin: RequestOrigin,
   ): Promise<BranchPayload[]> {
     await this.tenant(ctx, async (tx) => {
-      requireOwner(await resolveAccess(tx, ctx));
+      requireOwner(await resolvePosAccess(tx, ctx), true);
       const before = await tx.restaurantBranch.findFirst({ where: { id } });
       if (!before) throw notFound();
       if (dto.name !== undefined) await this.uniqueBranchName(tx, dto.name, id);
@@ -323,7 +324,7 @@ export class RestaurantSetupService extends TenantScopedService {
 
   staff(ctx: AuthContext): Promise<StaffPayload[]> {
     return this.tenant(ctx, async (tx) => {
-      requireOwner(await resolveAccess(tx, ctx));
+      requireOwner(await resolvePosAccess(tx, ctx), true);
       const rows = await tx.employee.findMany({
         where: { deletedAt: null, status: { not: 'terminated' } },
         orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
@@ -379,7 +380,8 @@ export class RestaurantSetupService extends TenantScopedService {
     origin: RequestOrigin,
   ): Promise<StaffPayload[]> {
     await this.tenant(ctx, async (tx) => {
-      requireOwner(await resolveAccess(tx, ctx));
+      const access = await resolvePosAccess(tx, ctx);
+      requireOwner(access, true);
       const employee = await tx.employee.findFirst({
         where: { id: employeeId, deletedAt: null },
         select: {
@@ -398,7 +400,7 @@ export class RestaurantSetupService extends TenantScopedService {
         select: { id: true },
       });
       if (!branch) throw fieldError({ branch_id: ['not_found'] });
-      if (!(RESTAURANT_ROLES as readonly string[]).includes(dto.role))
+      if (access.activity === null || !rolesFor(access.activity).includes(dto.role))
         throw fieldError({ role: ['invalid'] });
       const days = [...new Set(dto.working_days)].sort((a, b) => a - b);
       const data = {
@@ -452,7 +454,7 @@ export class RestaurantSetupService extends TenantScopedService {
     origin: RequestOrigin,
   ): Promise<StaffPayload[]> {
     await this.tenant(ctx, async (tx) => {
-      requireOwner(await resolveAccess(tx, ctx));
+      requireOwner(await resolvePosAccess(tx, ctx), true);
       const before = await tx.restaurantStaff.findUnique({ where: { employeeId } });
       if (!before) throw notFound();
       await tx.restaurantTable.updateMany({

@@ -34,6 +34,7 @@ import { PersonalFinanceModule } from './personal-finance/finance.module.js';
 import { PersonalCarModule } from './personal-car/car.module.js';
 import { MedicalModule } from './medical/medical.module.js';
 import { RestaurantModule } from './restaurant/restaurant.module.js';
+import { SupermarketModule } from './supermarket/supermarket.module.js';
 import { IdentityModule } from './business-identity/identity.module.js';
 import { BillingModule } from './billing/billing.module.js';
 import { SubscriptionGuard } from './billing/subscription.guard.js';
@@ -122,6 +123,7 @@ export class AppModule {
         IdentityModule,
         BillingModule.register({ scheduler: options.backgroundJobs }),
         RestaurantModule,
+        SupermarketModule,
       ],
       providers: [
         { provide: APP_ENV, useValue: env },

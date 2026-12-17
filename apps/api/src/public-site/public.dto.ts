@@ -26,6 +26,7 @@ const singleLine = /^[^\x00-\x1f\x7f<>]+$/u;
 export const BUSINESS_ACTIVITIES = [
   'medical',
   'food',
+  'supermarket',
   'clothing',
   'perfume',
   'fitness',

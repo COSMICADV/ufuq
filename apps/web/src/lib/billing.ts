@@ -86,6 +86,10 @@ export interface BillingSummary {
 
 /** The plan feature each workspace section needs (mirrors the API's own check). */
 export const INDUSTRY_SECTIONS = [
+  'supermarket',
+  'till',
+  'sales',
+  'store-day',
   'warehouse',
   'inventory',
   'queue',

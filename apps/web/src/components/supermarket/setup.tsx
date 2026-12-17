@@ -1,0 +1,874 @@
+'use client';
+
+import { createTranslator } from '@ufuq/i18n';
+import type { Locale, Translator } from '@ufuq/i18n';
+import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
+
+import { fetchMany } from '../../lib/api-client';
+import {
+  loadBranches,
+  loadPaymentMethods,
+  loadReasons,
+  loadStaff,
+  removeStaff,
+  saveBranch,
+  savePaymentMethod,
+  saveReason,
+  saveStaff,
+} from '../../lib/restaurant';
+import type { Branch, PaymentKind, StaffMember, StaffRole } from '../../lib/restaurant';
+import { loadStoreProducts, saveStoreProduct } from '../../lib/supermarket';
+import type { CatalogueProduct, SupermarketMe } from '../../lib/supermarket';
+import type { Warehouse } from '../../lib/warehouse';
+import {
+  Badge,
+  Button,
+  DataTable,
+  EmptyState,
+  Field,
+  Input,
+  Modal,
+  Select,
+  Toggle,
+} from '../design-system';
+import { Cell, ErrorState, LoadingState } from '../settings/screen-states';
+import { useResource } from '../settings/use-resource';
+
+import { moneyText, problemText, productName, storeBase, StoreGate } from './supermarket-parts';
+import type { Surface } from './supermarket-parts';
+import { PinDialog } from './till';
+
+const TABS = ['branches', 'team', 'payments', 'products'] as const;
+type Tab = (typeof TABS)[number];
+
+/** `/admin/supermarket` — the owner sets the supermarket up: branches, team, payments, barcodes. */
+export function SupermarketSetup({
+  locale,
+  surface,
+}: {
+  readonly locale: Locale;
+  readonly surface: Surface;
+}): React.JSX.Element {
+  const t = createTranslator(locale);
+  return (
+    <StoreGate
+      locale={locale}
+      title={t('supermarket.setup.title')}
+      description={t('supermarket.setup.help')}
+      need="owner"
+    >
+      {(me, reloadMe) => <Setup me={me} locale={locale} surface={surface} reloadMe={reloadMe} />}
+    </StoreGate>
+  );
+}
+
+function Setup({
+  me,
+  locale,
+  surface,
+  reloadMe,
+}: {
+  readonly me: SupermarketMe;
+  readonly locale: Locale;
+  readonly surface: Surface;
+  readonly reloadMe: () => void;
+}): React.JSX.Element {
+  const t = createTranslator(locale);
+  const [tab, setTab] = useState<Tab>('branches');
+  const [pin, setPin] = useState(false);
+  const base = storeBase(locale, surface);
+  const steps = [
+    { done: me.branches.length > 0, label: t('supermarket.setup.step_branch') },
+    {
+      done: me.branches.length > 0 && me.branches.every((b) => b.warehouse_id),
+      label: t('supermarket.setup.step_warehouse'),
+    },
+    {
+      done: me.approvers.some((a) => a.branch_id !== null),
+      label: t('supermarket.setup.step_team'),
+    },
+    { done: me.has_pin, label: t('supermarket.setup.step_pin') },
+  ];
+  return (
+    <>
+      <section className="store-card">
+        <h2>{t('supermarket.setup.checklist')}</h2>
+        <ol className="store-steps">
+          {steps.map((s) => (
+            <li key={s.label} data-done={s.done}>
+              <span aria-hidden="true">{s.done ? '✓' : '•'}</span>
+              {s.label}
+            </li>
+          ))}
+        </ol>
+        <div className="store-row">
+          <Link className="button button--primary button--md" href={`${base}/till`}>
+            <span>{t('supermarket.setup.open_till')}</span>
+          </Link>
+          <Link className="button button--secondary button--md" href={`${base}/store-day`}>
+            <span>{t('supermarket.nav.day')}</span>
+          </Link>
+          <Link className="button button--secondary button--md" href={`${base}/inventory`}>
+            <span>{t('supermarket.setup.add_products')}</span>
+          </Link>
+          <Button variant="secondary" onClick={() => setPin(true)}>
+            {me.has_pin ? t('supermarket.pin.change') : t('supermarket.pin.set')}
+          </Button>
+        </div>
+      </section>
+      <div className="store-tabs" role="tablist" aria-label={t('supermarket.setup.title')}>
+        {TABS.map((key) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => setTab(key)}
+          >
+            {t(`supermarket.setup.tab_${key}`)}
+          </button>
+        ))}
+      </div>
+      {tab === 'branches' ? <Branches t={t} locale={locale} onChange={reloadMe} /> : null}
+      {tab === 'team' ? <Team t={t} locale={locale} onChange={reloadMe} /> : null}
+      {tab === 'payments' ? <Payments t={t} locale={locale} onChange={reloadMe} /> : null}
+      {tab === 'products' ? <Products t={t} me={me} locale={locale} /> : null}
+      {pin ? (
+        <PinDialog
+          t={t}
+          locale={locale}
+          onClose={() => setPin(false)}
+          onDone={() => {
+            setPin(false);
+            reloadMe();
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Branches, each with the warehouse its tills sell from
+// ---------------------------------------------------------------------------
+
+function useWarehouses(locale: Locale): Warehouse[] {
+  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchMany<Warehouse>('/warehouses', {
+      locale,
+      signal: controller.signal,
+      query: { per_page: '100' },
+    }).then(
+      (result) => setWarehouses(result.items.filter((w) => w.is_active)),
+      () => undefined,
+    );
+    return () => controller.abort();
+  }, [locale]);
+  return warehouses;
+}
+
+function Branches({
+  t,
+  locale,
+  onChange,
+}: {
+  readonly t: Translator;
+  readonly locale: Locale;
+  readonly onChange: () => void;
+}): React.JSX.Element {
+  const load = useCallback((signal: AbortSignal) => loadBranches(locale, signal), [locale]);
+  const branches = useResource(load);
+  const warehouses = useWarehouses(locale);
+  const [editing, setEditing] = useState<Branch | 'new' | null>(null);
+  const name = (id: string | null): string => {
+    const w = warehouses.find((x) => x.id === id);
+    return w ? (locale === 'ar' ? w.name_ar : w.name_en) : '';
+  };
+  if (branches.state.status === 'loading') return <LoadingState t={t} rows={4} />;
+  if (branches.state.status === 'error')
+    return <ErrorState t={t} error={branches.state.error} onRetry={branches.reload} />;
+  const list = branches.state.value;
+  return (
+    <section className="store-card">
+      <div className="store-row store-row--between">
+        <p className="store-muted">{t('supermarket.branches.help')}</p>
+        <Button onClick={() => setEditing('new')}>{t('supermarket.branches.add')}</Button>
+      </div>
+      {list.length === 0 ? (
+        <EmptyState
+          title={t('supermarket.branches.none')}
+          description={t('supermarket.branches.none_help')}
+          action={null}
+        />
+      ) : (
+        <DataTable
+          headers={[
+            t('supermarket.branches.name'),
+            t('supermarket.branches.tax'),
+            t('supermarket.branches.warehouse'),
+            '',
+          ]}
+          rows={list.map((b) => [
+            <Cell key="n" label={t('supermarket.branches.name')}>
+              {b.name}{' '}
+              {b.archived ? <Badge tone="cancelled">{t('supermarket.archived')}</Badge> : null}
+            </Cell>,
+            <Cell key="t" label={t('supermarket.branches.tax')}>
+              <span dir="ltr">{b.tax_rate}%</span>
+            </Cell>,
+            <Cell key="w" label={t('supermarket.branches.warehouse')}>
+              {b.warehouse_id ? (
+                name(b.warehouse_id)
+              ) : (
+                <Badge tone="warning">{t('supermarket.branches.no_warehouse')}</Badge>
+              )}
+            </Cell>,
+            <Button key="e" variant="secondary" size="sm" onClick={() => setEditing(b)}>
+              {t('supermarket.edit')}
+            </Button>,
+          ])}
+        />
+      )}
+      {editing ? (
+        <BranchDialog
+          t={t}
+          locale={locale}
+          branch={editing === 'new' ? null : editing}
+          warehouses={warehouses}
+          onClose={() => setEditing(null)}
+          onSaved={(value) => {
+            branches.replace(value);
+            setEditing(null);
+            onChange();
+          }}
+        />
+      ) : null}
+    </section>
+  );
+}
+
+function BranchDialog({
+  t,
+  locale,
+  branch,
+  warehouses,
+  onClose,
+  onSaved,
+}: {
+  readonly t: Translator;
+  readonly locale: Locale;
+  readonly branch: Branch | null;
+  readonly warehouses: readonly Warehouse[];
+  readonly onClose: () => void;
+  readonly onSaved: (branches: Branch[]) => void;
+}): React.JSX.Element {
+  const [name, setName] = useState(branch?.name ?? '');
+  const [address, setAddress] = useState(branch?.address ?? '');
+  const [phone, setPhone] = useState(branch?.phone ?? '');
+  const [tax, setTax] = useState(branch?.tax_rate ?? '14.00');
+  const [warehouse, setWarehouse] = useState(branch?.warehouse_id ?? '');
+  const [archived, setArchived] = useState(branch?.archived ?? false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const ok = name.trim().length > 0 && /^\d{1,3}(\.\d{1,2})?$/.test(tax.trim()) && warehouse !== '';
+  const submit = async (): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      const body = {
+        name: name.trim(),
+        address: address.trim() || null,
+        phone: phone.trim() || null,
+        tax_rate: tax.trim(),
+      };
+      let saved = await saveBranch(
+        locale,
+        branch?.id ?? null,
+        branch ? { ...body, warehouse_id: warehouse, archived } : body,
+      );
+      if (!branch) {
+        // A new branch gets its warehouse in a second step (the shared branch form takes it on edit).
+        const created = saved.find((b) => b.name === body.name);
+        if (created) saved = await saveBranch(locale, created.id, { warehouse_id: warehouse });
+      }
+      onSaved(saved);
+    } catch (failure) {
+      setError(problemText(t, failure, locale));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      open
+      title={branch ? t('supermarket.branches.edit') : t('supermarket.branches.add')}
+      closeLabel={t('supermarket.close')}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            {t('supermarket.cancel')}
+          </Button>
+          <Button loading={busy} disabled={!ok} onClick={() => void submit()}>
+            {t('supermarket.save')}
+          </Button>
+        </>
+      }
+    >
+      <div className="store-form">
+        <Field label={t('supermarket.branches.name')} required>
+          <Input value={name} maxLength={120} autoFocus onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label={t('supermarket.branches.address')}>
+          <Input value={address} maxLength={300} onChange={(e) => setAddress(e.target.value)} />
+        </Field>
+        <Field label={t('supermarket.branches.phone')}>
+          <Input
+            value={phone}
+            dir="ltr"
+            maxLength={40}
+            onChange={(e) => setPhone(e.target.value)}
+          />
+        </Field>
+        <Field label={t('supermarket.branches.tax')} helper={t('supermarket.branches.tax_help')}>
+          <Input
+            value={tax}
+            dir="ltr"
+            inputMode="decimal"
+            onChange={(e) => setTax(e.target.value)}
+          />
+        </Field>
+        <Field
+          label={t('supermarket.branches.warehouse')}
+          helper={t('supermarket.branches.warehouse_help')}
+          required
+        >
+          <Select value={warehouse} onChange={(e) => setWarehouse(e.target.value)}>
+            <option value="">{t('supermarket.branches.pick_warehouse')}</option>
+            {warehouses.map((w) => (
+              <option key={w.id} value={w.id}>
+                {locale === 'ar' ? w.name_ar : w.name_en}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {warehouses.length === 0 ? (
+          <p className="store-failure">{t('supermarket.branches.no_warehouses')}</p>
+        ) : null}
+        {branch ? (
+          <Toggle
+            label={t('supermarket.branches.archive')}
+            checked={archived}
+            onChange={(e) => setArchived(e.target.checked)}
+          />
+        ) : null}
+        {error ? (
+          <p className="store-failure" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The team: cashiers and supervisors, one branch each
+// ---------------------------------------------------------------------------
+
+function Team({
+  t,
+  locale,
+  onChange,
+}: {
+  readonly t: Translator;
+  readonly locale: Locale;
+  readonly onChange: () => void;
+}): React.JSX.Element {
+  const loadPeople = useCallback((signal: AbortSignal) => loadStaff(locale, signal), [locale]);
+  const people = useResource(loadPeople);
+  const loadPlaces = useCallback((signal: AbortSignal) => loadBranches(locale, signal), [locale]);
+  const places = useResource(loadPlaces);
+  const [error, setError] = useState<string | null>(null);
+  if (people.state.status === 'loading' || places.state.status === 'loading')
+    return <LoadingState t={t} rows={4} />;
+  if (people.state.status === 'error')
+    return <ErrorState t={t} error={people.state.error} onRetry={people.reload} />;
+  if (places.state.status === 'error')
+    return <ErrorState t={t} error={places.state.error} onRetry={places.reload} />;
+  const branches = places.state.value.filter((b) => !b.archived);
+  const list = people.state.value;
+  const assign = async (person: StaffMember, role: string, branchId: string): Promise<void> => {
+    setError(null);
+    try {
+      const saved =
+        role === ''
+          ? await removeStaff(locale, person.employee_id)
+          : await saveStaff(locale, person.employee_id, {
+              branch_id: branchId,
+              // The supermarket's roles travel through the shared team form.
+              role: role as StaffRole,
+              job_title: person.restaurant?.job_title ?? null,
+              working_days: person.restaurant?.working_days ?? [],
+              shift_start: person.restaurant?.shift_start ?? null,
+              shift_end: person.restaurant?.shift_end ?? null,
+              break_minutes: person.restaurant?.break_minutes ?? 0,
+              active: true,
+            });
+      people.replace(saved);
+      onChange();
+    } catch (failure) {
+      setError(problemText(t, failure, locale));
+    }
+  };
+  return (
+    <section className="store-card">
+      <p className="store-muted">{t('supermarket.team.help')}</p>
+      {error ? (
+        <p className="store-failure" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {branches.length === 0 ? (
+        <EmptyState
+          title={t('supermarket.branches.none')}
+          description={t('supermarket.team.branch_first')}
+          action={null}
+        />
+      ) : list.length === 0 ? (
+        <EmptyState
+          title={t('supermarket.team.none')}
+          description={t('supermarket.team.none_help')}
+          action={null}
+        />
+      ) : (
+        <DataTable
+          headers={[
+            t('supermarket.team.person'),
+            t('supermarket.team.role'),
+            t('supermarket.team.branch'),
+          ]}
+          rows={list.map((person) => {
+            const role = person.restaurant?.role ?? '';
+            const branchId = person.restaurant?.branch.id ?? branches[0]?.id ?? '';
+            return [
+              <Cell key="p" label={t('supermarket.team.person')}>
+                {person.name}
+                {!person.has_login ? (
+                  <Badge tone="warning">{t('supermarket.team.no_login')}</Badge>
+                ) : null}
+              </Cell>,
+              <Cell key="r" label={t('supermarket.team.role')}>
+                <Select
+                  value={role}
+                  aria-label={t('supermarket.team.role')}
+                  onChange={(e) => void assign(person, e.target.value, branchId)}
+                >
+                  <option value="">{t('supermarket.team.none_role')}</option>
+                  <option value="cashier">{t('supermarket.role.cashier')}</option>
+                  <option value="supervisor">{t('supermarket.role.supervisor')}</option>
+                </Select>
+              </Cell>,
+              <Cell key="b" label={t('supermarket.team.branch')}>
+                <Select
+                  value={branchId}
+                  disabled={role === ''}
+                  aria-label={t('supermarket.team.branch')}
+                  onChange={(e) => void assign(person, role, e.target.value)}
+                >
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </Select>
+              </Cell>,
+            ];
+          })}
+        />
+      )}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Payment methods and refund reasons (shared with the restaurant setup)
+// ---------------------------------------------------------------------------
+
+function Payments({
+  t,
+  locale,
+  onChange,
+}: {
+  readonly t: Translator;
+  readonly locale: Locale;
+  readonly onChange: () => void;
+}): React.JSX.Element {
+  const loadMethods = useCallback(
+    (signal: AbortSignal) => loadPaymentMethods(locale, signal),
+    [locale],
+  );
+  const methods = useResource(loadMethods);
+  const loadWhy = useCallback(
+    (signal: AbortSignal) => loadReasons(locale, 'refund', signal),
+    [locale],
+  );
+  const reasons = useResource(loadWhy);
+  const [name, setName] = useState('');
+  const [kind, setKind] = useState<PaymentKind>('card');
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const run = async (action: () => Promise<void>): Promise<void> => {
+    setError(null);
+    try {
+      await action();
+      onChange();
+    } catch (failure) {
+      setError(problemText(t, failure, locale));
+    }
+  };
+  return (
+    <section className="store-card store-split">
+      <div>
+        <h2>{t('supermarket.payments.methods')}</h2>
+        <p className="store-muted">{t('supermarket.payments.methods_help')}</p>
+        {methods.state.status === 'loading' ? <LoadingState t={t} rows={3} /> : null}
+        {methods.state.status === 'error' ? (
+          <ErrorState t={t} error={methods.state.error} onRetry={methods.reload} />
+        ) : null}
+        {methods.state.status === 'ready' ? (
+          <ul className="store-list">
+            {methods.state.value.map((m) => (
+              <li key={m.id}>
+                <span>
+                  {m.name} <small>{t(`supermarket.payments.kind_${m.kind}`)}</small>
+                </span>
+                <Toggle
+                  label={t('supermarket.payments.active')}
+                  checked={m.active}
+                  onChange={(e) =>
+                    void run(async () =>
+                      methods.replace([
+                        ...(await savePaymentMethod(locale, m.id, { active: e.target.checked })),
+                      ]),
+                    )
+                  }
+                />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <form
+          className="store-row"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (name.trim())
+              void run(async () => {
+                methods.replace([
+                  ...(await savePaymentMethod(locale, null, { name: name.trim(), kind })),
+                ]);
+                setName('');
+              });
+          }}
+        >
+          <Input
+            value={name}
+            maxLength={60}
+            placeholder={t('supermarket.payments.new_method')}
+            aria-label={t('supermarket.payments.new_method')}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <Select
+            value={kind}
+            aria-label={t('supermarket.payments.kind')}
+            onChange={(e) => setKind(e.target.value as PaymentKind)}
+          >
+            {(['cash', 'card', 'other'] as const).map((k) => (
+              <option key={k} value={k}>
+                {t(`supermarket.payments.kind_${k}`)}
+              </option>
+            ))}
+          </Select>
+          <Button type="submit" variant="secondary" disabled={!name.trim()}>
+            {t('supermarket.add')}
+          </Button>
+        </form>
+      </div>
+      <div>
+        <h2>{t('supermarket.payments.reasons')}</h2>
+        <p className="store-muted">{t('supermarket.payments.reasons_help')}</p>
+        {reasons.state.status === 'loading' ? <LoadingState t={t} rows={3} /> : null}
+        {reasons.state.status === 'error' ? (
+          <ErrorState t={t} error={reasons.state.error} onRetry={reasons.reload} />
+        ) : null}
+        {reasons.state.status === 'ready' ? (
+          <ul className="store-list">
+            {reasons.state.value
+              .filter((r) => r.kind === 'refund')
+              .map((r) => (
+                <li key={r.id}>
+                  <span>{r.name}</span>
+                  <Toggle
+                    label={t('supermarket.payments.active')}
+                    checked={r.active}
+                    onChange={(e) =>
+                      void run(async () =>
+                        reasons.replace([
+                          ...(await saveReason(locale, r.id, { active: e.target.checked })),
+                        ]),
+                      )
+                    }
+                  />
+                </li>
+              ))}
+          </ul>
+        ) : null}
+        <form
+          className="store-row"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (reason.trim())
+              void run(async () => {
+                reasons.replace([
+                  ...(await saveReason(locale, null, { kind: 'refund', name: reason.trim() })),
+                ]);
+                setReason('');
+              });
+          }}
+        >
+          <Input
+            value={reason}
+            maxLength={100}
+            placeholder={t('supermarket.payments.new_reason')}
+            aria-label={t('supermarket.payments.new_reason')}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <Button type="submit" variant="secondary" disabled={!reason.trim()}>
+            {t('supermarket.add')}
+          </Button>
+        </form>
+      </div>
+      {error ? (
+        <p className="store-failure" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Products: barcodes, and selling by weight
+// ---------------------------------------------------------------------------
+
+function Products({
+  t,
+  me,
+  locale,
+}: {
+  readonly t: Translator;
+  readonly me: SupermarketMe;
+  readonly locale: Locale;
+}): React.JSX.Element {
+  const load = useCallback((signal: AbortSignal) => loadStoreProducts(locale, signal), [locale]);
+  const products = useResource(load);
+  const [query, setQuery] = useState('');
+  const [editing, setEditing] = useState<CatalogueProduct | null>(null);
+  if (products.state.status === 'loading') return <LoadingState t={t} rows={6} />;
+  if (products.state.status === 'error')
+    return <ErrorState t={t} error={products.state.error} onRetry={products.reload} />;
+  const all = products.state.value;
+  const words = query.trim().toLowerCase();
+  const list = (
+    words
+      ? all.filter((p) =>
+          `${p.name_ar} ${p.name_en} ${p.sku} ${p.barcodes.map((b) => b.code).join(' ')}`
+            .toLowerCase()
+            .includes(words),
+        )
+      : all
+  ).slice(0, 100);
+  return (
+    <section className="store-card">
+      <p className="store-muted">{t('supermarket.products.help')}</p>
+      <Input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder={t('supermarket.products.search')}
+        aria-label={t('supermarket.products.search')}
+      />
+      {all.length === 0 ? (
+        <EmptyState
+          title={t('supermarket.products.none')}
+          description={t('supermarket.products.none_help')}
+          action={null}
+        />
+      ) : (
+        <DataTable
+          headers={[
+            t('supermarket.products.name'),
+            t('supermarket.products.price'),
+            t('supermarket.products.barcodes'),
+            '',
+          ]}
+          rows={list.map((p) => [
+            <Cell key="n" label={t('supermarket.products.name')}>
+              {productName(p, locale)} <small dir="ltr">{p.sku}</small>
+              {p.sold_by_weight ? (
+                <Badge tone="info">{t('supermarket.products.by_weight')}</Badge>
+              ) : null}
+            </Cell>,
+            <Cell key="p" label={t('supermarket.products.price')}>
+              <span className="store-num">{moneyText(p.price, me, locale)}</span>
+            </Cell>,
+            <Cell key="b" label={t('supermarket.products.barcodes')}>
+              {p.barcodes.length === 0 ? (
+                <Badge tone="warning">{t('supermarket.products.no_barcode')}</Badge>
+              ) : (
+                <span dir="ltr">
+                  {p.barcodes
+                    .map((b) =>
+                      b.pack_quantity === '1' ? b.code : `${b.code} ×${b.pack_quantity}`,
+                    )
+                    .join(', ')}
+                </span>
+              )}
+            </Cell>,
+            <Button key="e" variant="secondary" size="sm" onClick={() => setEditing(p)}>
+              {t('supermarket.edit')}
+            </Button>,
+          ])}
+        />
+      )}
+      {editing ? (
+        <ProductDialog
+          t={t}
+          locale={locale}
+          product={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(saved) => {
+            products.replace(all.map((p) => (p.id === saved.id ? saved : p)));
+            setEditing(null);
+          }}
+        />
+      ) : null}
+    </section>
+  );
+}
+
+function ProductDialog({
+  t,
+  locale,
+  product,
+  onClose,
+  onSaved,
+}: {
+  readonly t: Translator;
+  readonly locale: Locale;
+  readonly product: CatalogueProduct;
+  readonly onClose: () => void;
+  readonly onSaved: (product: CatalogueProduct) => void;
+}): React.JSX.Element {
+  const [weighed, setWeighed] = useState(product.sold_by_weight);
+  const [codes, setCodes] = useState(product.barcodes.map((b) => ({ ...b })));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const ok = codes.every(
+    (c) =>
+      /^[0-9A-Za-z-]{3,64}$/.test(c.code) &&
+      /^\d{1,9}(\.\d{1,3})?$/.test(c.pack_quantity) &&
+      c.pack_quantity !== '0',
+  );
+  const submit = async (): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      onSaved(
+        await saveStoreProduct(locale, product.id, { sold_by_weight: weighed, barcodes: codes }),
+      );
+    } catch (failure) {
+      setError(problemText(t, failure, locale));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      open
+      title={productName(product, locale)}
+      closeLabel={t('supermarket.close')}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            {t('supermarket.cancel')}
+          </Button>
+          <Button loading={busy} disabled={!ok} onClick={() => void submit()}>
+            {t('supermarket.save')}
+          </Button>
+        </>
+      }
+    >
+      <div className="store-form">
+        <Toggle
+          label={t('supermarket.products.by_weight_help')}
+          checked={weighed}
+          onChange={(e) => setWeighed(e.target.checked)}
+        />
+        <h3>{t('supermarket.products.barcodes')}</h3>
+        <p className="store-muted">{t('supermarket.products.barcodes_help')}</p>
+        {codes.map((code, index) => (
+          <div key={index} className="store-row">
+            <Input
+              value={code.code}
+              dir="ltr"
+              aria-label={t('supermarket.products.code')}
+              placeholder={t('supermarket.products.code')}
+              autoFocus={index === codes.length - 1 && code.code === ''}
+              onChange={(e) =>
+                setCodes((c) =>
+                  c.map((x, i) => (i === index ? { ...x, code: e.target.value.trim() } : x)),
+                )
+              }
+            />
+            <Input
+              value={code.pack_quantity}
+              dir="ltr"
+              inputMode="decimal"
+              aria-label={t('supermarket.products.pack')}
+              onChange={(e) =>
+                setCodes((c) =>
+                  c.map((x, i) =>
+                    i === index ? { ...x, pack_quantity: e.target.value.trim() } : x,
+                  ),
+                )
+              }
+            />
+            <button
+              type="button"
+              className="store-link store-link--danger"
+              onClick={() => setCodes((c) => c.filter((_, i) => i !== index))}
+            >
+              {t('supermarket.till.remove')}
+            </button>
+          </div>
+        ))}
+        <button
+          type="button"
+          className="store-link"
+          onClick={() => setCodes((c) => [...c, { code: '', pack_quantity: '1' }])}
+        >
+          {t('supermarket.products.add_code')}
+        </button>
+        <p className="store-muted">{t('supermarket.products.pack_help')}</p>
+        {error ? (
+          <p className="store-failure" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </Modal>
+  );
+}

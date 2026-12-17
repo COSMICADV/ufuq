@@ -47,6 +47,7 @@ import {
   requireAction,
   requireOwner,
   resolveAccess,
+  resolvePosAccess,
   resolveBranch,
 } from './restaurant-access.js';
 import type { RestaurantAccess } from './restaurant-access.js';
@@ -94,7 +95,10 @@ export interface ShiftPayload {
     readonly payments: string;
     readonly refunds: string;
     readonly net: string;
+    /** Orders, or till sales, that money moved on. */
     readonly orders: number;
+    /** Cash put in (positive) or taken out (negative) of the drawer, with reasons. */
+    readonly cash_moved: string;
   };
   readonly by_method: readonly {
     readonly method_id: string;
@@ -106,7 +110,12 @@ export interface ShiftPayload {
   }[];
 }
 
-const SHIFT_INCLUDE = {
+/**
+ * A shift is shared by both kinds of business: a restaurant's order
+ * payments and a supermarket's till sales (with its cash in and out) all
+ * land in the same drawer, so its totals read both.
+ */
+export const SHIFT_INCLUDE = {
   branch: { select: { id: true, name: true } },
   user: {
     select: { id: true, email: true, employee: { select: { firstName: true, lastName: true } } },
@@ -120,17 +129,35 @@ const SHIFT_INCLUDE = {
       method: { select: { name: true } },
     },
   },
+  storePayments: {
+    select: {
+      saleId: true,
+      methodId: true,
+      methodKind: true,
+      amount: true,
+      method: { select: { name: true } },
+    },
+  },
+  cashMovements: { select: { amount: true } },
 } as const satisfies Prisma.RestaurantShiftInclude;
-type ShiftRow = Prisma.RestaurantShiftGetPayload<{ include: typeof SHIFT_INCLUDE }>;
+export type ShiftRow = Prisma.RestaurantShiftGetPayload<{ include: typeof SHIFT_INCLUDE }>;
 
-function shiftPayload(row: ShiftRow): ShiftPayload {
-  const rows: MoneyRow[] = row.payments.map((p) => ({
+export function shiftPayload(row: ShiftRow): ShiftPayload {
+  const taken = [
+    ...row.payments.map((p) => ({ ...p, documentId: p.orderId })),
+    ...row.storePayments.map((p) => ({ ...p, documentId: p.saleId })),
+  ];
+  const rows: MoneyRow[] = taken.map((p) => ({
     methodId: p.methodId,
     kind: p.methodKind,
     amount: money(p.amount),
   }));
   const opening = money(row.openingCash);
-  const expected = row.expectedCash ? money(row.expectedCash) : expectedCash(opening, rows);
+  // Cash put in or taken out of the drawer (with a reason) moves what it should hold.
+  const moved = row.cashMovements.reduce((sum, m) => sum.add(money(m.amount)), money('0'));
+  const expected = row.expectedCash
+    ? money(row.expectedCash)
+    : expectedCash(opening, rows).add(moved);
   const counted = row.countedCash ? money(row.countedCash) : null;
   const zero = money('0');
   const methods = new Map<
@@ -139,7 +166,7 @@ function shiftPayload(row: ShiftRow): ShiftPayload {
   >();
   let paid = zero;
   let refunded = zero;
-  for (const p of row.payments) {
+  for (const p of taken) {
     const amount = money(p.amount);
     const entry = methods.get(p.methodId) ?? {
       name: p.method.name,
@@ -174,7 +201,8 @@ function shiftPayload(row: ShiftRow): ShiftPayload {
       payments: paid.toString(),
       refunds: refunded.toString(),
       net: paid.subtract(refunded).toString(),
-      orders: new Set(row.payments.map((p) => p.orderId)).size,
+      orders: new Set(taken.map((p) => p.documentId)).size,
+      cash_moved: moved.toString(),
     },
     by_method: [...methods.entries()].map(([id, m]) => ({
       method_id: id,
@@ -185,6 +213,23 @@ function shiftPayload(row: ShiftRow): ShiftPayload {
       net: m.paid.subtract(m.refunded).toString(),
     })),
   };
+}
+
+/**
+ * Every company that takes money starts with "Cash", created the first time
+ * its methods are read (restaurant and supermarket alike).
+ */
+export async function ensureCashMethod(tx: TenantClient, companyId: string): Promise<void> {
+  if ((await tx.restaurantPaymentMethod.count()) > 0) return;
+  const company = await tx.company.findUnique({
+    where: { id: companyId },
+    select: { defaultLocale: true },
+  });
+  // Two first readers at once: the second insert is skipped, not an error.
+  await tx.restaurantPaymentMethod.createMany({
+    data: [{ id: generateId(), companyId, ...defaultCashMethod(company?.defaultLocale ?? 'en') }],
+    skipDuplicates: true,
+  });
 }
 
 function shiftRequired(): AppException {
@@ -212,7 +257,7 @@ export class RestaurantPaymentsService extends TenantScopedService {
   /** The owner sees every method; staff who take money see the active ones. */
   methods(ctx: AuthContext): Promise<PaymentMethodPayload[]> {
     return this.tenant(ctx, async (tx) => {
-      const access = await resolveAccess(tx, ctx);
+      const access = await resolvePosAccess(tx, ctx);
       if (!access.owner) requireAction(access, 'payments.take');
       await this.ensureCash(tx, ctx);
       const rows = await tx.restaurantPaymentMethod.findMany({
@@ -230,7 +275,7 @@ export class RestaurantPaymentsService extends TenantScopedService {
   ): Promise<PaymentMethodPayload[]> {
     try {
       await this.tenant(ctx, async (tx) => {
-        requireOwner(await resolveAccess(tx, ctx));
+        requireOwner(await resolvePosAccess(tx, ctx), true);
         await this.ensureCash(tx, ctx);
         const count = await tx.restaurantPaymentMethod.count();
         const id = generateId();
@@ -266,7 +311,7 @@ export class RestaurantPaymentsService extends TenantScopedService {
   ): Promise<PaymentMethodPayload[]> {
     try {
       await this.tenant(ctx, async (tx) => {
-        requireOwner(await resolveAccess(tx, ctx));
+        requireOwner(await resolvePosAccess(tx, ctx), true);
         const before = await tx.restaurantPaymentMethod.findFirst({ where: { id } });
         if (!before) throw notFound();
         if (dto.active === false && before.active) {
@@ -302,23 +347,8 @@ export class RestaurantPaymentsService extends TenantScopedService {
     return this.methods(ctx);
   }
 
-  private async ensureCash(tx: TenantClient, ctx: AuthContext): Promise<void> {
-    if ((await tx.restaurantPaymentMethod.count()) > 0) return;
-    const company = await tx.company.findUnique({
-      where: { id: ctx.companyId },
-      select: { defaultLocale: true },
-    });
-    // Two first readers at once: the second insert is skipped, not an error.
-    await tx.restaurantPaymentMethod.createMany({
-      data: [
-        {
-          id: generateId(),
-          companyId: ctx.companyId,
-          ...defaultCashMethod(company?.defaultLocale ?? 'en'),
-        },
-      ],
-      skipDuplicates: true,
-    });
+  private ensureCash(tx: TenantClient, ctx: AuthContext): Promise<void> {
+    return ensureCashMethod(tx, ctx.companyId);
   }
 
   // -------------------------------------------------------------------------
@@ -327,7 +357,7 @@ export class RestaurantPaymentsService extends TenantScopedService {
 
   reasons(ctx: AuthContext, kind: ReasonKind | undefined): Promise<ReasonPayload[]> {
     return this.tenant(ctx, async (tx) => {
-      const access = await resolveAccess(tx, ctx);
+      const access = await resolvePosAccess(tx, ctx);
       if (!access.owner && !can(access, 'orders.cancel') && !can(access, 'payments.refund'))
         requireAction(access, 'payments.refund');
       const rows = await tx.restaurantReason.findMany({
@@ -345,7 +375,7 @@ export class RestaurantPaymentsService extends TenantScopedService {
   ): Promise<ReasonPayload[]> {
     try {
       await this.tenant(ctx, async (tx) => {
-        requireOwner(await resolveAccess(tx, ctx));
+        requireOwner(await resolvePosAccess(tx, ctx), true);
         const count = await tx.restaurantReason.count({ where: { kind: dto.kind } });
         const id = generateId();
         await tx.restaurantReason.create({
@@ -380,7 +410,7 @@ export class RestaurantPaymentsService extends TenantScopedService {
   ): Promise<ReasonPayload[]> {
     try {
       await this.tenant(ctx, async (tx) => {
-        requireOwner(await resolveAccess(tx, ctx));
+        requireOwner(await resolvePosAccess(tx, ctx), true);
         const before = await tx.restaurantReason.findFirst({ where: { id } });
         if (!before) throw notFound();
         await tx.restaurantReason.update({

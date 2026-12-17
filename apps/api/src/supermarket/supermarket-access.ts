@@ -1,0 +1,74 @@
+/**
+ * Who the caller is in the supermarket — the owner, or one team member (a
+ * cashier or a supervisor) in one branch. Built on the restaurant's access,
+ * since both share branches and the team: a company that is not a
+ * supermarket answers 404 on every supermarket route.
+ */
+
+import type { TenantClient } from '@ufuq/db';
+
+import type { AuthContext } from '../auth/auth-context.js';
+import { AppException } from '../common/app-exception.js';
+import { ERROR_CODES } from '../common/errors.js';
+import { notFound } from '../company-structure/tenant-scoped.service.js';
+import { resolveBranch, resolvePosAccess } from '../restaurant/restaurant-access.js';
+import type { RestaurantAccess } from '../restaurant/restaurant-access.js';
+import { SUPERMARKET_ACTIVITY } from '../restaurant/restaurant-rules.js';
+
+import { SUPERMARKET_ACTIONS, supermarketRoleAllows } from './supermarket-rules.js';
+import type { SupermarketAction, SupermarketRole } from './supermarket-rules.js';
+
+export interface SupermarketAccess {
+  readonly enabled: boolean;
+  readonly owner: boolean;
+  readonly role: SupermarketRole | null;
+  /** The team member's own branch; null for the owner, who chooses one. */
+  readonly branchId: string | null;
+  readonly base: RestaurantAccess;
+}
+
+export async function resolveSupermarket(
+  tx: TenantClient,
+  ctx: AuthContext,
+): Promise<SupermarketAccess> {
+  const base = await resolvePosAccess(tx, ctx);
+  const enabled = base.activity === SUPERMARKET_ACTIVITY;
+  const role = base.role === 'cashier' || base.role === 'supervisor' ? base.role : null;
+  return {
+    enabled,
+    owner: enabled && base.owner,
+    role: enabled ? role : null,
+    branchId: enabled ? base.branchId : null,
+    base,
+  };
+}
+
+export function allows(access: SupermarketAccess, action: SupermarketAction): boolean {
+  if (!access.enabled) return false;
+  if (access.owner) return true;
+  return supermarketRoleAllows(access.role, action);
+}
+
+export function actionsOf(access: SupermarketAccess): SupermarketAction[] {
+  return SUPERMARKET_ACTIONS.filter((action) => allows(access, action));
+}
+
+/** 404 for a company that is not a supermarket; 403 without the action. */
+export function requireAction(access: SupermarketAccess, action: SupermarketAction): void {
+  if (!access.enabled) throw notFound();
+  if (!allows(access, action)) throw new AppException(ERROR_CODES.FORBIDDEN, 403);
+}
+
+export function requireOwner(access: SupermarketAccess): void {
+  if (!access.enabled) throw notFound();
+  if (!access.owner) throw new AppException(ERROR_CODES.FORBIDDEN, 403);
+}
+
+/** Staff always work in their own branch; the owner names one (or has only one). */
+export function branchFor(
+  tx: TenantClient,
+  access: SupermarketAccess,
+  requested: string | undefined,
+): Promise<string> {
+  return resolveBranch(tx, access.base, requested);
+}

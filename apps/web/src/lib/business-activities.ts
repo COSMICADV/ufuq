@@ -5,12 +5,13 @@
  * same Business workspace, set up with the core modules that matter most to
  * it. The id is what sign-up stores on the company
  * (`companies.business_activity`; the API and a database CHECK list the same
- * eight). Words come from the catalogue (`activity.*`).
+ * nine). Words come from the catalogue (`activity.*`).
  */
 
 export const ACTIVITY_IDS = [
   'medical',
   'food',
+  'supermarket',
   'clothing',
   'perfume',
   'fitness',
@@ -43,6 +44,11 @@ export const ACTIVITIES: readonly ActivityConfig[] = [
   {
     id: 'food',
     icon: '/brand/activities/food.png',
+    modules: ['pos', 'inventory', 'team', 'reports'],
+  },
+  {
+    id: 'supermarket',
+    icon: '/brand/activities/supermarket.png',
     modules: ['pos', 'inventory', 'team', 'reports'],
   },
   {

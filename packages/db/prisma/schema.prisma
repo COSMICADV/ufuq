@@ -430,6 +430,12 @@ enum AuditAction {
   REPORT_SNAPSHOT_GENERATED            @map("report.snapshot_generated")
   REPORT_SNAPSHOT_REGENERATED          @map("report.snapshot_regenerated")
   SETTINGS_NOTIFICATION_CHANGED        @map("settings.notification_changed")
+  SUPERMARKET_SALE_COMPLETED           @map("supermarket_sale.completed")
+  SUPERMARKET_SALE_VOIDED              @map("supermarket_sale.voided")
+  SUPERMARKET_SALE_RETURNED            @map("supermarket_sale.returned")
+  SUPERMARKET_PRODUCT_CHANGED          @map("supermarket_product.changed")
+  POS_CASH_MOVED                       @map("pos_cash.moved")
+  POS_PIN_CHANGED                      @map("pos_pin.changed")
 
   @@map("audit_action")
 }
@@ -561,6 +567,12 @@ model Company {
   restaurantOrders         RestaurantOrder[]
   restaurantOrderItems     RestaurantOrderItem[]
   restaurantOrderEvents    RestaurantOrderEvent[]
+  productBarcodes          ProductBarcode[]
+  posPins                  PosPin[]
+  storeSales               StoreSale[]
+  storeSaleLines           StoreSaleLine[]
+  storeSalePayments        StoreSalePayment[]
+  posCashMovements         PosCashMovement[]
 
   @@index([status])
   @@map("companies")
@@ -949,6 +961,10 @@ model User {
   subscriptionPayments SubscriptionPayment[]    @relation("subscription_payment_created_by")
   restaurantShifts     RestaurantShift[]        @relation("RestaurantShiftUser")
   restaurantPayments   RestaurantOrderPayment[] @relation("RestaurantPaymentCreator")
+  posPin               PosPin?                  @relation("PosPinUser")
+  storeSales           StoreSale[]              @relation("StoreSaleCreator")
+  storeSalePayments    StoreSalePayment[]       @relation("StoreSalePaymentCreator")
+  posCashMovements     PosCashMovement[]        @relation("PosCashMovementCreator")
 
   @@unique([companyId, email])
   @@index([companyId, status])
@@ -1771,12 +1787,16 @@ model Product {
   updatedAt    DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt    DateTime?     @map("deleted_at") @db.Timestamptz(3)
 
-  company     Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  category    ProductCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  supplier    Supplier?        @relation(fields: [supplierId], references: [id], onDelete: Restrict)
-  stock       ProductStock[]
-  movements   StockMovement[]
-  recipeLines MenuRecipeLine[]
+  company        Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  category       ProductCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  supplier       Supplier?        @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  stock          ProductStock[]
+  movements      StockMovement[]
+  recipeLines    MenuRecipeLine[]
+  /// Supermarket: weighed at the till (any quantity), not counted in whole pieces.
+  soldByWeight   Boolean          @default(false) @map("sold_by_weight")
+  barcodes       ProductBarcode[]
+  storeSaleLines StoreSaleLine[]
 
   @@unique([companyId, sku])
   @@index([categoryId])
@@ -2744,6 +2764,7 @@ enum RestaurantRole {
   waiter
   kitchen
   delivery
+  supervisor
 
   @@map("restaurant_role")
 }
@@ -2784,6 +2805,8 @@ model RestaurantBranch {
   taxRate         Decimal   @default(14.00) @map("tax_rate") @db.Decimal(5, 2)
   serviceRate     Decimal   @default(0.00) @map("service_rate") @db.Decimal(5, 2)
   nextOrderNumber Int       @default(1) @map("next_order_number")
+  /// Supermarket receipts are numbered per branch, apart from restaurant orders.
+  nextSaleNumber  Int       @default(1) @map("next_sale_number")
   /// The warehouse this branch's kitchen draws ingredients from (phase R2).
   warehouseId     String?   @map("warehouse_id") @db.Uuid
   archivedAt      DateTime? @map("archived_at") @db.Timestamptz(3)
@@ -2797,6 +2820,7 @@ model RestaurantBranch {
   tables    RestaurantTable[]
   orders    RestaurantOrder[]
   shifts    RestaurantShift[]
+  sales     StoreSale[]
 
   @@unique([companyId, name])
   @@index([warehouseId])
@@ -3078,8 +3102,9 @@ model RestaurantPaymentMethod {
   sortOrder Int                   @default(0) @map("sort_order") @db.SmallInt
   createdAt DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  company  Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  payments RestaurantOrderPayment[]
+  company       Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  payments      RestaurantOrderPayment[]
+  storePayments StoreSalePayment[]
 
   @@map("restaurant_payment_methods")
 }
@@ -3102,22 +3127,27 @@ model RestaurantReason {
 
 /// One open shift per user: a partial unique index in the migration.
 model RestaurantShift {
-  id           String    @id @db.Uuid
-  companyId    String    @map("company_id") @db.Uuid
-  branchId     String    @map("branch_id") @db.Uuid
-  userId       String    @map("user_id") @db.Uuid
-  openedAt     DateTime  @default(now()) @map("opened_at") @db.Timestamptz(3)
-  openingCash  Decimal   @map("opening_cash") @db.Decimal(15, 2)
-  closedAt     DateTime? @map("closed_at") @db.Timestamptz(3)
-  closedBy     String?   @map("closed_by") @db.Uuid
-  expectedCash Decimal?  @map("expected_cash") @db.Decimal(15, 2)
-  countedCash  Decimal?  @map("counted_cash") @db.Decimal(15, 2)
-  closeNote    String?   @map("close_note") @db.VarChar(300)
+  id              String    @id @db.Uuid
+  companyId       String    @map("company_id") @db.Uuid
+  branchId        String    @map("branch_id") @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  openedAt        DateTime  @default(now()) @map("opened_at") @db.Timestamptz(3)
+  openingCash     Decimal   @map("opening_cash") @db.Decimal(15, 2)
+  closedAt        DateTime? @map("closed_at") @db.Timestamptz(3)
+  closedBy        String?   @map("closed_by") @db.Uuid
+  expectedCash    Decimal?  @map("expected_cash") @db.Decimal(15, 2)
+  countedCash     Decimal?  @map("counted_cash") @db.Decimal(15, 2)
+  closeNote       String?   @map("close_note") @db.VarChar(300)
+  /// Supermarket: the supervisor who signed off a drawer that did not match.
+  closeApprovedBy String?   @map("close_approved_by") @db.Uuid
 
-  company  Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  branch   RestaurantBranch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  user     User                     @relation("RestaurantShiftUser", fields: [userId], references: [id], onDelete: Restrict)
-  payments RestaurantOrderPayment[]
+  company       Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch        RestaurantBranch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  user          User                     @relation("RestaurantShiftUser", fields: [userId], references: [id], onDelete: Restrict)
+  payments      RestaurantOrderPayment[]
+  sales         StoreSale[]
+  storePayments StoreSalePayment[]
+  cashMovements PosCashMovement[]
 
   @@index([branchId, openedAt])
   @@map("restaurant_shifts")
@@ -3150,4 +3180,173 @@ model RestaurantOrderPayment {
   @@index([orderId])
   @@index([shiftId])
   @@map("restaurant_order_payments")
+}
+
+// ===========================================================================
+// 1to1OS Business — Supermarket, phase 1: the till. Branches, the team,
+// payment methods, reasons and cashier shifts are the restaurant's (one sales
+// base); a sale is the supermarket's own document.
+// ===========================================================================
+
+enum StoreSaleKind {
+  sale
+  return
+
+  @@map("store_sale_kind")
+}
+
+enum StoreSaleStatus {
+  completed
+  voided
+
+  @@map("store_sale_status")
+}
+
+/// A barcode on a product: a piece, or a pack of several pieces.
+model ProductBarcode {
+  id           String   @id @db.Uuid
+  companyId    String   @map("company_id") @db.Uuid
+  productId    String   @map("product_id") @db.Uuid
+  code         String   @db.VarChar(64)
+  /// How many of the product's unit one scan of this code sells (1 for a piece).
+  packQuantity Decimal  @default(1) @map("pack_quantity") @db.Decimal(15, 3)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, code])
+  @@index([productId])
+  @@map("product_barcodes")
+}
+
+/// A supervisor's or owner's PIN, typed at a till to approve what a cashier may not do alone.
+model PosPin {
+  userId    String   @id @map("user_id") @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  pinHash   String   @map("pin_hash") @db.VarChar(255)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User    @relation("PosPinUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("pos_pins")
+}
+
+/// A till sale, or a return against one. Written once; a void only marks it.
+model StoreSale {
+  id             String          @id @db.Uuid
+  companyId      String          @map("company_id") @db.Uuid
+  branchId       String          @map("branch_id") @db.Uuid
+  shiftId        String          @map("shift_id") @db.Uuid
+  number         Int
+  kind           StoreSaleKind
+  originalSaleId String?         @map("original_sale_id") @db.Uuid
+  status         StoreSaleStatus @default(completed)
+  /// At the product's own prices; total is what was charged (they differ by price overrides).
+  subtotal       Decimal         @db.Decimal(15, 2)
+  total          Decimal         @db.Decimal(15, 2)
+  taxRate        Decimal         @map("tax_rate") @db.Decimal(5, 2)
+  /// Shelf prices include VAT: the part of the total that is VAT.
+  taxIncluded    Decimal         @map("tax_included") @db.Decimal(15, 2)
+  approvedBy     String?         @map("approved_by") @db.Uuid
+  reason         String?         @db.VarChar(300)
+  voidedAt       DateTime?       @map("voided_at") @db.Timestamptz(3)
+  voidedBy       String?         @map("voided_by") @db.Uuid
+  voidReason     String?         @map("void_reason") @db.VarChar(300)
+  voidApprovedBy String?         @map("void_approved_by") @db.Uuid
+  clientKey      String          @map("client_key") @db.VarChar(64)
+  createdBy      String          @map("created_by") @db.Uuid
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company  Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch   RestaurantBranch   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  shift    RestaurantShift    @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  original StoreSale?         @relation("StoreSaleReturns", fields: [originalSaleId], references: [id], onDelete: Restrict)
+  returns  StoreSale[]        @relation("StoreSaleReturns")
+  creator  User               @relation("StoreSaleCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  lines    StoreSaleLine[]
+  payments StoreSalePayment[]
+
+  @@unique([companyId, clientKey])
+  @@unique([branchId, number])
+  @@index([shiftId])
+  @@index([originalSaleId])
+  @@index([companyId, createdAt])
+  @@map("store_sales")
+}
+
+model StoreSaleLine {
+  id             String   @id @db.Uuid
+  companyId      String   @map("company_id") @db.Uuid
+  saleId         String   @map("sale_id") @db.Uuid
+  productId      String   @map("product_id") @db.Uuid
+  /// On a return: the sale line it gives back.
+  originalLineId String?  @map("original_line_id") @db.Uuid
+  nameAr         String   @map("name_ar") @db.VarChar(200)
+  nameEn         String   @map("name_en") @db.VarChar(200)
+  unit           String   @db.VarChar(20)
+  barcode        String?  @db.VarChar(64)
+  quantity       Decimal  @db.Decimal(15, 3)
+  listPrice      Decimal  @map("list_price") @db.Decimal(15, 2)
+  unitPrice      Decimal  @map("unit_price") @db.Decimal(15, 2)
+  lineTotal      Decimal  @map("line_total") @db.Decimal(15, 2)
+  /// What one unit cost when it left (or came back to) stock.
+  unitCost       Decimal? @map("unit_cost") @db.Decimal(15, 2)
+  /// On a return: back on the shelf (true) or damaged (false).
+  restock        Boolean?
+  sortOrder      Int      @default(0) @map("sort_order") @db.SmallInt
+
+  company  Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sale     StoreSale       @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product  Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  original StoreSaleLine?  @relation("StoreSaleLineReturns", fields: [originalLineId], references: [id], onDelete: Restrict)
+  returns  StoreSaleLine[] @relation("StoreSaleLineReturns")
+
+  @@index([saleId])
+  @@index([originalLineId])
+  @@map("store_sale_lines")
+}
+
+/// Money on a till sale: positive taken, negative given back (a return or a void).
+model StoreSalePayment {
+  id         String                @id @db.Uuid
+  companyId  String                @map("company_id") @db.Uuid
+  saleId     String                @map("sale_id") @db.Uuid
+  shiftId    String                @map("shift_id") @db.Uuid
+  methodId   String                @map("method_id") @db.Uuid
+  methodKind RestaurantPaymentKind @map("method_kind")
+  amount     Decimal               @db.Decimal(15, 2)
+  /// Cash handed over, when more than the amount; the change is the difference.
+  tendered   Decimal?              @db.Decimal(15, 2)
+  createdBy  String                @map("created_by") @db.Uuid
+  createdAt  DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sale    StoreSale               @relation(fields: [saleId], references: [id], onDelete: Restrict)
+  shift   RestaurantShift         @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  method  RestaurantPaymentMethod @relation(fields: [methodId], references: [id], onDelete: Restrict)
+  creator User                    @relation("StoreSalePaymentCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@index([saleId])
+  @@index([shiftId])
+  @@map("store_sale_payments")
+}
+
+/// Cash put into (positive) or taken out of (negative) a drawer, always with a reason.
+model PosCashMovement {
+  id        String   @id @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  shiftId   String   @map("shift_id") @db.Uuid
+  amount    Decimal  @db.Decimal(15, 2)
+  reason    String   @db.VarChar(300)
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  shift   RestaurantShift @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  creator User            @relation("PosCashMovementCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@index([shiftId])
+  @@map("pos_cash_movements")
 }
