@@ -90,7 +90,10 @@ export type FieldIssue =
   | 'whole'
   | 'not_equal'
   | 'not_cash'
-  | 'too_small';
+  | 'too_small'
+  // Supermarket phase 2b: a scale code on a product not sold by weight; a lot past its expiry.
+  | 'not_weighed'
+  | 'expired';
 
 @Injectable()
 export abstract class TenantScopedService {

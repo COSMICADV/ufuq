@@ -11,6 +11,8 @@ import {
   milli,
   minor,
   searchCatalogue,
+  labelWeight,
+  parseScaleLabel,
   vatMinor,
 } from './supermarket';
 import type { CatalogueProduct } from './supermarket';
@@ -22,8 +24,11 @@ const rice: CatalogueProduct = {
   sku: 'RICE-1',
   unit: 'piece',
   price: '45.00',
+  base_price: '45.00',
+  price_source: 'base',
   sold_by_weight: false,
   order_direct: false,
+  scale_code: null,
   barcodes: [
     { code: '6221000000011', pack_quantity: '1' },
     { code: '6221000000028', pack_quantity: '6' },
@@ -36,8 +41,11 @@ const tomato: CatalogueProduct = {
   sku: 'TOM-1',
   unit: 'kg',
   price: '12.50',
+  base_price: '12.50',
+  price_source: 'base',
   sold_by_weight: true,
   order_direct: true,
+  scale_code: '00042',
   barcodes: [],
 };
 
@@ -81,5 +89,30 @@ describe('the basket', () => {
   it('searches names and SKUs by every word', () => {
     expect(searchCatalogue([rice, tomato], 'rice 1kg').map((p) => p.id)).toEqual(['rice']);
     expect(searchCatalogue([rice, tomato], 'طماطم').map((p) => p.id)).toEqual(['tomato']);
+  });
+});
+
+describe('scale labels', () => {
+  it('reads a label only with the right prefix and check digit', () => {
+    expect(parseScaleLabel('2200042012506', '22')).toEqual({
+      scaleCode: '00042',
+      priceMinor: 1250n,
+    });
+    expect(parseScaleLabel('2200042012506', '21')).toBeNull();
+    expect(parseScaleLabel('2200042012505', '22')).toBeNull();
+  });
+
+  it('works out the weight as the server does', () => {
+    expect(labelWeight(1518n, 4730n)).toEqual({ milli: 321n, matches: true });
+    expect(labelWeight(1253n, 25000n)).toEqual({ milli: 50n, matches: false });
+  });
+
+  it('finds a label by its scale code; the line charges the label price', () => {
+    const index = indexCatalogue([rice, tomato]);
+    const found = findScanned(index, '2200042012506', '22');
+    expect(found).toMatchObject({ packMilli: 1000n, label: { price: '12.50', matches: true } });
+    const basket = addToBasket(addToBasket([], found!), found!);
+    expect(basket).toHaveLength(2);
+    expect(basketTotals(basket, '0.00').total).toBe(2500n);
   });
 });

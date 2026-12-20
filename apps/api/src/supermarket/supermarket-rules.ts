@@ -48,6 +48,11 @@ export const SUPERMARKET_ACTIONS = [
   'buy.approve',
   /** Receive a delivery against an approved order. */
   'receive',
+  // Phase 2b: fresh food.
+  /** See lots near their expiry, mark them down, write them off, print shelf labels (a branch role: its own branch). */
+  'fresh',
+  /** Set branch prices and schedule price changes, for every branch. */
+  'prices',
 ] as const;
 export type SupermarketAction = (typeof SUPERMARKET_ACTIONS)[number];
 
@@ -63,6 +68,7 @@ const SUPERVISOR: readonly SupermarketAction[] = [
   'cash.move',
   'buy.view',
   'receive',
+  'fresh',
 ];
 
 export const SUPERMARKET_ROLE_ACTIONS: Readonly<
@@ -73,7 +79,7 @@ export const SUPERMARKET_ROLE_ACTIONS: Readonly<
   // A supervisor who also orders for their own branch.
   branch_manager: [...SUPERVISOR, 'buy.create'],
   // Head-office buying, for every warehouse; no till.
-  buyer: ['buy.view', 'buy.create', 'buy.approve', 'receive'],
+  buyer: ['buy.view', 'buy.create', 'buy.approve', 'receive', 'fresh', 'prices'],
 };
 
 /** The roles that work for one branch only (a buyer works for all of them). */
@@ -128,6 +134,15 @@ export interface PricedLine {
   readonly quantity: Decimal;
   readonly listPrice: Decimal;
   readonly unitPrice: Decimal;
+  /** A scale label's price: the line charges exactly this. */
+  readonly labelTotal?: Decimal | null;
+  /** The label was printed at another price than the product's now (a price change). */
+  readonly labelMismatch?: boolean;
+}
+
+/** What a line charges: its label's price, or quantity × unit price. */
+export function lineCharge(l: PricedLine): Decimal {
+  return l.labelTotal ?? lineTotal(l.quantity, l.unitPrice);
 }
 
 export interface BasketTotals {
@@ -140,14 +155,17 @@ export interface BasketTotals {
 
 export function basketTotals(lines: readonly PricedLine[]): BasketTotals {
   const subtotal = Decimal.sum(
-    lines.map((l) => lineTotal(l.quantity, l.listPrice)),
+    lines.map((l) =>
+      l.labelTotal && !l.labelMismatch ? l.labelTotal : lineTotal(l.quantity, l.listPrice),
+    ),
     MONEY_SCALE,
   );
-  const total = Decimal.sum(
-    lines.map((l) => lineTotal(l.quantity, l.unitPrice)),
-    MONEY_SCALE,
-  );
-  return { subtotal, total, overridden: lines.some((l) => !l.unitPrice.equals(l.listPrice)) };
+  const total = Decimal.sum(lines.map(lineCharge), MONEY_SCALE);
+  return {
+    subtotal,
+    total,
+    overridden: lines.some((l) => !l.unitPrice.equals(l.listPrice) || l.labelMismatch === true),
+  };
 }
 
 // ---------------------------------------------------------------------------

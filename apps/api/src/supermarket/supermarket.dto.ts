@@ -93,6 +93,13 @@ export class UpdateProductDto {
   @ValidateNested({ each: true })
   @Type(() => BarcodeDto)
   barcodes?: BarcodeDto[];
+
+  /** The five-digit item code its scale prints on weighed labels; null clears it. */
+  @IsOptional()
+  @ValidateIf((_: unknown, v: unknown) => v !== null)
+  @IsString()
+  @Matches(/^[0-9]{5}$/)
+  scale_code?: string | null;
 }
 
 // ---------------------------------------------------------------------------

@@ -444,6 +444,12 @@ enum AuditAction {
   SUPPLIER_BILL_RECORDED               @map("supplier_bill.recorded")
   SUPPLIER_BILL_APPROVED               @map("supplier_bill.approved")
   SUPPLIER_BILL_PAID                   @map("supplier_bill.paid")
+  SUPERMARKET_SETTINGS_CHANGED         @map("supermarket.settings_changed")
+  STORE_PRICE_SCHEDULED                @map("store_price.scheduled")
+  STORE_PRICE_CANCELLED                @map("store_price.cancelled")
+  STOCK_LOT_MARKED_DOWN                @map("stock_lot.marked_down")
+  STOCK_LOT_WRITTEN_OFF                @map("stock_lot.written_off")
+  SHELF_LABELS_PRINTED                 @map("shelf_labels.printed")
 
   @@map("audit_action")
 }
@@ -587,6 +593,10 @@ model Company {
   goodsReceiptLines        GoodsReceiptLine[]
   supplierBills            SupplierBill[]
   supplierBillLines        SupplierBillLine[]
+  supermarketSettings      SupermarketSettings?
+  stockLots                StockLot[]
+  stockLotMoves            StockLotMove[]
+  storePrices              StorePrice[]
 
   @@index([status])
   @@map("companies")
@@ -1780,6 +1790,7 @@ model Warehouse {
   restaurantBranches RestaurantBranch[]
   purchaseOrders     PurchaseOrder[]
   goodsReceipts      GoodsReceipt[]
+  stockLots          StockLot[]
 
   @@index([companyId])
   @@map("warehouses")
@@ -1820,8 +1831,13 @@ model Product {
   orderDirect        Boolean             @default(false) @map("order_direct")
   purchaseOrderLines PurchaseOrderLine[]
   goodsReceiptLines  GoodsReceiptLine[]
+  /// Supermarket: the five-digit item code its scale prints on weighed labels.
+  scaleCode          String?             @map("scale_code") @db.VarChar(5)
+  stockLots          StockLot[]
+  storePrices        StorePrice[]
 
   @@unique([companyId, sku])
+  @@unique([companyId, scaleCode])
   @@index([categoryId])
   @@index([supplierId])
   @@map("products")
@@ -2841,13 +2857,14 @@ model RestaurantBranch {
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company   Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  warehouse Warehouse?        @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
-  staff     RestaurantStaff[]
-  tables    RestaurantTable[]
-  orders    RestaurantOrder[]
-  shifts    RestaurantShift[]
-  sales     StoreSale[]
+  company     Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  warehouse   Warehouse?        @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  storePrices StorePrice[]
+  staff       RestaurantStaff[]
+  tables      RestaurantTable[]
+  orders      RestaurantOrder[]
+  shifts      RestaurantShift[]
+  sales       StoreSale[]
 
   @@unique([companyId, name])
   @@index([warehouseId])
@@ -3294,6 +3311,7 @@ model StoreSale {
   creator  User               @relation("StoreSaleCreator", fields: [createdBy], references: [id], onDelete: Restrict)
   lines    StoreSaleLine[]
   payments StoreSalePayment[]
+  lotMoves StockLotMove[]
 
   @@unique([companyId, clientKey])
   @@unique([branchId, number])
@@ -3323,6 +3341,8 @@ model StoreSaleLine {
   /// On a return: back on the shelf (true) or damaged (false).
   restock        Boolean?
   sortOrder      Int      @default(0) @map("sort_order") @db.SmallInt
+  /// Read from a scale label: the label's price is the line total.
+  scaleLabel     Boolean  @default(false) @map("scale_label")
 
   company  Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
   sale     StoreSale       @relation(fields: [saleId], references: [id], onDelete: Cascade)
@@ -3505,6 +3525,7 @@ model GoodsReceiptLine {
   receipt   GoodsReceipt      @relation(fields: [receiptId], references: [id], onDelete: Cascade)
   orderLine PurchaseOrderLine @relation(fields: [orderLineId], references: [id], onDelete: Restrict)
   product   Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
+  lots      StockLot[]
 
   @@index([receiptId])
   @@index([orderLineId])
@@ -3562,4 +3583,106 @@ model SupplierBillLine {
   @@index([billId])
   @@index([orderLineId])
   @@map("supplier_bill_lines")
+}
+
+// ===========================================================================
+// Supermarket, phase 2b: fresh food — scale labels, lots, store prices
+// ===========================================================================
+
+/// One per company: how its scales print labels and when expiry warnings start.
+model SupermarketSettings {
+  companyId         String   @id @map("company_id") @db.Uuid
+  /// The first two digits of a weighed label's barcode (20–29).
+  scalePrefix       String   @default("21") @map("scale_prefix") @db.VarChar(2)
+  /// A lot shows as "expiring soon" this many days before its expiry date.
+  expiryWarningDays Int      @default(3) @map("expiry_warning_days") @db.SmallInt
+  updatedBy         String?  @map("updated_by") @db.Uuid
+  updatedAt         DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("supermarket_settings")
+}
+
+/// Stock of one product in one warehouse that expires on one date. Stock in
+/// no lot sells first; then the lots, first expiry first out.
+model StockLot {
+  id            String   @id @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  productId     String   @map("product_id") @db.Uuid
+  warehouseId   String   @map("warehouse_id") @db.Uuid
+  lotCode       String?  @map("lot_code") @db.VarChar(60)
+  expiryDate    DateTime @map("expiry_date") @db.Date
+  received      Decimal  @db.Decimal(15, 3)
+  remaining     Decimal  @db.Decimal(15, 3)
+  unitCost      Decimal  @map("unit_cost") @db.Decimal(15, 2)
+  receiptLineId String?  @map("receipt_line_id") @db.Uuid
+  createdBy     String   @map("created_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company     Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  product     Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
+  warehouse   Warehouse         @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  receiptLine GoodsReceiptLine? @relation(fields: [receiptLineId], references: [id], onDelete: Restrict)
+  moves       StockLotMove[]
+  markdowns   StorePrice[]
+
+  @@index([productId, warehouseId, expiryDate])
+  @@index([companyId, expiryDate])
+  @@map("stock_lots")
+}
+
+/// Every change to a lot's remaining quantity, written once. `saleId` is the
+/// sale a sold, voided or returned move belongs to (the original sale).
+model StockLotMove {
+  id        String   @id @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  lotId     String   @map("lot_id") @db.Uuid
+  /// received | sold | voided | returned | written_off
+  kind      String   @db.VarChar(20)
+  /// Signed: negative leaves the lot.
+  quantity  Decimal  @db.Decimal(15, 3)
+  saleId    String?  @map("sale_id") @db.Uuid
+  reason    String?  @db.VarChar(200)
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  lot     StockLot   @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  sale    StoreSale? @relation(fields: [saleId], references: [id], onDelete: Restrict)
+
+  @@index([lotId])
+  @@index([saleId])
+  @@map("stock_lot_moves")
+}
+
+/// A price that replaces a product's own: for one branch or all (`branchId`
+/// null), from `startsAt` (a scheduled change) until `endsAt`. A markdown is
+/// a lower price for one lot near its expiry, at that lot's branch.
+model StorePrice {
+  id          String    @id @db.Uuid
+  companyId   String    @map("company_id") @db.Uuid
+  productId   String    @map("product_id") @db.Uuid
+  branchId    String?   @map("branch_id") @db.Uuid
+  /// price | markdown
+  kind        String    @db.VarChar(10)
+  price       Decimal   @db.Decimal(15, 2)
+  startsAt    DateTime  @map("starts_at") @db.Timestamptz(3)
+  endsAt      DateTime? @map("ends_at") @db.Timestamptz(3)
+  lotId       String?   @map("lot_id") @db.Uuid
+  note        String?   @db.VarChar(200)
+  createdBy   String    @map("created_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  cancelledBy String?   @map("cancelled_by") @db.Uuid
+  cancelledAt DateTime? @map("cancelled_at") @db.Timestamptz(3)
+
+  company Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  product Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
+  branch  RestaurantBranch? @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  lot     StockLot?         @relation(fields: [lotId], references: [id], onDelete: Restrict)
+
+  @@index([productId, startsAt])
+  @@index([companyId, startsAt])
+  @@index([lotId])
+  @@map("store_prices")
 }

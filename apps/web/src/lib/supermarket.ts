@@ -26,7 +26,9 @@ export type SupermarketAction =
   | 'buy.view'
   | 'buy.create'
   | 'buy.approve'
-  | 'receive';
+  | 'receive'
+  | 'fresh'
+  | 'prices';
 
 export interface TillBranch {
   readonly id: string;
@@ -54,6 +56,9 @@ export interface SupermarketMe {
   readonly actions: readonly SupermarketAction[];
   readonly currency: string;
   readonly time_zone: string;
+  /** The first two digits of a weighed label's barcode. */
+  readonly scale_prefix: string;
+  readonly expiry_warning_days: number;
   readonly has_pin: boolean;
   readonly methods: readonly {
     readonly id: string;
@@ -64,15 +69,22 @@ export interface SupermarketMe {
   readonly approvers: readonly Approver[];
 }
 
+export type PriceSource = 'base' | 'all_branches' | 'branch' | 'markdown';
+
 export interface CatalogueProduct {
   readonly id: string;
   readonly name_ar: string;
   readonly name_en: string;
   readonly sku: string;
   readonly unit: string;
+  /** What it sells at in the till's branch now. */
   readonly price: string;
+  /** The product's own price. */
+  readonly base_price: string;
+  readonly price_source: PriceSource;
   readonly sold_by_weight: boolean;
   readonly order_direct: boolean;
+  readonly scale_code: string | null;
   readonly barcodes: readonly { readonly code: string; readonly pack_quantity: string }[];
 }
 
@@ -87,6 +99,8 @@ export interface SaleLine {
   readonly list_price: string;
   readonly unit_price: string;
   readonly line_total: string;
+  /** Read from a scale label: the label's price is the line total. */
+  readonly scale_label: boolean;
   readonly returned_quantity: string;
   readonly restock: boolean | null;
 }
@@ -231,6 +245,7 @@ export function saveStoreProduct(
   body: {
     readonly sold_by_weight?: boolean;
     readonly order_direct?: boolean;
+    readonly scale_code?: string | null;
     readonly barcodes?: readonly { readonly code: string; readonly pack_quantity: string }[];
   },
 ): Promise<CatalogueProduct> {
@@ -385,6 +400,13 @@ export function problemKey(error: unknown): string {
   if (issue('password') === 'invalid') return 'supermarket.problem.password';
   if (issue('barcodes') === 'already_taken') return 'supermarket.problem.barcode_taken';
   if (issue('barcodes') === 'duplicate') return 'supermarket.problem.barcode_duplicate';
+  if (issue('scale_code') === 'already_taken') return 'supermarket.problem.scale_code_taken';
+  if (issue('scale_code') === 'not_weighed') return 'supermarket.problem.scale_code_weighed';
+  if (issue('lot') === 'expired') return 'supermarket.problem.lot_expired';
+  if (issue('quantity') === 'too_large') return 'supermarket.problem.write_off_too_many';
+  if (issue('quantity') === 'whole') return 'supermarket.problem.whole';
+  if (issue('starts_at') === 'invalid') return 'supermarket.problem.price_past';
+  if (issue('ends_at') === 'end_before_start') return 'supermarket.problem.price_end';
   for (const [field, issues] of Object.entries(error.fields)) {
     if (field.endsWith('.quantity') && issues[0] === 'whole') return 'supermarket.problem.whole';
     if (field.endsWith('.quantity') && issues[0] === 'too_large')
@@ -479,6 +501,15 @@ export interface BasketLine {
   readonly barcode: string | null;
   /** A changed price (needs approval); null for the product's own. */
   readonly price: string | null;
+  /** A scale label's price: what the line charges. Null for any other line. */
+  readonly label?: string | null;
+  /** The label was printed at another price than the product's now (needs approval). */
+  readonly labelMismatch?: boolean;
+}
+
+/** What a line charges: its label's price, or quantity × price. */
+export function lineCharge(line: BasketLine): bigint {
+  return line.label ? minor(line.label) : lineMinor(line.quantity, minor(unitPrice(line)));
 }
 
 export function unitPrice(line: BasketLine): string {
@@ -494,12 +525,14 @@ export function basketTotals(
   readonly items: number;
   readonly changed: boolean;
 } {
-  const total = lines.reduce((sum, l) => sum + lineMinor(l.quantity, minor(unitPrice(l))), 0n);
+  const total = lines.reduce((sum, l) => sum + lineCharge(l), 0n);
   return {
     total,
     vat: vatMinor(total, taxRate),
     items: lines.length,
-    changed: lines.some((l) => l.price !== null && l.price !== l.product.price),
+    changed: lines.some(
+      (l) => (l.price !== null && l.price !== l.product.price) || l.labelMismatch === true,
+    ),
   };
 }
 
@@ -508,6 +541,46 @@ export interface Scanned {
   /** How many of the unit one scan sells (a pack's size). */
   readonly packMilli: bigint;
   readonly barcode: string | null;
+  /** A scale label: its price, and whether the weight behind it gives that price back. */
+  readonly label?: { readonly price: string; readonly matches: boolean } | null;
+}
+
+/** The EAN-13 check digit of twelve digits. */
+export function ean13CheckDigit(twelve: string): number {
+  let sum = 0;
+  for (let i = 0; i < 12; i++) sum += Number(twelve[i]) * (i % 2 === 0 ? 1 : 3);
+  return (10 - (sum % 10)) % 10;
+}
+
+/** A scale label's item code and price in piastres, or null for any other barcode. */
+export function parseScaleLabel(
+  code: string,
+  prefix: string,
+): { readonly scaleCode: string; readonly priceMinor: bigint } | null {
+  if (!/^[0-9]{13}$/.test(code) || !code.startsWith(prefix)) return null;
+  if (ean13CheckDigit(code.slice(0, 12)) !== Number(code[12])) return null;
+  return { scaleCode: code.slice(2, 7), priceMinor: BigInt(code.slice(7, 12)) };
+}
+
+/**
+ * The weight (in thousandths of a kilo) behind a label's price at this price
+ * per kilo, as the server works it out: the nearest weight, or one either
+ * side of it, that gives the price back exactly; otherwise the nearest, and
+ * the label is flagged as printed at another price.
+ */
+export function labelWeight(
+  labelMinor: bigint,
+  priceMinor: bigint,
+): { readonly milli: bigint; readonly matches: boolean } | null {
+  if (labelMinor <= 0n || priceMinor <= 0n) return null;
+  const scaled = labelMinor * 1000n;
+  const q = scaled / priceMinor;
+  const guess = (scaled % priceMinor) * 2n >= priceMinor ? q + 1n : q;
+  for (const candidate of [guess, guess - 1n, guess + 1n]) {
+    if (candidate > 0n && lineMinor(candidate, priceMinor) === labelMinor)
+      return { milli: candidate, matches: true };
+  }
+  return guess > 0n ? { milli: guess, matches: false } : null;
 }
 
 /** Index the catalogue once: every barcode and SKU straight to its product. */
@@ -517,6 +590,8 @@ export function indexCatalogue(
   const index = new Map<string, Scanned>();
   for (const product of products) {
     index.set(`sku:${product.sku.toLowerCase()}`, { product, packMilli: 1000n, barcode: null });
+    if (product.scale_code)
+      index.set(`scale:${product.scale_code}`, { product, packMilli: 1000n, barcode: null });
     for (const b of product.barcodes) {
       index.set(`code:${b.code}`, { product, packMilli: milli(b.pack_quantity), barcode: b.code });
     }
@@ -524,11 +599,29 @@ export function indexCatalogue(
   return index;
 }
 
-/** What a scan or typed code finds: a barcode first, then a SKU. */
-export function findScanned(index: ReadonlyMap<string, Scanned>, input: string): Scanned | null {
+/** What a scan or typed code finds: a barcode first, then a scale label, then a SKU. */
+export function findScanned(
+  index: ReadonlyMap<string, Scanned>,
+  input: string,
+  scalePrefix: string | null = null,
+): Scanned | null {
   const code = input.trim();
   if (!code) return null;
-  return index.get(`code:${code}`) ?? index.get(`sku:${code.toLowerCase()}`) ?? null;
+  const direct = index.get(`code:${code}`);
+  if (direct) return direct;
+  const label = scalePrefix ? parseScaleLabel(code, scalePrefix) : null;
+  if (label) {
+    const found = index.get(`scale:${label.scaleCode}`);
+    const weight = found ? labelWeight(label.priceMinor, minor(found.product.price)) : null;
+    if (found && weight)
+      return {
+        product: found.product,
+        packMilli: weight.milli,
+        barcode: code,
+        label: { price: fromMinor(label.priceMinor), matches: weight.matches },
+      };
+  }
+  return index.get(`sku:${code.toLowerCase()}`) ?? null;
 }
 
 /** Products whose name or SKU contains every word typed (for searching by name). */
@@ -554,7 +647,10 @@ export function addToBasket(
   scanned: Scanned,
   quantity: bigint = scanned.packMilli,
 ): BasketLine[] {
-  const existing = lines.find((l) => l.product.id === scanned.product.id && l.price === null);
+  // A scale label is a package of its own: always a new line.
+  const existing = scanned.label
+    ? undefined
+    : lines.find((l) => l.product.id === scanned.product.id && l.price === null && !l.label);
   if (existing) {
     return lines.map((l) => (l === existing ? { ...l, quantity: l.quantity + quantity } : l));
   }
@@ -566,6 +662,8 @@ export function addToBasket(
       quantity,
       barcode: scanned.barcode,
       price: null,
+      label: scanned.label?.price ?? null,
+      labelMismatch: scanned.label ? !scanned.label.matches : false,
     },
   ];
 }
