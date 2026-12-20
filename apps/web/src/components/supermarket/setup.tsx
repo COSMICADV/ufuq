@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
 import { fetchMany } from '../../lib/api-client';
+import { saveFreshSettings } from '../../lib/fresh';
 import {
   loadBranches,
   loadPaymentMethods,
@@ -39,7 +40,7 @@ import { moneyText, problemText, productName, storeBase, StoreGate } from './sup
 import type { Surface } from './supermarket-parts';
 import { PinDialog } from './till';
 
-const TABS = ['branches', 'team', 'payments', 'products'] as const;
+const TABS = ['branches', 'team', 'payments', 'products', 'scales'] as const;
 type Tab = (typeof TABS)[number];
 
 /** `/admin/supermarket` — the owner sets the supermarket up: branches, team, payments, barcodes. */
@@ -75,7 +76,15 @@ function Setup({
   readonly reloadMe: () => void;
 }): React.JSX.Element {
   const t = createTranslator(locale);
-  const [tab, setTab] = useState<Tab>('branches');
+  // The open tab survives the page reloading what it knows (after a save).
+  const [tab, setTabState] = useState<Tab>(() => {
+    const hash = typeof window === 'undefined' ? '' : window.location.hash.slice(1);
+    return (TABS as readonly string[]).includes(hash) ? (hash as Tab) : 'branches';
+  });
+  const setTab = (next: Tab): void => {
+    setTabState(next);
+    window.history.replaceState(null, '', `#${next}`);
+  };
   const [pin, setPin] = useState(false);
   const base = storeBase(locale, surface);
   const steps = [
@@ -134,6 +143,7 @@ function Setup({
       {tab === 'team' ? <Team t={t} locale={locale} onChange={reloadMe} /> : null}
       {tab === 'payments' ? <Payments t={t} locale={locale} onChange={reloadMe} /> : null}
       {tab === 'products' ? <Products t={t} me={me} locale={locale} /> : null}
+      {tab === 'scales' ? <Scales t={t} me={me} locale={locale} onChange={reloadMe} /> : null}
       {pin ? (
         <PinDialog
           t={t}
@@ -722,6 +732,11 @@ function Products({
               {p.sold_by_weight ? (
                 <Badge tone="info">{t('supermarket.products.by_weight')}</Badge>
               ) : null}
+              {p.scale_code ? (
+                <Badge tone="info">
+                  {t('supermarket.products.scale_code_badge', { code: p.scale_code })}
+                </Badge>
+              ) : null}
             </Cell>,
             <Cell key="p" label={t('supermarket.products.price')}>
               <span className="store-num">{moneyText(p.price, me, locale)}</span>
@@ -776,15 +791,18 @@ function ProductDialog({
 }): React.JSX.Element {
   const [weighed, setWeighed] = useState(product.sold_by_weight);
   const [direct, setDirect] = useState(product.order_direct);
+  const [scaleCode, setScaleCode] = useState(product.scale_code ?? '');
   const [codes, setCodes] = useState(product.barcodes.map((b) => ({ ...b })));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const ok = codes.every(
-    (c) =>
-      /^[0-9A-Za-z-]{3,64}$/.test(c.code) &&
-      /^\d{1,9}(\.\d{1,3})?$/.test(c.pack_quantity) &&
-      c.pack_quantity !== '0',
-  );
+  const ok =
+    codes.every(
+      (c) =>
+        /^[0-9A-Za-z-]{3,64}$/.test(c.code) &&
+        /^\d{1,9}(\.\d{1,3})?$/.test(c.pack_quantity) &&
+        c.pack_quantity !== '0',
+    ) &&
+    (scaleCode === '' || (weighed && /^[0-9]{5}$/.test(scaleCode)));
   const submit = async (): Promise<void> => {
     setBusy(true);
     setError(null);
@@ -793,6 +811,7 @@ function ProductDialog({
         await saveStoreProduct(locale, product.id, {
           sold_by_weight: weighed,
           order_direct: direct,
+          scale_code: weighed && scaleCode ? scaleCode : null,
           barcodes: codes,
         }),
       );
@@ -824,6 +843,21 @@ function ProductDialog({
           checked={weighed}
           onChange={(e) => setWeighed(e.target.checked)}
         />
+        {weighed ? (
+          <Field label={t('supermarket.products.scale_code')}>
+            <Input
+              value={scaleCode}
+              dir="ltr"
+              inputMode="numeric"
+              maxLength={5}
+              placeholder="00042"
+              onChange={(e) => setScaleCode(e.target.value.replace(/\D/g, ''))}
+            />
+          </Field>
+        ) : null}
+        {weighed ? (
+          <p className="store-muted">{t('supermarket.products.scale_code_help')}</p>
+        ) : null}
         <Toggle
           label={t('supermarket.products.order_direct_help')}
           checked={direct}
@@ -882,5 +916,85 @@ function ProductDialog({
         ) : null}
       </div>
     </Modal>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Scales and expiry (phase 2b)
+// ---------------------------------------------------------------------------
+
+function Scales({
+  t,
+  me,
+  locale,
+  onChange,
+}: {
+  readonly t: Translator;
+  readonly me: SupermarketMe;
+  readonly locale: Locale;
+  readonly onChange: () => void;
+}): React.JSX.Element {
+  const [prefix, setPrefix] = useState(me.scale_prefix);
+  const [days, setDays] = useState(String(me.expiry_warning_days));
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const ok = /^2[0-9]$/.test(prefix) && /^\d{1,2}$/.test(days) && Number(days) <= 60;
+  const submit = async (): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    setSaved(false);
+    try {
+      await saveFreshSettings(locale, {
+        scale_prefix: prefix,
+        expiry_warning_days: Number(days),
+      });
+      setSaved(true);
+      onChange();
+    } catch (failure) {
+      setError(problemText(t, failure, locale));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const example = `${prefix}00042012506`.slice(0, 13);
+  return (
+    <section className="store-card">
+      <h2>{t('supermarket.scales.title')}</h2>
+      <p className="store-muted">{t('supermarket.scales.help')}</p>
+      <div className="store-form">
+        <Field label={t('supermarket.scales.prefix')}>
+          <Input
+            value={prefix}
+            dir="ltr"
+            inputMode="numeric"
+            maxLength={2}
+            onChange={(e) => setPrefix(e.target.value.replace(/\D/g, ''))}
+          />
+        </Field>
+        <p className="store-muted">{t('supermarket.scales.example', { code: example })}</p>
+        <Field label={t('supermarket.scales.warning_days')}>
+          <Input
+            value={days}
+            dir="ltr"
+            inputMode="numeric"
+            maxLength={2}
+            onChange={(e) => setDays(e.target.value.replace(/\D/g, ''))}
+          />
+        </Field>
+        <p className="store-muted">{t('supermarket.scales.warning_help')}</p>
+        {error ? (
+          <p className="store-failure" role="alert">
+            {error}
+          </p>
+        ) : null}
+        {saved ? <p role="status">{t('supermarket.scales.saved')}</p> : null}
+        <div className="store-row">
+          <Button loading={busy} disabled={!ok} onClick={() => void submit()}>
+            {t('supermarket.save')}
+          </Button>
+        </div>
+      </div>
+    </section>
   );
 }

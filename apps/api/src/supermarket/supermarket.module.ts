@@ -5,6 +5,8 @@ import { WarehouseModule } from '../warehouse/warehouse.module.js';
 
 import { BuyingController } from './buying.controller.js';
 import { BuyingService } from './buying.service.js';
+import { FreshController } from './fresh.controller.js';
+import { FreshService } from './fresh.service.js';
 import { SupermarketController } from './supermarket.controller.js';
 import { SupermarketService } from './supermarket.service.js';
 
@@ -15,7 +17,7 @@ import { SupermarketService } from './supermarket.service.js';
  */
 @Module({
   imports: [AuthModule, WarehouseModule],
-  controllers: [SupermarketController, BuyingController],
-  providers: [SupermarketService, BuyingService],
+  controllers: [SupermarketController, BuyingController, FreshController],
+  providers: [SupermarketService, BuyingService, FreshService],
 })
 export class SupermarketModule {}

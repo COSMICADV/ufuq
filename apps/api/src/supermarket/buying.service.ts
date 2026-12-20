@@ -60,6 +60,7 @@ import type {
 import { allows, requireAction, resolveSupermarket } from './supermarket-access.js';
 import type { SupermarketAccess } from './supermarket-access.js';
 import { lineTotal, money, quantity, quantityProblem } from './supermarket-rules.js';
+import { addLot } from './stock-lots.js';
 
 // ---------------------------------------------------------------------------
 // Payloads
@@ -341,7 +342,7 @@ function isUniqueViolation(error: unknown): boolean {
 }
 
 /** The only warehouse a branch role works with; null for the owner and a buyer (all of them). */
-async function scopeOf(
+export async function scopeOf(
   tx: TenantClient,
   access: SupermarketAccess,
 ): Promise<string | null | 'none'> {
@@ -354,7 +355,7 @@ async function scopeOf(
   return branch?.warehouseId ?? 'none';
 }
 
-function inScope(scope: string | null | 'none', warehouseId: string): boolean {
+export function inScope(scope: string | null | 'none', warehouseId: string): boolean {
   return scope === null || scope === warehouseId;
 }
 
@@ -850,9 +851,10 @@ export class BuyingService extends TenantScopedService {
             receivedBy: ctx.userId,
           },
         });
+        const lineIds = arriving.map(() => generateId());
         await tx.goodsReceiptLine.createMany({
-          data: arriving.map((a) => ({
-            id: generateId(),
+          data: arriving.map((a, index) => ({
+            id: lineIds[index] as string,
             companyId: ctx.companyId,
             receiptId,
             orderLineId: a.line.id,
@@ -889,6 +891,19 @@ export class BuyingService extends TenantScopedService {
             entries.map((e) => ({ productId: e.productId, warehouseId: e.warehouseId })),
           );
           await this.ledger.post(tx, ctx.companyId, ctx.userId, locked, entries, new Date());
+        }
+        // What arrived with an expiry date is a lot: it sells first expiry, first out.
+        for (const [index, a] of arriving.entries()) {
+          if (!a.expiry || !a.accepted.isPositive()) continue;
+          await addLot(tx, ctx.companyId, ctx.userId, {
+            productId: a.line.productId,
+            warehouseId: order.warehouseId,
+            lotCode: a.lotCode,
+            expiryDate: a.expiry,
+            quantity: a.accepted,
+            unitCost: money(a.line.unitCost),
+            receiptLineId: lineIds[index] ?? null,
+          });
         }
 
         const after = new Map<string, { received: Decimal; damaged: Decimal }>();

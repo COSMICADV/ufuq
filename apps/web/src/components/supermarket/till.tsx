@@ -11,12 +11,12 @@ import {
   closeTill,
   createSale,
   findScanned,
+  lineCharge,
   fromMilli,
   fromMinor,
   indexCatalogue,
   isMoneyText,
   isQuantityText,
-  lineMinor,
   loadCatalogue,
   loadTill,
   milli,
@@ -59,6 +59,9 @@ import {
 import type { Surface } from './supermarket-parts';
 
 /** `/…/till` — the supermarket till: scan, pay, print. */
+/** How often the till fetches prices again. */
+const CATALOGUE_REFRESH_MS = 5 * 60 * 1000;
+
 export function SupermarketTill({
   locale,
   surface,
@@ -232,6 +235,12 @@ function Counter({
   const catalogue = useResource(loadProducts);
   const products = catalogue.state.status === 'ready' ? catalogue.state.value : [];
   const index = useMemo(() => indexCatalogue(products), [products]);
+  // Prices change during the day (scheduled changes, markdowns): fetch them again every few minutes.
+  const reloadCatalogue = catalogue.reload;
+  useEffect(() => {
+    const timer = window.setInterval(reloadCatalogue, CATALOGUE_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [reloadCatalogue]);
 
   const [lines, setLines] = useState<BasketLine[]>([]);
   const [scan, setScan] = useState('');
@@ -245,7 +254,9 @@ function Counter({
   const approval = useApproval(me, locale);
   const totals = basketTotals(lines, taxRate);
   const results =
-    scan.trim().length >= 2 && !findScanned(index, scan) ? searchCatalogue(products, scan) : [];
+    scan.trim().length >= 2 && !findScanned(index, scan, me.scale_prefix)
+      ? searchCatalogue(products, scan)
+      : [];
 
   const focusScan = useCallback(() => {
     window.setTimeout(() => scanRef.current?.focus(), 0);
@@ -268,7 +279,14 @@ function Counter({
   };
 
   const onScan = (): void => {
-    const found = findScanned(index, scan);
+    const found = findScanned(index, scan, me.scale_prefix);
+    if (found?.label) {
+      // A scale label: weighed already, at the label's price.
+      setNotice(null);
+      setLines((current) => addToBasket(current, found));
+      setScan('');
+      return;
+    }
     if (found) {
       add(found.product, found.packMilli, found.barcode);
       setScan('');
@@ -282,6 +300,27 @@ function Counter({
     if (results.length === 0 && scan.trim())
       setNotice(t('supermarket.till.not_found', { code: scan.trim() }));
   };
+
+  // A fresh catalogue re-prices what is in the basket, so the till and the server agree.
+  useEffect(() => {
+    setLines((current) =>
+      current.map((l) => {
+        if (l.label && l.barcode) {
+          const again = findScanned(index, l.barcode, me.scale_prefix);
+          return again?.label
+            ? {
+                ...l,
+                product: again.product,
+                quantity: again.packMilli,
+                labelMismatch: !again.label.matches,
+              }
+            : l;
+        }
+        const fresh = products.find((p) => p.id === l.product.id);
+        return fresh && fresh !== l.product ? { ...l, product: fresh } : l;
+      }),
+    );
+  }, [products, index, me.scale_prefix]);
 
   const setQuantity = (line: BasketLine, quantity: bigint): void => {
     setLines((current) =>
@@ -404,13 +443,23 @@ function Counter({
                       <strong>{productName(line.product, locale)}</strong>
                       <small>
                         {moneyText(price, me, locale)} / {line.product.unit}
-                        {line.price !== null ? (
+                        {line.price !== null || line.labelMismatch ? (
                           <Badge tone="warning">{t('supermarket.till.price_changed')}</Badge>
+                        ) : null}
+                        {line.label ? (
+                          <Badge tone="info">{t('supermarket.till.scale_label')}</Badge>
+                        ) : null}
+                        {line.product.price_source === 'markdown' && line.price === null ? (
+                          <Badge tone="success">{t('supermarket.till.marked_down')}</Badge>
                         ) : null}
                       </small>
                     </div>
                     <div className="store-line__qty">
-                      {weighed ? (
+                      {line.label ? (
+                        <span className="store-qty">
+                          {quantityText(fromMilli(line.quantity), locale)} {line.product.unit}
+                        </span>
+                      ) : weighed ? (
                         <button
                           type="button"
                           className="store-qty"
@@ -443,16 +492,18 @@ function Counter({
                       )}
                     </div>
                     <strong className="store-num">
-                      {moneyText(fromMinor(lineMinor(line.quantity, minor(price))), me, locale)}
+                      {moneyText(fromMinor(lineCharge(line)), me, locale)}
                     </strong>
                     <div className="store-line__tools">
-                      <button
-                        type="button"
-                        className="store-link"
-                        onClick={() => setRepricing(line)}
-                      >
-                        {t('supermarket.till.change_price')}
-                      </button>
+                      {line.label ? null : (
+                        <button
+                          type="button"
+                          className="store-link"
+                          onClick={() => setRepricing(line)}
+                        >
+                          {t('supermarket.till.change_price')}
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="store-link store-link--danger"
@@ -510,14 +561,17 @@ function Counter({
           product={weighing}
           locale={locale}
           current={
-            lines.find((l) => l.product.id === weighing.id && l.price === null)?.quantity ?? null
+            lines.find((l) => l.product.id === weighing.id && l.price === null && !l.label)
+              ?.quantity ?? null
           }
           onClose={() => setWeighing(null)}
           onDone={(quantity) => {
             const product = weighing;
             setWeighing(null);
             setLines((current) => {
-              const existing = current.find((l) => l.product.id === product.id && l.price === null);
+              const existing = current.find(
+                (l) => l.product.id === product.id && l.price === null && !l.label,
+              );
               if (existing) return current.map((l) => (l === existing ? { ...l, quantity } : l));
               return addToBasket(current, { product, packMilli: 1000n, barcode: null }, quantity);
             });
@@ -825,7 +879,7 @@ function PayDialog({
           product_id: l.product.id,
           quantity: fromMilli(l.quantity),
           ...(l.barcode ? { barcode: l.barcode } : {}),
-          ...(l.price !== null ? { unit_price: l.price } : {}),
+          ...(l.price !== null && !l.label ? { unit_price: l.price } : {}),
         })),
         payments: rows.map((r) => ({
           method_id: r.methodId,

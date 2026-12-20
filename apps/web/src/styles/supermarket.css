@@ -648,3 +648,100 @@ button.store-qty {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* --- Fresh food (phase 2b) --------------------------------------------------- */
+
+.store-label-picks {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-block-size: 360px;
+  overflow-y: auto;
+}
+.store-label-picks label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.store-label-picks label:hover {
+  background: var(--surface-subtle);
+}
+.shelf-sheet {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(62mm, 1fr));
+  gap: 8px;
+  margin-block-start: 16px;
+}
+.shelf-label {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px dashed var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  color: #000;
+  break-inside: avoid;
+}
+.shelf-label h3 {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.shelf-label__price {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.shelf-label__price small {
+  font-size: 12px;
+  font-weight: 400;
+}
+.shelf-label__was {
+  margin: 0;
+  font-size: 11px;
+  text-decoration: line-through;
+}
+.shelf-label__bars {
+  inline-size: 100%;
+  block-size: 28px;
+  fill: #000;
+}
+.shelf-label__code {
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+@page shelf {
+  size: A4;
+  margin: 8mm;
+}
+@media print {
+  body.store-labels-printing * {
+    visibility: hidden;
+  }
+  body.store-labels-printing .shelf-sheet,
+  body.store-labels-printing .shelf-sheet * {
+    visibility: visible;
+  }
+  body.store-labels-printing .shelf-sheet {
+    page: shelf;
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    inline-size: 100%;
+    grid-template-columns: repeat(3, 1fr);
+    margin: 0;
+  }
+  body.store-labels-printing .shelf-label {
+    border: 1px solid #000;
+  }
+}

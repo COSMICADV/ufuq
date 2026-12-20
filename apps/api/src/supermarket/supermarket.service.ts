@@ -70,10 +70,14 @@ import type {
   UpdateProductDto,
   VoidSaleDto,
 } from './supermarket.dto.js';
+import { labelWeight, parseScaleLabel } from './fresh-rules.js';
+import type { PriceSource } from './fresh-rules.js';
+import { putBackForSale, takeForSale } from './stock-lots.js';
+import { loadStorePrices, pricesAt } from './store-prices.js';
 import {
   basketTotals,
   change,
-  lineTotal,
+  lineCharge,
   money,
   quantity,
   quantityProblem,
@@ -112,6 +116,9 @@ export interface SupermarketMePayload {
   readonly actions: readonly SupermarketAction[];
   readonly currency: string;
   readonly time_zone: string;
+  /** Phase 2b: the first two digits of a weighed label's barcode. */
+  readonly scale_prefix: string;
+  readonly expiry_warning_days: number;
   readonly has_pin: boolean;
   readonly methods: readonly {
     readonly id: string;
@@ -133,9 +140,14 @@ export interface CatalogueProduct {
   readonly name_en: string;
   readonly sku: string;
   readonly unit: string;
+  /** What it sells at in the till's branch now. */
   readonly price: string;
+  /** The product's own price. */
+  readonly base_price: string;
+  readonly price_source: PriceSource;
   readonly sold_by_weight: boolean;
   readonly order_direct: boolean;
+  readonly scale_code: string | null;
   readonly barcodes: readonly { readonly code: string; readonly pack_quantity: string }[];
 }
 
@@ -150,6 +162,8 @@ export interface SaleLinePayload {
   readonly list_price: string;
   readonly unit_price: string;
   readonly line_total: string;
+  /** Read from a scale label: the label's price is the line total. */
+  readonly scale_label: boolean;
   /** On a sale: how much has come back so far. */
   readonly returned_quantity: string;
   readonly restock: boolean | null;
@@ -307,6 +321,7 @@ function salePayload(row: SaleRow): SalePayload {
       list_price: money(l.listPrice).toString(),
       unit_price: money(l.unitPrice).toString(),
       line_total: money(l.lineTotal).toString(),
+      scale_label: l.scaleLabel,
       returned_quantity: Decimal.sum(
         l.returns.map((r) => quantity(r.quantity)),
         3,
@@ -384,6 +399,10 @@ export class SupermarketService extends TenantScopedService {
         where: { id: ctx.companyId },
         select: { currency: true, timezone: true },
       });
+      const settings = await tx.supermarketSettings.findUnique({
+        where: { companyId: ctx.companyId },
+        select: { scalePrefix: true, expiryWarningDays: true },
+      });
       const base = {
         enabled: access.enabled,
         owner: access.owner,
@@ -392,6 +411,8 @@ export class SupermarketService extends TenantScopedService {
         actions: actionsOf(access),
         currency: company?.currency ?? 'EGP',
         time_zone: company?.timezone ?? 'Africa/Cairo',
+        scale_prefix: settings?.scalePrefix ?? '21',
+        expiry_warning_days: settings?.expiryWarningDays ?? 3,
       };
       const working = access.owner || access.role !== null;
       if (!access.enabled || !working) {
@@ -591,7 +612,12 @@ export class SupermarketService extends TenantScopedService {
     return this.tenant(ctx, async (tx) => {
       const access = await resolveSupermarket(tx, ctx);
       if (!access.owner) requireAction(access, 'sell');
-      return this.loadCatalogue(tx, false);
+      // Priced for the branch of the open till, else the member's own branch.
+      const shift = await tx.restaurantShift.findFirst({
+        where: { userId: ctx.userId, closedAt: null },
+        select: { branchId: true },
+      });
+      return this.loadCatalogue(tx, false, shift?.branchId ?? access.branchId);
     });
   }
 
@@ -599,11 +625,15 @@ export class SupermarketService extends TenantScopedService {
   products(ctx: AuthContext): Promise<CatalogueProduct[]> {
     return this.tenant(ctx, async (tx) => {
       requireOwner(await resolveSupermarket(tx, ctx));
-      return this.loadCatalogue(tx, true);
+      return this.loadCatalogue(tx, true, null);
     });
   }
 
-  private async loadCatalogue(tx: TenantClient, all: boolean): Promise<CatalogueProduct[]> {
+  private async loadCatalogue(
+    tx: TenantClient,
+    all: boolean,
+    branchId: string | null,
+  ): Promise<CatalogueProduct[]> {
     const rows = await tx.product.findMany({
       where: { deletedAt: null, ...(all ? {} : { status: 'active' }) },
       orderBy: [{ nameEn: 'asc' }],
@@ -616,18 +646,31 @@ export class SupermarketService extends TenantScopedService {
         sellingPrice: true,
         soldByWeight: true,
         orderDirect: true,
+        scaleCode: true,
         barcodes: { select: { code: true, packQuantity: true }, orderBy: { createdAt: 'asc' } },
       },
     });
+    const now = new Date();
+    const prices = branchId
+      ? pricesAt(
+          rows.map((r) => ({ id: r.id, base: money(r.sellingPrice) })),
+          await loadStorePrices(tx, branchId, null, now),
+          branchId,
+          now,
+        )
+      : null;
     return rows.map((r) => ({
       id: r.id,
       name_ar: r.nameAr,
       name_en: r.nameEn,
       sku: r.sku,
       unit: r.unit,
-      price: money(r.sellingPrice).toString(),
+      price: (prices?.get(r.id)?.price ?? money(r.sellingPrice)).toString(),
+      base_price: money(r.sellingPrice).toString(),
+      price_source: prices?.get(r.id)?.source ?? 'base',
       sold_by_weight: r.soldByWeight,
       order_direct: r.orderDirect,
+      scale_code: r.scaleCode,
       barcodes: r.barcodes.map((b) => ({
         code: b.code,
         pack_quantity: quantity(b.packQuantity).toString(),
@@ -650,10 +693,29 @@ export class SupermarketService extends TenantScopedService {
             id: true,
             soldByWeight: true,
             orderDirect: true,
+            scaleCode: true,
             barcodes: { select: { code: true } },
           },
         });
         if (!product) throw notFound();
+        const weighed = dto.sold_by_weight ?? product.soldByWeight;
+        const scaleCode = dto.scale_code === undefined ? product.scaleCode : dto.scale_code;
+        // Only a weighed product has a scale label.
+        if (scaleCode !== null && !weighed) throw fieldError({ scale_code: ['not_weighed'] });
+        if (dto.scale_code) {
+          const clash = await tx.product.findFirst({
+            where: { scaleCode: dto.scale_code, id: { not: id } },
+            select: { nameAr: true, nameEn: true },
+          });
+          if (clash)
+            throw new AppException(ERROR_CODES.VALIDATION_FAILED, 422, {
+              fields: {
+                scale_code: ['already_taken'],
+                product_name_ar: [clash.nameAr],
+                product_name_en: [clash.nameEn],
+              },
+            });
+        }
         if (dto.barcodes) {
           const codes = dto.barcodes.map((b) => b.code);
           if (new Set(codes).size !== codes.length) throw fieldError({ barcodes: ['duplicate'] });
@@ -686,12 +748,17 @@ export class SupermarketService extends TenantScopedService {
             })),
           });
         }
-        if (dto.sold_by_weight !== undefined || dto.order_direct !== undefined) {
+        if (
+          dto.sold_by_weight !== undefined ||
+          dto.order_direct !== undefined ||
+          scaleCode !== product.scaleCode
+        ) {
           await tx.product.update({
             where: { id },
             data: {
               ...(dto.sold_by_weight !== undefined ? { soldByWeight: dto.sold_by_weight } : {}),
               ...(dto.order_direct !== undefined ? { orderDirect: dto.order_direct } : {}),
+              ...(scaleCode !== product.scaleCode ? { scaleCode } : {}),
             },
           });
         }
@@ -704,23 +771,28 @@ export class SupermarketService extends TenantScopedService {
           oldValues: {
             sold_by_weight: product.soldByWeight,
             order_direct: product.orderDirect,
+            scale_code: product.scaleCode,
             barcodes: product.barcodes.map((b) => b.code),
           },
           newValues: {
             ...(dto.sold_by_weight !== undefined ? { sold_by_weight: dto.sold_by_weight } : {}),
             ...(dto.order_direct !== undefined ? { order_direct: dto.order_direct } : {}),
+            ...(scaleCode !== product.scaleCode ? { scale_code: scaleCode } : {}),
             ...(dto.barcodes ? { barcodes: dto.barcodes.map((b) => b.code) } : {}),
           },
           ipAddress: origin.ipAddress,
           userAgent: origin.userAgent,
         });
-        const [row] = (await this.loadCatalogue(tx, true)).filter((p) => p.id === id);
+        const [row] = (await this.loadCatalogue(tx, true, null)).filter((p) => p.id === id);
         if (!row) throw notFound();
         return row;
       });
     } catch (error) {
       // Two owners saving the same new code at once.
-      if (isUniqueViolation(error)) throw fieldError({ barcodes: ['already_taken'] });
+      if (isUniqueViolation(error))
+        throw fieldError(
+          dto.scale_code ? { scale_code: ['already_taken'] } : { barcodes: ['already_taken'] },
+        );
       throw error;
     }
   }
@@ -1017,21 +1089,62 @@ export class SupermarketService extends TenantScopedService {
             unit: true,
             sellingPrice: true,
             soldByWeight: true,
+            scaleCode: true,
             barcodes: { select: { code: true } },
           },
         });
         const byId = new Map(products.map((p) => [p.id, p]));
+        // Prices: the branch's price now (a scheduled change or a markdown), else the product's own.
+        const now = new Date();
+        const prices = pricesAt(
+          products.map((p) => ({ id: p.id, base: money(p.sellingPrice) })),
+          await loadStorePrices(tx, branch.id, ids, now),
+          branch.id,
+          now,
+        );
+        const settings = await tx.supermarketSettings.findUnique({
+          where: { companyId: ctx.companyId },
+          select: { scalePrefix: true },
+        });
+        const prefix = settings?.scalePrefix ?? '21';
         const lines = dto.lines.map((line, index) => {
+          const at = `lines.${String(index)}`;
           const product = byId.get(line.product_id);
-          if (!product) throw fieldError({ [`lines.${String(index)}.product_id`]: ['not_found'] });
+          if (!product) throw fieldError({ [`${at}.product_id`]: ['not_found'] });
+          const listPrice = prices.get(product.id)?.price ?? money(product.sellingPrice);
+          // A scale label: its price is charged, its weight worked out here.
+          const label =
+            line.barcode && product.scaleCode ? parseScaleLabel(line.barcode, prefix) : null;
+          if (label && label.scaleCode === product.scaleCode) {
+            if (line.unit_price !== undefined)
+              throw fieldError({ [`${at}.unit_price`]: ['locked'] });
+            const weight = labelWeight(label.price, listPrice);
+            if (!weight) throw fieldError({ [`${at}.barcode`]: ['invalid'] });
+            return {
+              product,
+              quantity: weight.quantity,
+              listPrice,
+              unitPrice: listPrice,
+              labelTotal: label.price,
+              labelMismatch: !weight.matches,
+              barcode: line.barcode ?? null,
+            };
+          }
           const q = quantity(line.quantity);
           const problem = quantityProblem(q, product.soldByWeight);
-          if (problem) throw fieldError({ [`lines.${String(index)}.quantity`]: [problem] });
+          if (problem) throw fieldError({ [`${at}.quantity`]: [problem] });
           if (line.barcode && !product.barcodes.some((b) => b.code === line.barcode))
-            throw fieldError({ [`lines.${String(index)}.barcode`]: ['not_found'] });
-          const listPrice = money(product.sellingPrice);
+            throw fieldError({ [`${at}.barcode`]: ['not_found'] });
           const unitPrice = line.unit_price === undefined ? listPrice : money(line.unit_price);
-          return { product, quantity: q, listPrice, unitPrice, barcode: line.barcode ?? null };
+          return {
+            product,
+            quantity: q,
+            listPrice,
+            unitPrice,
+            labelTotal: null,
+            labelMismatch: false,
+            barcode: line.barcode ?? null,
+          };
         });
         const totals = basketTotals(lines);
         const approvedBy = totals.overridden
@@ -1103,9 +1216,10 @@ export class SupermarketService extends TenantScopedService {
             quantity: l.quantity.toString(),
             listPrice: l.listPrice.toString(),
             unitPrice: l.unitPrice.toString(),
-            lineTotal: lineTotal(l.quantity, l.unitPrice).toString(),
+            lineTotal: lineCharge(l).toString(),
             unitCost: costs.get(l.product.id)?.toString() ?? null,
             sortOrder: index,
+            scaleLabel: l.labelTotal !== null,
           })),
         });
         if (tenders.length > 0) {
@@ -1197,6 +1311,12 @@ export class SupermarketService extends TenantScopedService {
         referenceId: saleId,
       });
     }
+    const before = new Map(
+      productIds.map((productId) => [
+        productId,
+        locked.get(`${productId}|${warehouseId}`)?.quantity ?? quantity('0'),
+      ]),
+    );
     try {
       await this.ledger.post(
         tx,
@@ -1207,6 +1327,19 @@ export class SupermarketService extends TenantScopedService {
         new Date(),
         company.allowNegativeStock ? 'allow' : 'refuse',
       );
+      // The dated part of that stock: lots, first expiry first out.
+      for (const entry of entries) {
+        await takeForSale(
+          tx,
+          ctx.companyId,
+          ctx.userId,
+          saleId,
+          entry.productId,
+          warehouseId,
+          entry.quantity.negate(),
+          before.get(entry.productId) ?? quantity('0'),
+        );
+      }
     } catch (error) {
       // The cashier needs to know which product is short, not just its id.
       if (error instanceof AppException && error.appErrorCode === ERROR_CODES.STOCK_INSUFFICIENT) {
@@ -1664,6 +1797,32 @@ export class SupermarketService extends TenantScopedService {
     );
     // A damaged item comes in and goes out at once, so it can never go short.
     await this.ledger.post(tx, ctx.companyId, ctx.userId, locked, entries, new Date(), 'allow');
+    // Back into the lots the sale took from; a damaged item is not back on the shelf.
+    if (items === null) {
+      for (const e of entries)
+        await putBackForSale(
+          tx,
+          ctx.companyId,
+          ctx.userId,
+          saleId,
+          e.productId,
+          e.warehouseId,
+          null,
+          'voided',
+        );
+    } else {
+      for (const i of items.filter((x) => x.restock))
+        await putBackForSale(
+          tx,
+          ctx.companyId,
+          ctx.userId,
+          saleId,
+          i.productId,
+          i.warehouseId,
+          i.quantity,
+          'returned',
+        );
+    }
   }
 
   // -------------------------------------------------------------------------
