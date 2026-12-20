@@ -64,6 +64,8 @@ export interface SupermarketMe {
     readonly id: string;
     readonly name: string;
     readonly kind: PaymentKind;
+    /** "On account": for a customer with a credit limit. */
+    readonly on_account?: boolean;
   }[];
   readonly refund_reasons: readonly { readonly id: string; readonly name: string }[];
   readonly approvers: readonly Approver[];
@@ -101,6 +103,8 @@ export interface SaleLine {
   readonly line_total: string;
   /** Read from a scale label: the label's price is the line total. */
   readonly scale_label: boolean;
+  readonly discount?: string;
+  readonly promotion?: string | null;
   readonly returned_quantity: string;
   readonly restock: boolean | null;
 }
@@ -122,6 +126,14 @@ export interface Sale {
   readonly approved_by: string | null;
   readonly reason: string | null;
   readonly original: { readonly id: string; readonly number: number } | null;
+  readonly customer?: { readonly id: string; readonly name: string; readonly phone: string } | null;
+  /** Taken off by promotions. */
+  readonly discount?: string;
+  readonly offline?: boolean;
+  readonly sold_at?: string | null;
+  /** Made offline at prices the server would not have charged: for a supervisor to look at. */
+  readonly price_review?: boolean;
+  readonly e_receipt?: { readonly status: string; readonly uuid: string } | null;
   readonly voided_at: string | null;
   readonly void_reason: string | null;
   readonly lines: readonly SaleLine[];
@@ -313,6 +325,8 @@ export interface SaleInput {
     readonly quantity: string;
     readonly barcode?: string;
     readonly unit_price?: string;
+    /** Offline only: what the line charged. */
+    readonly charged?: string;
   }[];
   readonly payments: readonly {
     readonly method_id: string;
@@ -320,6 +334,9 @@ export interface SaleInput {
     readonly tendered?: string;
   }[];
   readonly approval?: Approval;
+  readonly customer_id?: string;
+  readonly offline?: boolean;
+  readonly sold_at?: string;
 }
 
 export function createSale(locale: Locale, body: SaleInput): Promise<Sale> {
@@ -394,6 +411,19 @@ export function problemKey(error: unknown): string {
   if (approval === 'invalid') return 'supermarket.problem.approval_invalid';
   if (approval === 'locked') return 'supermarket.problem.approval_locked';
   if (issue('branch') === 'warehouse_required') return 'supermarket.problem.no_warehouse';
+  if (issue('customer_id') === 'no_credit') return 'supermarket.problem.no_credit';
+  if (issue('customer_id') === 'not_found') return 'supermarket.problem.customer_gone';
+  if (issue('phone') === 'invalid') return 'supermarket.problem.phone_invalid';
+  if (issue('phone') === 'already_taken') return 'supermarket.problem.phone_taken';
+  if (issue('time_to') === 'end_before_start') return 'supermarket.problem.hours_order';
+  if (issue('time_to') === 'required') return 'supermarket.problem.hours_both';
+  if (
+    ['rin', 'trade_name', 'activity_code', 'client_id', 'client_secret'].some(
+      (f) => issue(f) === 'required',
+    )
+  )
+    return 'supermarket.problem.eta_missing';
+  if (issue('product_ids') === 'not_found') return 'supermarket.problem.product_gone';
   if (issue('payments') === 'not_equal') return 'supermarket.problem.not_equal';
   if (issue('refunds') === 'not_equal') return 'supermarket.problem.refund_not_equal';
   if (issue('note') === 'required') return 'supermarket.problem.note_required';
@@ -505,11 +535,15 @@ export interface BasketLine {
   readonly label?: string | null;
   /** The label was printed at another price than the product's now (needs approval). */
   readonly labelMismatch?: boolean;
+  /** Taken off by a promotion, in piastres (worked out from the running promotions). */
+  readonly discount?: bigint;
+  readonly promotion?: string | null;
 }
 
 /** What a line charges: its label's price, or quantity × price. */
 export function lineCharge(line: BasketLine): bigint {
-  return line.label ? minor(line.label) : lineMinor(line.quantity, minor(unitPrice(line)));
+  if (line.label) return minor(line.label);
+  return lineMinor(line.quantity, minor(unitPrice(line))) - (line.discount ?? 0n);
 }
 
 export function unitPrice(line: BasketLine): string {
@@ -524,12 +558,15 @@ export function basketTotals(
   readonly vat: bigint;
   readonly items: number;
   readonly changed: boolean;
+  /** Taken off by promotions. */
+  readonly discount: bigint;
 } {
   const total = lines.reduce((sum, l) => sum + lineCharge(l), 0n);
   return {
     total,
     vat: vatMinor(total, taxRate),
     items: lines.length,
+    discount: lines.reduce((sum, l) => sum + (l.discount ?? 0n), 0n),
     changed: lines.some(
       (l) => (l.price !== null && l.price !== l.product.price) || l.labelMismatch === true,
     ),

@@ -125,7 +125,7 @@ export class AppModule {
         IdentityModule,
         BillingModule.register({ scheduler: options.backgroundJobs }),
         RestaurantModule,
-        SupermarketModule,
+        SupermarketModule.register({ scheduler: options.backgroundJobs }),
       ],
       providers: [
         { provide: APP_ENV, useValue: env },

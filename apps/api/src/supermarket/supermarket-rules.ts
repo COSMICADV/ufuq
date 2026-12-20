@@ -138,11 +138,18 @@ export interface PricedLine {
   readonly labelTotal?: Decimal | null;
   /** The label was printed at another price than the product's now (a price change). */
   readonly labelMismatch?: boolean;
+  /** Taken off by a promotion. */
+  readonly discount?: Decimal | null;
+  /** Offline: what the till charged, kept as it was. */
+  readonly charged?: Decimal | null;
 }
 
-/** What a line charges: its label's price, or quantity × unit price. */
+/** What a line charges: as charged offline, its label's price, or quantity × unit price less any promotion. */
 export function lineCharge(l: PricedLine): Decimal {
-  return l.labelTotal ?? lineTotal(l.quantity, l.unitPrice);
+  if (l.charged) return l.charged;
+  if (l.labelTotal) return l.labelTotal;
+  const gross = lineTotal(l.quantity, l.unitPrice);
+  return l.discount ? gross.subtract(l.discount) : gross;
 }
 
 export interface BasketTotals {
@@ -239,7 +246,12 @@ export function refundFor(input: {
 }): Decimal {
   const after = input.returnedQuantity.add(input.quantity);
   if (after.equals(input.soldQuantity)) return input.lineTotal.subtract(input.refundedSoFar);
-  return lineTotal(input.quantity, input.unitPrice);
+  // A share of what the line charged, so a promotion's discount comes back in proportion.
+  return input.lineTotal
+    .rescale(8)
+    .multiply(input.quantity, 'none')
+    .divide(input.soldQuantity.rescale(8), 'nearest')
+    .rescale(MONEY_SCALE, 'nearest');
 }
 
 /** Money given back through one method: never more than that method took on the sale. */

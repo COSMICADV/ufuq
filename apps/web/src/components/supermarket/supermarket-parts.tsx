@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
+import { cached } from '../../lib/offline';
 import { loadSupermarketMe, problemKey, shortProduct } from '../../lib/supermarket';
 import type {
   Approval,
@@ -132,7 +133,11 @@ export function StoreGate({
   readonly children: (me: SupermarketMe, reload: () => void) => ReactNode;
 }): React.JSX.Element {
   const t = createTranslator(locale);
-  const load = useCallback((signal: AbortSignal) => loadSupermarketMe(locale, signal), [locale]);
+  // Kept for the offline till: a reload without a connection still knows who is selling.
+  const load = useCallback(
+    (signal: AbortSignal) => cached('me', () => loadSupermarketMe(locale, signal)),
+    [locale],
+  );
   const me = useResource(load);
   const frame = (body: ReactNode): React.JSX.Element => (
     <StorePage t={t} title={title} {...(description !== undefined ? { description } : {})}>
@@ -377,6 +382,11 @@ export function Receipt({
                     : ''}
                   {line.restock === false ? ` · ${t('supermarket.returns.damaged')}` : ''}
                 </small>
+                {line.discount && line.discount !== '0.00' ? (
+                  <small>
+                    {line.promotion ?? t('supermarket.receipt.promotion')} −{m(line.discount)}
+                  </small>
+                ) : null}
               </td>
               <td className="store-num">{m(line.line_total)}</td>
             </tr>
@@ -384,6 +394,12 @@ export function Receipt({
         </tbody>
       </table>
       <dl className="store-receipt__totals">
+        {sale.discount && sale.discount !== '0.00' ? (
+          <div>
+            <dt>{t('supermarket.receipt.you_saved')}</dt>
+            <dd>{m(sale.discount)}</dd>
+          </div>
+        ) : null}
         <div className="store-receipt__total">
           <dt>
             {sale.kind === 'return'
@@ -415,6 +431,19 @@ export function Receipt({
           </div>
         ))}
       </dl>
+      {sale.customer ? (
+        <p className="store-receipt__meta">
+          {t('supermarket.receipt.customer', { name: sale.customer.name })}
+        </p>
+      ) : null}
+      {sale.e_receipt ? (
+        <p className="store-receipt__meta" dir="ltr">
+          {t('supermarket.receipt.e_receipt')} {sale.e_receipt.uuid.slice(0, 16)}…
+        </p>
+      ) : null}
+      {sale.offline ? (
+        <p className="store-receipt__meta">{t('supermarket.receipt.offline')}</p>
+      ) : null}
       <p className="store-receipt__thanks">{t('supermarket.receipt.thanks')}</p>
     </div>
   );

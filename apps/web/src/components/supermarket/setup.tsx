@@ -38,9 +38,10 @@ import { useResource } from '../settings/use-resource';
 
 import { moneyText, problemText, productName, storeBase, StoreGate } from './supermarket-parts';
 import type { Surface } from './supermarket-parts';
+import { EtaSetup } from './eta-setup';
 import { PinDialog } from './till';
 
-const TABS = ['branches', 'team', 'payments', 'products', 'scales'] as const;
+const TABS = ['branches', 'team', 'payments', 'products', 'scales', 'e_receipts'] as const;
 type Tab = (typeof TABS)[number];
 
 /** `/admin/supermarket` — the owner sets the supermarket up: branches, team, payments, barcodes. */
@@ -144,6 +145,7 @@ function Setup({
       {tab === 'payments' ? <Payments t={t} locale={locale} onChange={reloadMe} /> : null}
       {tab === 'products' ? <Products t={t} me={me} locale={locale} /> : null}
       {tab === 'scales' ? <Scales t={t} me={me} locale={locale} onChange={reloadMe} /> : null}
+      {tab === 'e_receipts' ? <EtaSetup t={t} me={me} locale={locale} /> : null}
       {pin ? (
         <PinDialog
           t={t}

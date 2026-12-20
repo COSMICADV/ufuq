@@ -70,6 +70,8 @@ import type {
   UpdateProductDto,
   VoidSaleDto,
 } from './supermarket.dto.js';
+import { issueEtaReceipt, loadPromotions, lockedBalance, ruleOf } from './commerce.js';
+import { bestPromotion, creditProblem, promotionRuns } from './customer-rules.js';
 import { labelWeight, parseScaleLabel } from './fresh-rules.js';
 import type { PriceSource } from './fresh-rules.js';
 import { putBackForSale, takeForSale } from './stock-lots.js';
@@ -124,6 +126,8 @@ export interface SupermarketMePayload {
     readonly id: string;
     readonly name: string;
     readonly kind: PaymentKind;
+    /** "On account": the customer pays later (needs a customer with a credit limit). */
+    readonly on_account: boolean;
   }[];
   readonly refund_reasons: readonly { readonly id: string; readonly name: string }[];
   /** Who can approve at a till: supervisors of a branch (with its id) and the owner (null). */
@@ -164,6 +168,9 @@ export interface SaleLinePayload {
   readonly line_total: string;
   /** Read from a scale label: the label's price is the line total. */
   readonly scale_label: boolean;
+  /** Taken off by a promotion (already out of the line total). */
+  readonly discount: string;
+  readonly promotion: string | null;
   /** On a sale: how much has come back so far. */
   readonly returned_quantity: string;
   readonly restock: boolean | null;
@@ -186,6 +193,14 @@ export interface SalePayload {
   readonly approved_by: string | null;
   readonly reason: string | null;
   readonly original: { readonly id: string; readonly number: number } | null;
+  /** Phase 3: the customer, what promotions took off, and a sale made offline. */
+  readonly customer: { readonly id: string; readonly name: string; readonly phone: string } | null;
+  readonly discount: string;
+  readonly offline: boolean;
+  readonly sold_at: string | null;
+  readonly price_review: boolean;
+  /** The e-receipt sent to the tax authority, if any. */
+  readonly e_receipt: { readonly status: string; readonly uuid: string } | null;
   readonly voided_at: string | null;
   readonly void_reason: string | null;
   readonly lines: readonly SaleLinePayload[];
@@ -266,8 +281,13 @@ const SALE_INCLUDE = {
   original: { select: { id: true, number: true } },
   lines: {
     orderBy: { sortOrder: 'asc' },
-    include: { returns: { select: { quantity: true, sale: { select: { status: true } } } } },
+    include: {
+      returns: { select: { quantity: true, sale: { select: { status: true } } } },
+      promotion: { select: { name: true } },
+    },
   },
+  customer: { select: { id: true, name: true, phone: true } },
+  etaReceipts: { select: { status: true, uuid: true, receiptType: true } },
   payments: {
     orderBy: { createdAt: 'asc' },
     include: { method: { select: { name: true } } },
@@ -304,10 +324,20 @@ function salePayload(row: SaleRow): SalePayload {
     total: money(row.total).toString(),
     tax_rate: money(row.taxRate).toString(),
     tax_included: money(row.taxIncluded).toString(),
-    price_changed: !money(row.subtotal).equals(money(row.total)),
+    // Promotions are not a price change; an override or an old scale label is.
+    price_changed: !money(row.subtotal).subtract(money(row.discount)).equals(money(row.total)),
     approved_by: row.approvedBy,
     reason: row.reason,
     original: row.original,
+    customer: row.customer,
+    discount: money(row.discount).toString(),
+    offline: row.offline,
+    sold_at: row.soldAt ? row.soldAt.toISOString() : null,
+    price_review: row.priceReview,
+    e_receipt: (() => {
+      const r = row.etaReceipts.find((x) => x.receiptType === (row.kind === 'sale' ? 's' : 'r'));
+      return r ? { status: r.status, uuid: r.uuid } : null;
+    })(),
     voided_at: row.voidedAt ? row.voidedAt.toISOString() : null,
     void_reason: row.voidReason,
     lines: row.lines.map((l) => ({
@@ -322,6 +352,8 @@ function salePayload(row: SaleRow): SalePayload {
       unit_price: money(l.unitPrice).toString(),
       line_total: money(l.lineTotal).toString(),
       scale_label: l.scaleLabel,
+      discount: money(l.discount).toString(),
+      promotion: l.promotion?.name ?? null,
       returned_quantity: Decimal.sum(
         l.returns.map((r) => quantity(r.quantity)),
         3,
@@ -449,7 +481,7 @@ export class SupermarketService extends TenantScopedService {
       const methods = await tx.restaurantPaymentMethod.findMany({
         where: { active: true },
         orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-        select: { id: true, name: true, kind: true },
+        select: { id: true, name: true, kind: true, onAccount: true },
       });
       const reasons = await tx.restaurantReason.findMany({
         where: { kind: 'refund', active: true },
@@ -464,7 +496,12 @@ export class SupermarketService extends TenantScopedService {
         branch,
         branches,
         has_pin: withPin.has(ctx.userId),
-        methods,
+        methods: methods.map((m) => ({
+          id: m.id,
+          name: m.name,
+          kind: m.kind,
+          on_account: m.onAccount,
+        })),
         refund_reasons: reasons,
         approvers,
       };
@@ -611,7 +648,8 @@ export class SupermarketService extends TenantScopedService {
   catalogue(ctx: AuthContext): Promise<CatalogueProduct[]> {
     return this.tenant(ctx, async (tx) => {
       const access = await resolveSupermarket(tx, ctx);
-      if (!access.owner) requireAction(access, 'sell');
+      // The till, and whoever sets promotions, picks from it.
+      if (!access.owner && !allows(access, 'prices')) requireAction(access, 'sell');
       // Priced for the branch of the open till, else the member's own branch.
       const shift = await tx.restaurantShift.findFirst({
         where: { userId: ctx.userId, closedAt: null },
@@ -1063,10 +1101,29 @@ export class SupermarketService extends TenantScopedService {
             throw fieldError({ client_key: ['already_taken'] });
           return seen.id;
         }
-        const shift = await tx.restaurantShift.findFirst({
-          where: { userId: ctx.userId, closedAt: null },
-          select: { id: true, branchId: true },
-        });
+        // Offline: the sale happened at sold_at (never later than now), in the till open then.
+        const offline = dto.offline === true;
+        const nowAt = new Date();
+        const soldAt =
+          offline && dto.sold_at
+            ? new Date(Math.min(Date.parse(dto.sold_at), nowAt.getTime()))
+            : null;
+        const shift =
+          (await tx.restaurantShift.findFirst({
+            where: { userId: ctx.userId, closedAt: null },
+            select: { id: true, branchId: true },
+          })) ??
+          (soldAt
+            ? await tx.restaurantShift.findFirst({
+                where: {
+                  userId: ctx.userId,
+                  openedAt: { lte: soldAt },
+                  closedAt: { gte: soldAt },
+                },
+                orderBy: { openedAt: 'desc' },
+                select: { id: true, branchId: true },
+              })
+            : null);
         if (!shift) throw shiftRequired();
         if (!access.owner && shift.branchId !== access.branchId) throw shiftRequired();
 
@@ -1095,13 +1152,20 @@ export class SupermarketService extends TenantScopedService {
         });
         const byId = new Map(products.map((p) => [p.id, p]));
         // Prices: the branch's price now (a scheduled change or a markdown), else the product's own.
-        const now = new Date();
+        const now = soldAt ?? nowAt;
         const prices = pricesAt(
           products.map((p) => ({ id: p.id, base: money(p.sellingPrice) })),
           await loadStorePrices(tx, branch.id, ids, now),
           branch.id,
           now,
         );
+        const company = await tx.company.findUniqueOrThrow({
+          where: { id: ctx.companyId },
+          select: { timezone: true },
+        });
+        const promotions = (await loadPromotions(tx, branch.id, now))
+          .map(ruleOf)
+          .filter((r) => promotionRuns(r, branch.id, now, company.timezone));
         const settings = await tx.supermarketSettings.findUnique({
           where: { companyId: ctx.companyId },
           select: { scalePrefix: true },
@@ -1128,6 +1192,9 @@ export class SupermarketService extends TenantScopedService {
               labelTotal: label.price,
               labelMismatch: !weight.matches,
               barcode: line.barcode ?? null,
+              discount: null,
+              promotion: null,
+              charged: offline && line.charged !== undefined ? money(line.charged) : null,
             };
           }
           const q = quantity(line.quantity);
@@ -1136,6 +1203,10 @@ export class SupermarketService extends TenantScopedService {
           if (line.barcode && !product.barcodes.some((b) => b.code === line.barcode))
             throw fieldError({ [`${at}.barcode`]: ['not_found'] });
           const unitPrice = line.unit_price === undefined ? listPrice : money(line.unit_price);
+          // The best promotion, on a line at the product's own price.
+          const promotion = unitPrice.equals(listPrice)
+            ? bestPromotion(promotions, product.id, q, unitPrice)
+            : null;
           return {
             product,
             quantity: q,
@@ -1144,20 +1215,52 @@ export class SupermarketService extends TenantScopedService {
             labelTotal: null,
             labelMismatch: false,
             barcode: line.barcode ?? null,
+            discount: promotion?.discount ?? null,
+            promotion,
+            charged: offline && line.charged !== undefined ? money(line.charged) : null,
           };
         });
         const totals = basketTotals(lines);
-        const approvedBy = totals.overridden
-          ? await this.approver(tx, ctx, access, branch.id, dto.approval)
+        // Offline, what the till charged stands; a difference from the server's prices is reviewed.
+        const priceReview =
+          offline &&
+          (totals.overridden ||
+            lines.some((l) => l.charged && !l.charged.equals(lineCharge({ ...l, charged: null }))));
+
+        // The customer, and anything taken on their account.
+        const customer = dto.customer_id
+          ? await tx.storeCustomer.findFirst({
+              where: { id: dto.customer_id, archivedAt: null },
+              select: { id: true },
+            })
           : null;
+        if (dto.customer_id && !customer) throw fieldError({ customer_id: ['not_found'] });
 
         // The money: active methods, exactly the total.
         const methodIds = [...new Set(dto.payments.map((p) => p.method_id))];
         const methods = await tx.restaurantPaymentMethod.findMany({
           where: { id: { in: methodIds }, active: true },
-          select: { id: true, kind: true },
+          select: { id: true, kind: true, onAccount: true },
         });
         const kinds = new Map(methods.map((m) => [m.id, m.kind]));
+        const accountIds = new Set(methods.filter((m) => m.onAccount).map((m) => m.id));
+        const onAccount = Decimal.sum(
+          dto.payments.filter((p) => accountIds.has(p.method_id)).map((p) => money(p.amount)),
+          2,
+        );
+        let overLimit = false;
+        if (onAccount.isPositive()) {
+          if (!customer) throw fieldError({ customer_id: ['required'] });
+          const account = await lockedBalance(tx, customer.id);
+          if (!account) throw fieldError({ customer_id: ['not_found'] });
+          const problem = creditProblem(account.creditLimit, account.balance, onAccount);
+          if (problem === 'no_credit' && !offline) throw fieldError({ customer_id: ['no_credit'] });
+          overLimit = problem !== null;
+        }
+        const approvedBy =
+          (totals.overridden || overLimit) && !offline
+            ? await this.approver(tx, ctx, access, branch.id, dto.approval)
+            : null;
         const tenders: (Tender & { methodId: string })[] = dto.payments.map((p, index) => {
           const kind = kinds.get(p.method_id);
           if (!kind) throw fieldError({ [`payments.${String(index)}.method_id`]: ['not_found'] });
@@ -1179,7 +1282,14 @@ export class SupermarketService extends TenantScopedService {
 
         // Stock out of the branch's warehouse, one movement per product.
         const id = generateId();
-        const costs = await this.takeStock(tx, ctx, branch.warehouseId, id, lines);
+        const { costs, short } = await this.takeStock(
+          tx,
+          ctx,
+          branch.warehouseId,
+          id,
+          lines,
+          offline,
+        );
 
         await tx.restaurantBranch.update({
           where: { id: branch.id },
@@ -1201,6 +1311,14 @@ export class SupermarketService extends TenantScopedService {
             approvedBy,
             clientKey: dto.client_key,
             createdBy: ctx.userId,
+            customerId: customer?.id ?? null,
+            discount: Decimal.sum(
+              lines.map((l) => l.discount ?? money('0')),
+              2,
+            ).toString(),
+            offline,
+            soldAt,
+            priceReview: priceReview || (offline && overLimit) || short,
           },
         });
         await tx.storeSaleLine.createMany({
@@ -1220,8 +1338,24 @@ export class SupermarketService extends TenantScopedService {
             unitCost: costs.get(l.product.id)?.toString() ?? null,
             sortOrder: index,
             scaleLabel: l.labelTotal !== null,
+            discount: (l.charged ? money('0') : (l.discount ?? money('0'))).toString(),
+            promotionId: l.charged ? null : (l.promotion?.promotionId ?? null),
           })),
         });
+        if (customer && onAccount.isPositive()) {
+          await tx.storeCustomerEntry.create({
+            data: {
+              id: generateId(),
+              companyId: ctx.companyId,
+              customerId: customer.id,
+              kind: 'sale',
+              amount: onAccount.toString(),
+              saleId: id,
+              shiftId: shift.id,
+              createdBy: ctx.userId,
+            },
+          });
+        }
         if (tenders.length > 0) {
           await tx.storeSalePayment.createMany({
             data: tenders.map((t) => ({
@@ -1238,6 +1372,8 @@ export class SupermarketService extends TenantScopedService {
             })),
           });
         }
+        // The e-receipt, once the sale's lines and payments are written.
+        await issueEtaReceipt(tx, ctx.companyId, id, 'sale');
         await this.audit.record(tx, {
           companyId: ctx.companyId,
           userId: ctx.userId,
@@ -1250,6 +1386,11 @@ export class SupermarketService extends TenantScopedService {
             total: totals.total.toString(),
             lines: lines.length,
             ...(approvedBy ? { price_changed: true, approved_by: approvedBy } : {}),
+            ...(customer ? { customer_id: customer.id } : {}),
+            ...(onAccount.isPositive() ? { on_account: onAccount.toString() } : {}),
+            ...(offline
+              ? { offline: true, sold_at: soldAt?.toISOString() ?? null, price_review: priceReview }
+              : {}),
           },
           ipAddress: origin.ipAddress,
           userAgent: origin.userAgent,
@@ -1280,7 +1421,8 @@ export class SupermarketService extends TenantScopedService {
     warehouseId: string,
     saleId: string,
     lines: readonly { product: { id: string }; quantity: Decimal }[],
-  ): Promise<Map<string, Decimal>> {
+    offline = false,
+  ): Promise<{ costs: Map<string, Decimal>; short: boolean }> {
     const used = new Map<string, Decimal>();
     for (const l of lines)
       used.set(l.product.id, (used.get(l.product.id) ?? quantity('0')).add(l.quantity));
@@ -1294,13 +1436,22 @@ export class SupermarketService extends TenantScopedService {
     const company = await tx.company.findFirstOrThrow({ select: { allowNegativeStock: true } });
     const costs = new Map<string, Decimal>();
     const entries: LedgerEntry[] = [];
+    let short = false;
     for (const productId of productIds) {
       const product = lockedProducts.get(productId);
       const balance = locked.get(`${productId}|${warehouseId}`);
-      const amount = used.get(productId);
+      let amount = used.get(productId);
       if (!product || !balance || !amount) continue;
       const cost = balance.quantity.isPositive() ? balance.averageCost : product.costPrice;
       costs.set(productId, cost);
+      // An offline sale already happened and is never refused: where the
+      // company keeps stock from going negative, take what the books hold
+      // and leave the difference for review.
+      if (offline && !company.allowNegativeStock && balance.quantity.compare(amount) < 0) {
+        short = true;
+        amount = balance.quantity.isPositive() ? balance.quantity : quantity('0');
+        if (!amount.isPositive()) continue;
+      }
       entries.push({
         productId,
         warehouseId,
@@ -1363,7 +1514,7 @@ export class SupermarketService extends TenantScopedService {
       }
       throw error;
     }
-    return costs;
+    return { costs, short };
   }
 
   // -------------------------------------------------------------------------
@@ -1455,6 +1606,31 @@ export class SupermarketService extends TenantScopedService {
       const reason = await resolveReason(tx, 'refund', dto.reason_id, dto.note, 'note');
 
       await this.putBack(tx, ctx, id, null);
+      // Off the customer's account, and a return receipt to the tax authority.
+      const entries = await tx.storeCustomerEntry.findMany({
+        where: { saleId: id },
+        select: { customerId: true, amount: true },
+      });
+      const owed = new Map<string, Decimal>();
+      for (const e of entries)
+        owed.set(e.customerId, (owed.get(e.customerId) ?? money('0')).add(money(e.amount)));
+      for (const [customerId, amount] of owed) {
+        if (amount.isZero()) continue;
+        await tx.storeCustomerEntry.create({
+          data: {
+            id: generateId(),
+            companyId: ctx.companyId,
+            customerId,
+            kind: 'void',
+            amount: amount.negate().toString(),
+            saleId: id,
+            shiftId: sale.shiftId,
+            createdBy: ctx.userId,
+          },
+        });
+      }
+      await tx.$executeRaw`SELECT 1 FROM restaurant_branches WHERE id = ${sale.branchId}::uuid FOR UPDATE`;
+      await issueEtaReceipt(tx, ctx.companyId, id, 'void');
       const net = new Map<string, { kind: PaymentKind; amount: Decimal }>();
       for (const p of sale.payments) {
         const entry = net.get(p.methodId) ?? { kind: p.methodKind, amount: money('0') };
@@ -1590,9 +1766,10 @@ export class SupermarketService extends TenantScopedService {
         const methodIds = [...new Set(dto.refunds.map((r) => r.method_id))];
         const methods = await tx.restaurantPaymentMethod.findMany({
           where: { id: { in: methodIds } },
-          select: { id: true, kind: true },
+          select: { id: true, kind: true, onAccount: true },
         });
         const kinds = new Map(methods.map((m) => [m.id, m.kind]));
+        const accountIds = new Set(methods.filter((m) => m.onAccount).map((m) => m.id));
         const refunds = dto.refunds.map((r, index) => {
           const kind = kinds.get(r.method_id);
           if (!kind) throw fieldError({ [`refunds.${String(index)}.method_id`]: ['not_found'] });
@@ -1627,6 +1804,7 @@ export class SupermarketService extends TenantScopedService {
             number: branch.nextSaleNumber,
             kind: 'return',
             originalSaleId: id,
+            customerId: sale.customerId,
             subtotal: total.toString(),
             total: total.toString(),
             taxRate: taxRate.toString(),
@@ -1656,6 +1834,12 @@ export class SupermarketService extends TenantScopedService {
             unitCost: b.line.unitCost === null ? null : money(b.line.unitCost).toString(),
             restock: b.restock,
             sortOrder: index,
+            discount: money(b.line.discount)
+              .rescale(8)
+              .multiply(b.quantity, 'none')
+              .divide(quantity(b.line.quantity).rescale(8), 'nearest')
+              .rescale(2, 'nearest')
+              .toString(),
           })),
         });
         await tx.storeSalePayment.createMany({
@@ -1670,6 +1854,25 @@ export class SupermarketService extends TenantScopedService {
             createdBy: ctx.userId,
           })),
         });
+        // Given back on account: off the customer's balance.
+        const toAccount = Decimal.sum(
+          refunds.filter((r) => accountIds.has(r.methodId)).map((r) => r.amount),
+          2,
+        );
+        if (toAccount.isPositive() && sale.customerId) {
+          await tx.storeCustomerEntry.create({
+            data: {
+              id: generateId(),
+              companyId: ctx.companyId,
+              customerId: sale.customerId,
+              kind: 'refund',
+              amount: toAccount.negate().toString(),
+              saleId: returnId,
+              shiftId: shift.id,
+              createdBy: ctx.userId,
+            },
+          });
+        }
         if (branch.warehouseId) {
           await this.putBack(
             tx,
@@ -1702,6 +1905,7 @@ export class SupermarketService extends TenantScopedService {
           ipAddress: origin.ipAddress,
           userAgent: origin.userAgent,
         });
+        await issueEtaReceipt(tx, ctx.companyId, returnId, 'return');
         return returnId;
       });
     } catch (error) {

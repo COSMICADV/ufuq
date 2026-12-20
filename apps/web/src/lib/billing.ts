@@ -92,6 +92,8 @@ export const INDUSTRY_SECTIONS = [
   'store-day',
   'purchasing',
   'fresh',
+  'customers',
+  'promotions',
   'warehouse',
   'inventory',
   'queue',
