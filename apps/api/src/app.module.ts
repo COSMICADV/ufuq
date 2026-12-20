@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { PublicSiteModule } from './public-site/public.module.js';
 import { OwnerModule } from './owner/owner.module.js';
+import { TestLabModule } from './test-lab/test-lab.module.js';
 import type { DynamicModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import type { Env } from '@ufuq/config';
@@ -99,6 +100,7 @@ export class AppModule {
         HealthModule,
         PublicSiteModule,
         OwnerModule,
+        TestLabModule,
         AuthModule,
         CompanyStructureModule,
         EmployeesModule,

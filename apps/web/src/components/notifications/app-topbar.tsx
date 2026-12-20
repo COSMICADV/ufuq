@@ -6,6 +6,7 @@ import { ProductLogo } from '../brand-mark';
 import { LanguageSwitch } from '../language-switch';
 import { languageNames } from '../../lib/language-names';
 import { SignOutButton } from '../sign-out-button';
+import { TestLabSwitcher } from '../test-lab-switcher';
 import { ThemePicker } from '../theme-picker';
 
 import { NotificationBell } from './notification-bell';
@@ -34,6 +35,7 @@ export function AppTopbar({
         <ProductLogo product="Business" />
       </Link>
       <div className="app-topbar__actions">
+        <TestLabSwitcher locale={locale} />
         <div className="app-topbar__prefs">
           <LanguageSwitch locale={locale} label={t('language.switch')} names={languageNames(t)} />
           <ThemePicker locale={locale} />

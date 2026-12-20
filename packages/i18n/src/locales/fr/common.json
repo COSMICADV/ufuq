@@ -4989,5 +4989,34 @@
       "warning_help": "Combien de jours avant sa date un lot apparaît dans Frais → Bientôt périmés.",
       "saved": "Enregistré."
     }
+  },
+  "test_lab": {
+    "tag": "Labo de test",
+    "title": "Labo de test : voir ce que voit chaque client",
+    "help": "Devenez n’importe qui dans vos entreprises de test : propriétaire, caissier, serveur. Les vrais clients ne voient jamais ceci.",
+    "switch": "Changer",
+    "close": "Fermer",
+    "failed": "Cela n’a pas marché. Réessayez.",
+    "you_are_here": "Vous êtes ici",
+    "switching": "Changement…",
+    "role": {
+      "owner": "Propriétaire",
+      "manager": "Responsable",
+      "employee": "Employé",
+      "personal": "Personnel",
+      "cashier": "Caissier",
+      "supervisor": "Superviseur",
+      "branch_manager": "Gérant de magasin",
+      "buyer": "Acheteur",
+      "waiter": "Serveur",
+      "kitchen": "Cuisine",
+      "delivery": "Livraison",
+      "doctor": "Médecin",
+      "nurse": "Infirmier",
+      "technician": "Technicien",
+      "reception": "Accueil",
+      "finance": "Finance",
+      "administration": "Administration"
+    }
   }
 }

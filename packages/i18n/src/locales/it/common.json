@@ -4989,5 +4989,34 @@
       "warning_help": "Quanti giorni prima della scadenza un lotto compare in Freschi → In scadenza.",
       "saved": "Salvato."
     }
+  },
+  "test_lab": {
+    "tag": "Laboratorio di test",
+    "title": "Laboratorio di test: vedi ciò che vede ogni cliente",
+    "help": "Diventa chiunque nelle tue attività di test: titolare, cassiere, cameriere. I clienti veri non lo vedono mai.",
+    "switch": "Cambia",
+    "close": "Chiudi",
+    "failed": "Non ha funzionato. Riprova.",
+    "you_are_here": "Sei qui",
+    "switching": "Cambio in corso…",
+    "role": {
+      "owner": "Titolare",
+      "manager": "Responsabile",
+      "employee": "Dipendente",
+      "personal": "Personale",
+      "cashier": "Cassiere",
+      "supervisor": "Supervisore",
+      "branch_manager": "Responsabile punto vendita",
+      "buyer": "Buyer",
+      "waiter": "Cameriere",
+      "kitchen": "Cucina",
+      "delivery": "Consegna",
+      "doctor": "Medico",
+      "nurse": "Infermiere",
+      "technician": "Tecnico",
+      "reception": "Accettazione",
+      "finance": "Amministrazione contabile",
+      "administration": "Amministrazione"
+    }
   }
 }

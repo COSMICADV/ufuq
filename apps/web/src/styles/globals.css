@@ -3682,3 +3682,92 @@ a.button {
     border-block-end: 1px solid #999;
   }
 }
+
+/* --- Test lab switcher (shown only to test-lab accounts) ---------------------- */
+
+.test-lab-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-inline-size: 320px;
+  padding: 6px 12px 6px 6px;
+  border: 1px dashed var(--warning, #b45309);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warning, #b45309) 8%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.test-lab-button__tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--warning, #b45309);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.test-lab-button__who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.test-lab__help {
+  margin: 0 0 12px;
+  color: var(--text-muted, inherit);
+}
+.test-lab__list {
+  display: grid;
+  gap: 14px;
+}
+.test-lab__company h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.test-lab__company ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.test-lab__company button {
+  display: grid;
+  gap: 2px;
+  inline-size: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle, #ddd);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.test-lab__company button:hover:not(:disabled) {
+  border-color: var(--brand, #1a73e8);
+}
+.test-lab__company button[aria-current='true'] {
+  border-color: var(--brand, #1a73e8);
+  background: color-mix(in srgb, var(--brand, #1a73e8) 8%, transparent);
+  cursor: default;
+}
+.test-lab__company button small {
+  color: var(--text-muted, inherit);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.test-lab__company button em {
+  font-size: 11px;
+  font-style: normal;
+  color: var(--brand, #1a73e8);
+}
+@media (max-width: 640px) {
+  .test-lab-button__who {
+    display: none;
+  }
+}

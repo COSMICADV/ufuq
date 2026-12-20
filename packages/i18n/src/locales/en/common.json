@@ -4989,5 +4989,34 @@
       "warning_help": "How many days before its expiry date a lot shows under Fresh food → Expiring soon.",
       "saved": "Saved."
     }
+  },
+  "test_lab": {
+    "tag": "Test lab",
+    "title": "Test lab: see what each customer sees",
+    "help": "Become anyone in your test businesses: an owner, a cashier, a waiter. Real customers never see this.",
+    "switch": "Switch",
+    "close": "Close",
+    "failed": "That did not work. Try again.",
+    "you_are_here": "You are here",
+    "switching": "Switching…",
+    "role": {
+      "owner": "Owner",
+      "manager": "Manager",
+      "employee": "Employee",
+      "personal": "Personal",
+      "cashier": "Cashier",
+      "supervisor": "Supervisor",
+      "branch_manager": "Branch manager",
+      "buyer": "Buyer",
+      "waiter": "Waiter",
+      "kitchen": "Kitchen",
+      "delivery": "Delivery",
+      "doctor": "Doctor",
+      "nurse": "Nurse",
+      "technician": "Technician",
+      "reception": "Reception",
+      "finance": "Finance",
+      "administration": "Administration"
+    }
   }
 }
