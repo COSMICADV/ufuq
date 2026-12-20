@@ -188,3 +188,15 @@ export async function listTestLabPeople(
     staffRole: r.staff_role,
   }));
 }
+
+/**
+ * Wrapper around `platform_eta_due_company_ids` (supermarket phase 3): the
+ * companies with e-receipts waiting to be sent. Call it inside
+ * {@link withPlatformContext}, only from the e-receipt job.
+ */
+export async function listEtaDueCompanyIds(tx: TenantClient): Promise<readonly string[]> {
+  const rows = await tx.$queryRaw<
+    { company_id: string }[]
+  >`SELECT company_id FROM platform_eta_due_company_ids()`;
+  return rows.map((r) => r.company_id);
+}

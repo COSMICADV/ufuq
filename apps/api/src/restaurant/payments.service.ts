@@ -581,7 +581,8 @@ export class RestaurantPaymentsService extends TenantScopedService {
         if (await this.repeated(tx, dto.client_key, orderId)) return;
         const { order, rows, shiftId } = await this.prepare(tx, ctx, access, orderId);
         const method = await tx.restaurantPaymentMethod.findFirst({
-          where: { id: dto.method_id, active: true },
+          // "On account" is the supermarket's customer credit; a restaurant order cannot use it.
+          where: { id: dto.method_id, active: true, onAccount: false },
         });
         if (!method) throw fieldError({ method_id: ['not_found'] });
         const total = money(order.total);

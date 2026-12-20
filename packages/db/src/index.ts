@@ -21,6 +21,7 @@ export {
   type SignupRequestRow,
   type SubscriptionListRow,
   listTestLabPeople,
+  listEtaDueCompanyIds,
 } from './platform-lookups.js';
 export type { TestLabPersonRow } from './platform-lookups.js';
 export { isQrSlugTaken, lookupQrCodeBySlug, lookupQrFileCompany } from './qr-lookups.js';

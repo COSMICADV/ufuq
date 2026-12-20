@@ -10,6 +10,7 @@ import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsISO8601,
   IsOptional,
   IsString,
   IsUUID,
@@ -176,6 +177,12 @@ export class SaleLineDto {
   @DecimalString()
   @IsAmount('non_negative')
   unit_price?: string;
+
+  /** Offline only: what the till charged for the line (promotions taken off). */
+  @IsOptional()
+  @DecimalString()
+  @IsAmount('non_negative')
+  charged?: string;
 }
 
 export class TenderDto {
@@ -216,6 +223,20 @@ export class CreateSaleDto {
   @ValidateNested()
   @Type(() => ApprovalDto)
   approval?: ApprovalDto;
+
+  /** The customer, by id (looked up by phone at the till). */
+  @IsOptional()
+  @IsUUID()
+  customer_id?: string;
+
+  /** Made while the till had no connection: kept as charged, at the time it was made. */
+  @IsOptional()
+  @IsBoolean()
+  offline?: boolean;
+
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  sold_at?: string;
 }
 
 export class SalesQueryDto {

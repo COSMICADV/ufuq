@@ -36,6 +36,12 @@ import type {
   TillBranch,
   TillShift,
 } from '../../lib/supermarket';
+import { ApiError } from '../../lib/api-client';
+import { createCustomer, lookupCustomer } from '../../lib/customers';
+import type { Customer } from '../../lib/customers';
+import { cached, enqueue, flush, isOffline, queued } from '../../lib/offline';
+import { bestFor, loadTillPromotions, runs } from '../../lib/promotions';
+import type { Promotion } from '../../lib/promotions';
 import { Badge, Button, Field, Input, Modal, Select, Textarea } from '../design-system';
 import { ErrorState, LoadingState } from '../settings/screen-states';
 import { useResource } from '../settings/use-resource';
@@ -89,7 +95,10 @@ function Till({
   readonly reloadMe: () => void;
 }): React.JSX.Element {
   const t = createTranslator(locale);
-  const load = useCallback((signal: AbortSignal) => loadTill(locale, signal), [locale]);
+  const load = useCallback(
+    (signal: AbortSignal) => cached(`till.${me.user_id}`, () => loadTill(locale, signal)),
+    [locale, me.user_id],
+  );
   const till = useResource(load);
   const title = t('supermarket.till.title');
   if (till.state.status === 'loading')
@@ -229,18 +238,59 @@ function Counter({
     me.branches.find((b) => b.id === shift.branch.id) ?? me.branch ?? null;
   const taxRate = branch?.tax_rate ?? '0.00';
   const loadProducts = useCallback(
-    (signal: AbortSignal) => loadCatalogue(locale, signal),
+    (signal: AbortSignal) => cached('catalogue', () => loadCatalogue(locale, signal)),
     [locale],
   );
   const catalogue = useResource(loadProducts);
   const products = catalogue.state.status === 'ready' ? catalogue.state.value : [];
   const index = useMemo(() => indexCatalogue(products), [products]);
+  const loadPromos = useCallback(
+    (signal: AbortSignal) => cached('promotions', () => loadTillPromotions(locale, signal)),
+    [locale],
+  );
+  const promos = useResource(loadPromos);
+  const reloadPromos = promos.reload;
+  const promotions: readonly Promotion[] =
+    promos.state.status === 'ready' ? promos.state.value : [];
+  const [customer, setCustomer] = useState<Customer | null>(null);
+  const [findingCustomer, setFindingCustomer] = useState(false);
+  // Sales kept on this device while there was no connection, and sending them.
+  const [waiting, setWaiting] = useState(() => queued(me.user_id).length);
+  const [offlineNow, setOfflineNow] = useState(false);
+  const sync = useCallback(async () => {
+    if (queued(me.user_id).length === 0) {
+      setWaiting(0);
+      return;
+    }
+    const result = await flush(me.user_id, (body) => createSale(locale, body as never));
+    setWaiting(result.left + result.refused);
+    setOfflineNow(result.left > 0 && result.sent === 0);
+    if (result.sent > 0) refreshShift();
+  }, [locale, me.user_id, refreshShift]);
+  useEffect(() => {
+    void sync();
+    const timer = window.setInterval(() => void sync(), 30_000);
+    const online = (): void => void sync();
+    window.addEventListener('online', online);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('online', online);
+    };
+  }, [sync]);
+  // The till's own files, kept by the browser so a reload without a connection opens it.
+  useEffect(() => {
+    if ('serviceWorker' in navigator)
+      void navigator.serviceWorker.register('/till-sw.js').catch(() => undefined);
+  }, []);
   // Prices change during the day (scheduled changes, markdowns): fetch them again every few minutes.
   const reloadCatalogue = catalogue.reload;
   useEffect(() => {
-    const timer = window.setInterval(reloadCatalogue, CATALOGUE_REFRESH_MS);
+    const timer = window.setInterval(() => {
+      reloadCatalogue();
+      reloadPromos();
+    }, CATALOGUE_REFRESH_MS);
     return () => window.clearInterval(timer);
-  }, [reloadCatalogue]);
+  }, [reloadCatalogue, reloadPromos]);
 
   const [lines, setLines] = useState<BasketLine[]>([]);
   const [scan, setScan] = useState('');
@@ -252,7 +302,20 @@ function Counter({
   const [dialog, setDialog] = useState<'cash' | 'close' | 'pin' | null>(null);
   const scanRef = useRef<HTMLInputElement>(null);
   const approval = useApproval(me, locale);
-  const totals = basketTotals(lines, taxRate);
+  // Running promotions, the best one on each line at its own price (as the server does).
+  const zone = me.time_zone;
+  const priced = useMemo(() => {
+    const now = new Date();
+    const live = promotions.filter((p) => runs(p, shift.branch.id, now, zone));
+    return lines.map((l): BasketLine => {
+      if (l.label || l.price !== null) return { ...l, discount: 0n, promotion: null };
+      const best = bestFor(live, l.product.id, l.quantity, minor(l.product.price));
+      return best
+        ? { ...l, discount: best.discount, promotion: best.promotion.name }
+        : { ...l, discount: 0n, promotion: null };
+    });
+  }, [lines, promotions, shift.branch.id, zone]);
+  const totals = basketTotals(priced, taxRate);
   const results =
     scan.trim().length >= 2 && !findScanned(index, scan, me.scale_prefix)
       ? searchCatalogue(products, scan)
@@ -325,8 +388,8 @@ function Counter({
   const setQuantity = (line: BasketLine, quantity: bigint): void => {
     setLines((current) =>
       quantity <= 0n
-        ? current.filter((l) => l !== line)
-        : current.map((l) => (l === line ? { ...l, quantity } : l)),
+        ? current.filter((l) => l.key !== line.key)
+        : current.map((l) => (l.key === line.key ? { ...l, quantity } : l)),
     );
   };
 
@@ -434,7 +497,7 @@ function Counter({
             </div>
           ) : (
             <ol className="store-basket">
-              {lines.map((line) => {
+              {priced.map((line) => {
                 const weighed = line.product.sold_by_weight;
                 const price = unitPrice(line);
                 return (
@@ -451,6 +514,14 @@ function Counter({
                         ) : null}
                         {line.product.price_source === 'markdown' && line.price === null ? (
                           <Badge tone="success">{t('supermarket.till.marked_down')}</Badge>
+                        ) : null}
+                        {line.promotion ? (
+                          <Badge tone="success">
+                            {t('supermarket.till.promotion', {
+                              name: line.promotion,
+                              amount: moneyText(fromMinor(line.discount ?? 0n), me, locale),
+                            })}
+                          </Badge>
                         ) : null}
                       </small>
                     </div>
@@ -520,7 +591,43 @@ function Counter({
         </section>
 
         <aside className="store-till__total" aria-label={t('supermarket.till.total')}>
+          {offlineNow || waiting > 0 ? (
+            <p className="store-offline" role="status">
+              {offlineNow ? t('supermarket.offline.no_connection') : null}{' '}
+              {waiting > 0 ? t('supermarket.offline.waiting', { count: String(waiting) }) : null}
+            </p>
+          ) : null}
+          <div className="store-customer">
+            {customer ? (
+              <>
+                <div>
+                  <strong>{customer.name}</strong>
+                  <small dir="ltr">+{customer.phone}</small>
+                  {Number(customer.credit_limit) > 0 ? (
+                    <small>
+                      {t('supermarket.customers.can_take', {
+                        amount: moneyText(customer.available, me, locale),
+                      })}
+                    </small>
+                  ) : null}
+                </div>
+                <button type="button" className="store-link" onClick={() => setCustomer(null)}>
+                  {t('supermarket.till.remove')}
+                </button>
+              </>
+            ) : (
+              <Button variant="secondary" onClick={() => setFindingCustomer(true)}>
+                {t('supermarket.customers.add_to_sale')}
+              </Button>
+            )}
+          </div>
           <dl>
+            {totals.discount > 0n ? (
+              <div>
+                <dt>{t('supermarket.till.you_save')}</dt>
+                <dd>{moneyText(fromMinor(totals.discount), me, locale)}</dd>
+              </div>
+            ) : null}
             <div>
               <dt>{t('supermarket.till.items')}</dt>
               <dd>{String(totals.items)}</dd>
@@ -548,6 +655,7 @@ function Counter({
             onClick={() => {
               setLines([]);
               setNotice(null);
+              setCustomer(null);
             }}
           >
             {t('supermarket.till.clear')}
@@ -555,6 +663,18 @@ function Counter({
         </aside>
       </div>
 
+      {findingCustomer ? (
+        <CustomerDialog
+          t={t}
+          me={me}
+          locale={locale}
+          onClose={() => setFindingCustomer(false)}
+          onPick={(found) => {
+            setCustomer(found);
+            setFindingCustomer(false);
+          }}
+        />
+      ) : null}
       {weighing ? (
         <WeightDialog
           t={t}
@@ -590,7 +710,9 @@ function Counter({
             setRepricing(null);
             setLines((current) =>
               current.map((l) =>
-                l === target ? { ...l, price: price === l.product.price ? null : price } : l,
+                l.key === target.key
+                  ? { ...l, price: price === l.product.price ? null : price }
+                  : l,
               ),
             );
           }}
@@ -601,17 +723,27 @@ function Counter({
           t={t}
           me={me}
           locale={locale}
-          lines={lines}
+          lines={priced}
           total={totals.total}
           changed={totals.changed}
           branchId={shift.branch.id}
+          customer={customer}
           askApproval={approval.ask}
           onClose={() => setPaying(false)}
           onSold={(sale) => {
             setPaying(false);
             setLines([]);
+            setCustomer(null);
             setReceipt(sale);
             refreshShift();
+          }}
+          onQueued={() => {
+            setPaying(false);
+            setLines([]);
+            setCustomer(null);
+            setWaiting(queued(me.user_id).length);
+            setOfflineNow(true);
+            setNotice(t('supermarket.offline.saved'));
           }}
         />
       ) : null}
@@ -742,6 +874,109 @@ function WeightDialog({
   );
 }
 
+/** Find a customer by phone, or add one, for this sale. */
+function CustomerDialog({
+  t,
+  me,
+  locale,
+  onClose,
+  onPick,
+}: {
+  readonly t: Translator;
+  readonly me: SupermarketMe;
+  readonly locale: Locale;
+  readonly onClose: () => void;
+  readonly onPick: (customer: Customer) => void;
+}): React.JSX.Element {
+  const [phone, setPhone] = useState('');
+  const [name, setName] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const find = async (): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      onPick(await lookupCustomer(locale, phone));
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 404) setAdding(true);
+      else setError(problemText(t, failure, locale));
+      setBusy(false);
+    }
+  };
+  const add = async (): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      onPick(await createCustomer(locale, { phone, name: name.trim() }));
+    } catch (failure) {
+      setError(problemText(t, failure, locale));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      open
+      title={t('supermarket.customers.add_to_sale')}
+      closeLabel={t('supermarket.close')}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            {t('supermarket.cancel')}
+          </Button>
+          {adding ? (
+            <Button loading={busy} disabled={name.trim().length < 1} onClick={() => void add()}>
+              {t('supermarket.customers.add')}
+            </Button>
+          ) : (
+            <Button loading={busy} disabled={phone.trim().length < 5} onClick={() => void find()}>
+              {t('supermarket.customers.find')}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <form
+        className="store-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void (adding ? add() : find());
+        }}
+      >
+        <Field label={t('supermarket.customers.phone')}>
+          <Input
+            value={phone}
+            dir="ltr"
+            inputMode="tel"
+            autoFocus
+            onChange={(e) => {
+              setPhone(e.target.value);
+              setAdding(false);
+            }}
+          />
+        </Field>
+        {adding ? (
+          <>
+            <p className="store-muted">{t('supermarket.customers.new_help')}</p>
+            <Field label={t('supermarket.customers.name')}>
+              <Input value={name} autoFocus onChange={(e) => setName(e.target.value)} />
+            </Field>
+          </>
+        ) : null}
+        {error ? (
+          <p className="store-failure" role="alert">
+            {error}
+          </p>
+        ) : null}
+        <p className="store-muted">
+          {t('supermarket.customers.phone_help', { currency: me.currency })}
+        </p>
+      </form>
+    </Modal>
+  );
+}
+
 function PriceDialog({
   t,
   me,
@@ -818,9 +1053,11 @@ function PayDialog({
   total,
   changed,
   branchId,
+  customer,
   askApproval,
   onClose,
   onSold,
+  onQueued,
 }: {
   readonly t: Translator;
   readonly me: SupermarketMe;
@@ -829,11 +1066,17 @@ function PayDialog({
   readonly total: bigint;
   readonly changed: boolean;
   readonly branchId: string;
+  readonly customer: Customer | null;
   readonly askApproval: ReturnType<typeof useApproval>['ask'];
   readonly onClose: () => void;
   readonly onSold: (sale: Sale) => void;
+  readonly onQueued: () => void;
 }): React.JSX.Element {
-  const cashMethod = me.methods.find((m) => m.kind === 'cash') ?? me.methods[0];
+  // "On account" only for a customer with a credit limit.
+  const credit = customer !== null && Number(customer.credit_limit) > 0;
+  const methods = me.methods.filter((m) => !m.on_account || credit);
+  const accountIds = new Set(me.methods.filter((m) => m.on_account).map((m) => m.id));
+  const cashMethod = methods.find((m) => m.kind === 'cash') ?? methods[0];
   const [rows, setRows] = useState<TenderRow[]>([
     { methodId: cashMethod?.id ?? '', amount: fromMinor(total), tendered: '' },
   ]);
@@ -859,41 +1102,74 @@ function PayDialog({
     left === 0n &&
     !shortTender &&
     rows.every((r) => r.methodId && isMoneyText(r.amount) && minor(r.amount) > 0n);
+  const onAccount = rows
+    .filter((r) => accountIds.has(r.methodId) && isMoneyText(r.amount))
+    .reduce((sum, r) => sum + minor(r.amount), 0n);
+  const overLimit = customer !== null && onAccount > minor(customer.available);
 
   const complete = async (): Promise<void> => {
     if (!valid) return;
     setBusy(true);
     setError(null);
+    const body = {
+      client_key: key.current,
+      lines: lines.map((l) => ({
+        product_id: l.product.id,
+        quantity: fromMilli(l.quantity),
+        ...(l.barcode ? { barcode: l.barcode } : {}),
+        ...(l.price !== null && !l.label ? { unit_price: l.price } : {}),
+      })),
+      payments: rows.map((r) => ({
+        method_id: r.methodId,
+        amount: fromMinor(minor(r.amount)),
+        ...(kindOf(r.methodId) === 'cash' &&
+        isMoneyText(r.tendered) &&
+        minor(r.tendered) > minor(r.amount)
+          ? { tendered: fromMinor(minor(r.tendered)) }
+          : {}),
+      })),
+      ...(customer ? { customer_id: customer.id } : {}),
+    };
     try {
       let approval;
-      if (changed) {
-        approval = await askApproval(branchId, t('supermarket.approval.why_price'));
+      if (changed || overLimit) {
+        approval = await askApproval(
+          branchId,
+          overLimit ? t('supermarket.approval.why_credit') : t('supermarket.approval.why_price'),
+        );
         if (approval === null) {
           setBusy(false);
           return;
         }
       }
-      const sale = await createSale(locale, {
-        client_key: key.current,
-        lines: lines.map((l) => ({
-          product_id: l.product.id,
-          quantity: fromMilli(l.quantity),
-          ...(l.barcode ? { barcode: l.barcode } : {}),
-          ...(l.price !== null && !l.label ? { unit_price: l.price } : {}),
-        })),
-        payments: rows.map((r) => ({
-          method_id: r.methodId,
-          amount: fromMinor(minor(r.amount)),
-          ...(kindOf(r.methodId) === 'cash' &&
-          isMoneyText(r.tendered) &&
-          minor(r.tendered) > minor(r.amount)
-            ? { tendered: fromMinor(minor(r.tendered)) }
-            : {}),
-        })),
-        ...(approval ? { approval } : {}),
-      });
+      const sale = await createSale(locale, { ...body, ...(approval ? { approval } : {}) });
       onSold(sale);
     } catch (failure) {
+      // No connection: keep the sale on this device, as charged, unless it needs the server.
+      if (isOffline(failure) && !(failure instanceof ApiError && failure.status < 500)) {
+        if (changed || onAccount > 0n) {
+          setError(t('supermarket.offline.needs_connection'));
+          setBusy(false);
+          return;
+        }
+        const kept = enqueue(me.user_id, {
+          client_key: key.current,
+          queued_at: new Date().toISOString(),
+          body: {
+            ...body,
+            offline: true,
+            sold_at: new Date().toISOString(),
+            lines: lines.map((l, i) => ({
+              ...body.lines[i],
+              charged: fromMinor(lineCharge(l)),
+            })),
+          },
+        });
+        if (kept) {
+          onQueued();
+          return;
+        }
+      }
       setError(problemText(t, failure, locale));
       setBusy(false);
     }
@@ -927,7 +1203,7 @@ function PayDialog({
                 value={row.methodId}
                 onChange={(e) => update(index, { methodId: e.target.value })}
               >
-                {me.methods.map((m) => (
+                {methods.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name}
                   </option>
@@ -964,7 +1240,7 @@ function PayDialog({
             ) : null}
           </div>
         ))}
-        {me.methods.length > 1 ? (
+        {methods.length > 1 ? (
           <button
             type="button"
             className="store-link"
@@ -972,8 +1248,7 @@ function PayDialog({
               setRows((current) => [
                 ...current,
                 {
-                  methodId:
-                    me.methods.find((m) => m.kind !== 'cash')?.id ?? me.methods[0]?.id ?? '',
+                  methodId: methods.find((m) => m.kind !== 'cash')?.id ?? methods[0]?.id ?? '',
                   amount: left > 0n ? fromMinor(left) : '',
                   tendered: '',
                 },
@@ -996,6 +1271,9 @@ function PayDialog({
           </div>
         </dl>
         {shortTender ? <p className="store-failure">{t('supermarket.problem.tendered')}</p> : null}
+        {overLimit ? (
+          <p className="store-failure">{t('supermarket.customers.over_limit')}</p>
+        ) : null}
         {error ? (
           <p className="store-failure" role="alert">
             {error}

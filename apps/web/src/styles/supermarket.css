@@ -745,3 +745,147 @@ button.store-qty {
     border: 1px solid #000;
   }
 }
+
+/* --- Phase 3: customers, promotions, e-receipts, the offline till ------------------- */
+
+.store-offline {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-md);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-size: var(--font-body-sm);
+}
+
+.store-customer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block-end: 12px;
+  border-block-end: 1px solid var(--border-subtle);
+}
+.store-customer > div {
+  display: grid;
+  gap: 2px;
+}
+.store-customer small {
+  color: var(--text-secondary);
+}
+
+.store-entries {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.store-entries li {
+  display: grid;
+  grid-template-columns: minmax(110px, auto) 1fr auto;
+  gap: 12px;
+  align-items: baseline;
+  padding-block: 8px;
+  border-block-end: 1px solid var(--border-subtle);
+  font-size: var(--font-body-sm);
+}
+.store-entries li > span:first-child {
+  color: var(--text-secondary);
+}
+
+.store-picks {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+.store-picks button {
+  display: flex;
+  justify-content: space-between;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding-inline: 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.store-picks li + li {
+  border-block-start: 1px solid var(--border-subtle);
+}
+.store-picks button:hover,
+.store-picks button:focus-visible {
+  background: var(--bg-surface-raised);
+}
+
+.store-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.store-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 12px 4px;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface-raised);
+  font-size: var(--font-body-sm);
+}
+.store-chips button {
+  min-inline-size: 32px;
+  min-block-size: 32px;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 1.1em;
+  cursor: pointer;
+}
+
+.store-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.store-checks legend {
+  margin-block-end: 4px;
+  font-weight: 600;
+}
+.store-checks small {
+  flex-basis: 100%;
+  color: var(--text-secondary);
+}
+.store-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 44px;
+}
+
+.store-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.store-counts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.store-form .store-row {
+  align-items: flex-start;
+}
