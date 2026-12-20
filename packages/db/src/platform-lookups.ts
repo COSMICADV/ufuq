@@ -139,3 +139,52 @@ export async function lookupSubscriptionPaymentCompany(
   >`SELECT platform_subscription_payment_company(${paymentId}::uuid) AS company_id`;
   return rows[0]?.company_id ?? null;
 }
+
+/** One account in a test lab, as the switcher lists it. */
+export interface TestLabPersonRow {
+  readonly companyId: string;
+  readonly companyName: string;
+  readonly companyKind: string;
+  readonly businessActivity: string | null;
+  readonly userId: string;
+  readonly email: string;
+  readonly displayName: string;
+  readonly roleKey: string;
+  readonly staffRole: string | null;
+}
+
+/**
+ * Wrapper around `platform_test_lab_people` (the test-lab migration): every
+ * active account of every active company in one lab. Call it inside
+ * {@link withPlatformContext}, and only for a lab the caller's own company
+ * belongs to.
+ */
+export async function listTestLabPeople(
+  tx: TenantClient,
+  group: string,
+): Promise<readonly TestLabPersonRow[]> {
+  const rows = await tx.$queryRaw<
+    {
+      company_id: string;
+      company_name: string;
+      company_kind: string;
+      business_activity: string | null;
+      user_id: string;
+      email: string;
+      display_name: string;
+      role_key: string;
+      staff_role: string | null;
+    }[]
+  >`SELECT * FROM platform_test_lab_people(${group}::uuid)`;
+  return rows.map((r) => ({
+    companyId: r.company_id,
+    companyName: r.company_name,
+    companyKind: r.company_kind,
+    businessActivity: r.business_activity,
+    userId: r.user_id,
+    email: r.email,
+    displayName: r.display_name,
+    roleKey: r.role_key,
+    staffRole: r.staff_role,
+  }));
+}

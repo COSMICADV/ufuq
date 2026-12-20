@@ -4989,5 +4989,34 @@
       "warning_help": "Wie viele Tage vor Ablauf eine Charge unter Frische → Läuft bald ab erscheint.",
       "saved": "Gespeichert."
     }
+  },
+  "test_lab": {
+    "tag": "Testlabor",
+    "title": "Testlabor: sehen, was jeder Kunde sieht",
+    "help": "Werden Sie jemand in Ihren Testunternehmen: Inhaber, Kassierer, Kellner. Echte Kunden sehen das nie.",
+    "switch": "Wechseln",
+    "close": "Schließen",
+    "failed": "Das hat nicht geklappt. Bitte erneut versuchen.",
+    "you_are_here": "Sie sind hier",
+    "switching": "Wechsel…",
+    "role": {
+      "owner": "Inhaber",
+      "manager": "Manager",
+      "employee": "Mitarbeiter",
+      "personal": "Persönlich",
+      "cashier": "Kassierer",
+      "supervisor": "Aufsicht",
+      "branch_manager": "Filialleiter",
+      "buyer": "Einkäufer",
+      "waiter": "Kellner",
+      "kitchen": "Küche",
+      "delivery": "Lieferung",
+      "doctor": "Arzt",
+      "nurse": "Pflege",
+      "technician": "Techniker",
+      "reception": "Empfang",
+      "finance": "Finanzen",
+      "administration": "Verwaltung"
+    }
   }
 }

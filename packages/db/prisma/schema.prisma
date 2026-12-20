@@ -450,6 +450,8 @@ enum AuditAction {
   STOCK_LOT_MARKED_DOWN                @map("stock_lot.marked_down")
   STOCK_LOT_WRITTEN_OFF                @map("stock_lot.written_off")
   SHELF_LABELS_PRINTED                 @map("shelf_labels.printed")
+  TEST_LAB_CREATED                     @map("test_lab.created")
+  TEST_LAB_SWITCHED                    @map("test_lab.switched")
 
   @@map("audit_action")
 }
@@ -488,6 +490,8 @@ model Company {
   reviewedAt           DateTime?     @map("reviewed_at") @db.Timestamptz(3)
   /// Nullable for legacy/demo companies; public registration records the first ADMIN.
   createdBy            String?       @map("created_by") @db.Uuid
+  /// The test lab this company belongs to (set only by the platform owner); null for every real company.
+  testLabGroup         String?       @map("test_lab_group") @db.Uuid
   createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt            DateTime?     @map("deleted_at") @db.Timestamptz(3)

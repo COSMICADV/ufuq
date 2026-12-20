@@ -11,6 +11,7 @@ import { ProductLogo } from '../brand-mark';
 import { FreehandIcon } from '../freehand-icon';
 import { LanguageSwitch } from '../language-switch';
 import { SignOutButton } from '../sign-out-button';
+import { TestLabSwitcher } from '../test-lab-switcher';
 import { loadSession } from '../employees/use-session';
 import type { SessionView } from '../employees/use-session';
 import { useResource } from '../settings/use-resource';
@@ -196,6 +197,7 @@ export function PersonalShell({
             </button>
             <span className="pshell-top__brand">{brand}</span>
             <div className="pshell-top__prefs">
+              <TestLabSwitcher locale={locale} />
               <LanguageSwitch
                 locale={locale}
                 label={t('language.switch')}
