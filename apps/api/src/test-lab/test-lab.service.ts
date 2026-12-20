@@ -48,6 +48,7 @@ const LAB_NAMES: Readonly<Record<string, string>> = {
   beauty: 'Test lab · Beauty salon',
   other: 'Test lab · Other business',
   personal: 'Test lab · Personal',
+  cafe: 'Test lab · Cafe',
 };
 
 export interface LabCompany {
@@ -117,10 +118,12 @@ export class TestLabService {
     this.policy(dto.password);
     const passwordHash = await this.passwords.hash(dto.password);
     const group = generateId();
-    const plan = [...LAB_ACTIVITIES, 'personal' as const].map((activity) => ({
-      activity,
-      email: aliasOf(dto.email, `lab-${activity}`),
-    }));
+    const plan: { activity: string; email: string; cafe?: boolean }[] = [
+      ...LAB_ACTIVITIES,
+      'personal' as const,
+    ].map((activity) => ({ activity, email: aliasOf(dto.email, `lab-${activity}`) }));
+    // The cafe: a restaurant run counter first, beside the restaurant.
+    plan.splice(2, 0, { activity: 'food', email: aliasOf(dto.email, 'lab-cafe'), cafe: true });
     // The tester's own email opens the supermarket, unless it is already in use.
     if (await this.emailFree(dto.email)) plan[0] = { activity: 'supermarket', email: dto.email };
     for (const p of plan) {
@@ -129,54 +132,105 @@ export class TestLabService {
     }
     const out: LabCompany[] = [];
     for (const p of plan) {
-      const companyId = generateId();
-      const userId = generateId();
-      const personal = p.activity === 'personal';
-      await this.audit.withTenant(companyId, async (tx) => {
-        const role = await tx.role.findFirstOrThrow({
-          where: { key: personal ? 'personal' : 'admin', companyId: null, isSystem: true },
-        });
-        await tx.company.create({
-          data: {
-            id: companyId,
-            name: LAB_NAMES[p.activity] ?? 'Test lab',
-            slug: `lab-${companyId}`,
-            timezone: 'Africa/Cairo',
-            defaultLocale: 'en',
-            kind: personal ? 'personal' : 'business',
-            businessActivity: personal ? null : p.activity,
-            ...(p.activity === 'medical' ? { businessSubtype: 'clinic' } : {}),
-            employeeCountRange: personal ? null : '11-50',
-            status: 'active',
-            testLabGroup: group,
-          },
-        });
-        await tx.user.create({
-          data: {
-            id: userId,
-            companyId,
-            email: p.email,
-            displayName: dto.name,
-            roleId: role.id,
-            passwordHash,
-            status: 'active',
-            locale: 'en',
-            emailVerifiedAt: new Date(),
-          },
-        });
-        await tx.company.update({ where: { id: companyId }, data: { createdBy: userId } });
-        await this.audit.record(tx, {
-          companyId,
-          userId,
-          action: 'TEST_LAB_CREATED',
-          entityType: 'company',
-          entityId: companyId,
-          newValues: { group, activity: p.activity },
-        });
-      });
-      out.push({ company_id: companyId, activity: p.activity, email: p.email });
+      out.push(
+        await this.makeCompany(group, p.activity, p.email, dto.name, passwordHash, p.cafe === true),
+      );
     }
     return { group, companies: out };
+  }
+
+  /**
+   * A lab built before the cafe existed gets one: its owner adds it from
+   * inside the lab, signing in to it with the same password.
+   */
+  async addCafe(ctx: AuthContext): Promise<LabCompany> {
+    const group = await this.labOf(ctx);
+    if (!group) throw notFound();
+    if (!['admin', 'super_admin'].includes(ctx.roleKey))
+      throw new AppException(ERROR_CODES.FORBIDDEN, 403);
+    const people = await this.people(group);
+    const existing = people.find((p) => p.companyName === LAB_NAMES.cafe);
+    if (existing)
+      return { company_id: existing.companyId, activity: 'food', email: existing.email };
+    const me = await this.audit.withTenant(ctx.companyId, (tx) =>
+      tx.user.findUniqueOrThrow({
+        where: { id: ctx.userId },
+        select: { email: true, displayName: true, passwordHash: true },
+      }),
+    );
+    if (!me.passwordHash) throw new AppException(ERROR_CODES.FORBIDDEN, 403);
+    const email = aliasOf(me.email, 'lab-cafe');
+    if (!(await this.emailFree(email)))
+      throw new AppException(ERROR_CODES.CONFLICT, 409, { fields: { email: [email] } });
+    return this.makeCompany(
+      group,
+      'food',
+      email,
+      me.displayName ?? 'Tester',
+      me.passwordHash,
+      true,
+    );
+  }
+
+  private async makeCompany(
+    group: string,
+    activity: string,
+    email: string,
+    name: string,
+    passwordHash: string,
+    cafe: boolean,
+  ): Promise<LabCompany> {
+    const companyId = generateId();
+    const userId = generateId();
+    const personal = activity === 'personal';
+    await this.audit.withTenant(companyId, async (tx) => {
+      const role = await tx.role.findFirstOrThrow({
+        where: { key: personal ? 'personal' : 'admin', companyId: null, isSystem: true },
+      });
+      await tx.company.create({
+        data: {
+          id: companyId,
+          name: (cafe ? LAB_NAMES.cafe : LAB_NAMES[activity]) ?? 'Test lab',
+          slug: `lab-${companyId}`,
+          timezone: 'Africa/Cairo',
+          defaultLocale: 'en',
+          kind: personal ? 'personal' : 'business',
+          businessActivity: personal ? null : activity,
+          ...(activity === 'medical' ? { businessSubtype: 'clinic' } : {}),
+          employeeCountRange: personal ? null : '11-50',
+          status: 'active',
+          testLabGroup: group,
+        },
+      });
+      await tx.user.create({
+        data: {
+          id: userId,
+          companyId,
+          email,
+          displayName: name,
+          roleId: role.id,
+          passwordHash,
+          status: 'active',
+          locale: 'en',
+          emailVerifiedAt: new Date(),
+        },
+      });
+      await tx.company.update({ where: { id: companyId }, data: { createdBy: userId } });
+      if (cafe) {
+        await tx.restaurantSettings.create({
+          data: { companyId, counterFirst: true, pricesIncludeTax: true, tips: true },
+        });
+      }
+      await this.audit.record(tx, {
+        companyId,
+        userId,
+        action: 'TEST_LAB_CREATED',
+        entityType: 'company',
+        entityId: companyId,
+        newValues: { group, activity, ...(cafe ? { cafe: true } : {}) },
+      });
+    });
+    return { company_id: companyId, activity, email };
   }
 
   /** Another tester for an existing lab: an owner account of its supermarket. */

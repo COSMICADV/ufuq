@@ -397,7 +397,12 @@ describe('restaurant — access and setup', () => {
     const me = await (await api(KITCHEN)).get('/restaurant/me');
     expect(me.body.data.role).toBe('kitchen');
     expect(me.body.data.branch.id).toBe(branchA);
-    expect(me.body.data.actions).toEqual(['kitchen.view', 'kitchen.update']);
+    expect(me.body.data.actions).toEqual([
+      'kitchen.view',
+      'kitchen.update',
+      'stock.waste',
+      'stock.batch',
+    ]);
   });
 
   it('the owner adds tables with a default waiter', async () => {

@@ -95,7 +95,13 @@ export type FieldIssue =
   | 'not_weighed'
   | 'expired'
   // Supermarket phase 3: buying on account without a credit limit.
-  | 'no_credit';
+  | 'no_credit'
+  // The cafe: a choice group's rules (at least, at most) and a choice that
+  // puts a product in place of itself.
+  | 'too_few'
+  | 'too_many'
+  | 'min_above_max'
+  | 'same_product';
 
 @Injectable()
 export abstract class TenantScopedService {

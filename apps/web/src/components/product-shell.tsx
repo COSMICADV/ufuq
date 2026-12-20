@@ -160,6 +160,15 @@ const RESTAURANT_NAV = [
     (me: RestaurantMe) => me.actions.includes('kitchen.view'),
   ],
   [
+    'bar-stock',
+    'stock',
+    'M4 7h16v13H4ZM4 7l2-3h12l2 3M9 11h6',
+    (me: RestaurantMe) =>
+      me.actions.includes('stock.waste') ||
+      me.actions.includes('stock.batch') ||
+      me.actions.includes('stock.count'),
+  ],
+  [
     'waiter',
     'waiter',
     'M4 17h16M6 17a6 6 0 0 1 12 0M12 7V5M3 20h18',
@@ -181,6 +190,12 @@ const RESTAURANT_NAV = [
     'restaurant/menu',
     'menu',
     'M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3ZM8 8h6M8 12h6',
+    (me: RestaurantMe) => me.owner,
+  ],
+  [
+    'restaurant/cafe',
+    'cafe',
+    'M5 8h12v5a6 6 0 0 1-12 0ZM17 9h1a3 3 0 0 1 0 6h-1M8 3v2M12 3v2',
     (me: RestaurantMe) => me.owner,
   ],
   [

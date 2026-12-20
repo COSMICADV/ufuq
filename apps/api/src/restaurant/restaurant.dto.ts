@@ -28,6 +28,8 @@ import { NoControlCharacters, TrimmedText } from '../company-structure/validatio
 import { DecimalString, IsAmount } from '../payroll/dto/payroll.dto.js';
 
 import { RECIPE_LINES_MAX } from './recipe-rules.js';
+import { WASTE_REASONS } from './cafe-rules.js';
+import type { WasteReason } from './cafe-rules.js';
 import { PAYMENT_KINDS, REASON_KINDS } from './payment-rules.js';
 import type { PaymentKind, ReasonKind } from './payment-rules.js';
 import { ORDER_STATUSES, ORDER_TYPES, STAFF_ROLES, TIME_PATTERN } from './restaurant-rules.js';
@@ -153,6 +155,12 @@ export class UpdateStaffDto {
   @IsOptional()
   @IsBoolean()
   active?: boolean;
+
+  /** Cafe: the station a barista or cook works at; null: every station. */
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsUUID()
+  station_id?: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -221,6 +229,12 @@ export class CategoryDto {
   @Min(0)
   @Max(10000)
   sort_order?: number;
+
+  /** Cafe: where its items are made; null: every station's screen. */
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsUUID()
+  station_id?: string | null;
 }
 
 export class UpdateCategoryDto {
@@ -238,6 +252,11 @@ export class UpdateCategoryDto {
   @IsOptional()
   @IsBoolean()
   archived?: boolean;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsUUID()
+  station_id?: string | null;
 }
 
 export class SizeDto {
@@ -388,6 +407,13 @@ export class OrderLineDto {
   @IsUUID(undefined, { each: true })
   option_ids?: string[];
 
+  /** Cafe: choices from the item's choice groups. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(60)
+  @IsUUID(undefined, { each: true })
+  choice_ids?: string[];
+
   @IsInt()
   @Min(1)
   @Max(999)
@@ -395,6 +421,21 @@ export class OrderLineDto {
 
   @OptionalText(300)
   notes?: string | null;
+}
+
+export class CounterPaymentDto {
+  @IsUUID()
+  method_id!: string;
+
+  @DecimalString()
+  @IsAmount('positive')
+  amount!: string;
+
+  /** Given on top, when the cafe takes tips. */
+  @IsOptional()
+  @DecimalString()
+  @IsAmount('non_negative')
+  tip?: string;
 }
 
 export class CreateOrderDto {
@@ -454,6 +495,19 @@ export class CreateOrderDto {
   @ValidateNested({ each: true })
   @Type(() => OrderLineDto)
   items!: OrderLineDto[];
+
+  /**
+   * Cafe, paid at the counter: the order's payments, taken with it in one
+   * step, so it reaches the bar only once paid. Together they must cover
+   * the total exactly.
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(5)
+  @ValidateNested({ each: true })
+  @Type(() => CounterPaymentDto)
+  payments?: CounterPaymentDto[];
 }
 
 export const ORDER_VIEWS = ['active', 'kitchen', 'waiter', 'pickup', 'history'] as const;
@@ -466,6 +520,11 @@ export class OrdersQueryDto {
 
   @IsIn(ORDER_VIEWS)
   view!: OrderView;
+
+  /** Cafe: one station's screen (its lines, and lines for any station). */
+  @IsOptional()
+  @IsUUID()
+  station_id?: string;
 
   @IsOptional()
   @Transform(({ value }: { value: unknown }) =>
@@ -600,6 +659,11 @@ export class PaymentDto {
   @DecimalString()
   @IsAmount('positive')
   amount!: string;
+
+  @IsOptional()
+  @DecimalString()
+  @IsAmount('non_negative')
+  tip?: string;
 }
 
 export class RefundDto {
@@ -625,4 +689,266 @@ export class RefundDto {
   @ValidateIf((_: unknown, v: unknown) => v !== null)
   @Text(200)
   note?: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// The cafe
+// ---------------------------------------------------------------------------
+
+export class MadeDto {
+  @IsBoolean()
+  made!: boolean;
+}
+
+export class CafeSettingsDto {
+  @IsOptional()
+  @IsBoolean()
+  counter_first?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  prices_include_tax?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  tips?: boolean;
+}
+
+export class StationDto {
+  @Text(60)
+  @MinLength(1)
+  name!: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1000)
+  sort_order?: number;
+}
+
+export class UpdateStationDto {
+  @IsOptional()
+  @Text(60)
+  @MinLength(1)
+  name?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1000)
+  sort_order?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  archived?: boolean;
+}
+
+export class ChoiceDto {
+  /** An existing choice keeps its id (and its recipe); a new one has none. */
+  @IsOptional()
+  @IsUUID()
+  id?: string;
+
+  @Text(80)
+  @MinLength(1)
+  name!: string;
+
+  @DecimalString()
+  @IsAmount('non_negative')
+  price!: string;
+
+  @IsOptional()
+  @IsBoolean()
+  available?: boolean;
+}
+
+export class ChoiceGroupDto {
+  @Text(80)
+  @MinLength(1)
+  name!: string;
+
+  @IsInt()
+  @Min(0)
+  @Max(20)
+  min_choices!: number;
+
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  max_choices!: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1000)
+  sort_order?: number;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => ChoiceDto)
+  choices!: ChoiceDto[];
+}
+
+export class UpdateChoiceGroupDto extends ChoiceGroupDto {
+  @IsOptional()
+  @IsBoolean()
+  archived?: boolean;
+}
+
+export class ItemGroupsDto {
+  /** In the order the till shows them. */
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsUUID(undefined, { each: true })
+  group_ids!: string[];
+}
+
+export class ChoiceRecipeLineDto {
+  @IsUUID()
+  product_id!: string;
+
+  @DecimalString()
+  @Matches(/^\d{1,12}(\.\d{1,3})?$/)
+  quantity!: string;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsUUID()
+  replaces_product_id?: string | null;
+}
+
+export class ChoiceRecipeDto {
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => ChoiceRecipeLineDto)
+  lines!: ChoiceRecipeLineDto[];
+}
+
+export class WasteDto {
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{8,64}$/)
+  client_key!: string;
+
+  @IsOptional()
+  @IsUUID()
+  branch_id?: string;
+
+  @IsUUID()
+  product_id!: string;
+
+  @DecimalString()
+  @Matches(/^\d{1,12}(\.\d{1,3})?$/)
+  quantity!: string;
+
+  @IsIn(WASTE_REASONS)
+  reason!: WasteReason;
+
+  @OptionalText(300)
+  note?: string | null;
+}
+
+export class CafeDayQueryDto {
+  @IsOptional()
+  @IsUUID()
+  branch_id?: string;
+
+  /** A calendar day (YYYY-MM-DD) in the company's time zone; today when absent. */
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  date?: string;
+}
+
+export class PrepRecipeLineDto {
+  @IsUUID()
+  product_id!: string;
+
+  @DecimalString()
+  @Matches(/^\d{1,12}(\.\d{1,3})?$/)
+  quantity!: string;
+}
+
+export class PrepRecipeDto {
+  @IsUUID()
+  product_id!: string;
+
+  @DecimalString()
+  @Matches(/^\d{1,12}(\.\d{1,3})?$/)
+  yield!: string;
+
+  @OptionalText(500)
+  note?: string | null;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => PrepRecipeLineDto)
+  lines!: PrepRecipeLineDto[];
+}
+
+export class UpdatePrepRecipeDto extends PrepRecipeDto {
+  @IsOptional()
+  @IsBoolean()
+  archived?: boolean;
+}
+
+export class BatchDto {
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{8,64}$/)
+  client_key!: string;
+
+  @IsOptional()
+  @IsUUID()
+  branch_id?: string;
+
+  @IsUUID()
+  recipe_id!: string;
+
+  @DecimalString()
+  @Matches(/^\d{1,6}(\.\d{1,3})?$/)
+  batches!: string;
+}
+
+export class CountLineDto {
+  @IsUUID()
+  product_id!: string;
+
+  @DecimalString()
+  @Matches(/^\d{1,12}(\.\d{1,3})?$/)
+  counted!: string;
+}
+
+export class StockCountDto {
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{8,64}$/)
+  client_key!: string;
+
+  @IsOptional()
+  @IsUUID()
+  branch_id?: string;
+
+  @OptionalText(300)
+  note?: string | null;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => CountLineDto)
+  lines!: CountLineDto[];
+}
+
+export class CostQueryDto {
+  @IsOptional()
+  @IsUUID()
+  branch_id?: string;
+
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  from!: string;
+
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  to!: string;
 }

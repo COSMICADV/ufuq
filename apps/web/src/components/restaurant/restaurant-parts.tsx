@@ -487,7 +487,8 @@ export function minutesSince(iso: string, now: number): number {
 export function lineDetail(line: Order['items'][number]): string {
   return [
     line.size_name,
-    ...line.options.map((o) => (o.kind === 'customization' ? o.name : `+ ${o.name}`)),
+    // A choice (oat milk) is part of the drink; an extra is added to it.
+    ...line.options.map((o) => (o.kind === 'extra' ? `+ ${o.name}` : o.name)),
   ]
     .filter(Boolean)
     .join(' · ');

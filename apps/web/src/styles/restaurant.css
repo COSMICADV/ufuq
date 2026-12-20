@@ -1616,3 +1616,245 @@ p.shift-diff {
   color: var(--text-secondary);
   font-weight: 500;
 }
+
+/* --- The cafe: setup, the counter's payment, the bar's stock ------------------------ */
+
+.cafe-setup,
+.cafe-stock {
+  display: grid;
+  gap: 20px;
+}
+.restaurant-card {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+.restaurant-card h2 {
+  margin: 0;
+  font-size: var(--font-h4);
+}
+.restaurant-card h3 {
+  margin: 8px 0 0;
+  font-size: var(--font-body);
+}
+.cafe-setup .medical-muted,
+.cafe-stock .medical-muted,
+.restaurant-checks small {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-body-sm);
+}
+.cafe-setting {
+  display: grid;
+  gap: 2px;
+}
+.cafe-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cafe-inline,
+.cafe-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.cafe-form-row > * {
+  flex: 1 1 160px;
+}
+.cafe-form-row > button {
+  flex: 0 0 auto;
+}
+.cafe-list,
+.cafe-groups,
+.cafe-choices,
+.cafe-count {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cafe-list li,
+.cafe-count li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-block: 10px;
+  border-block-end: 1px solid var(--border-subtle);
+}
+.cafe-list small {
+  color: var(--text-secondary);
+}
+.cafe-list li > :last-child {
+  margin-inline-start: auto;
+}
+.cafe-groups > li {
+  padding-block: 12px;
+  border-block-end: 1px solid var(--border-subtle);
+}
+.cafe-groups__archived {
+  opacity: 0.6;
+}
+.cafe-groups__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.cafe-groups__head small {
+  color: var(--text-secondary);
+}
+.cafe-groups__head > button {
+  margin-inline-start: auto;
+}
+.cafe-choices {
+  margin-block-start: 6px;
+  padding-inline-start: 12px;
+}
+.cafe-choices li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 36px;
+  font-size: var(--font-body-sm);
+}
+.cafe-choices li > span {
+  flex: 1;
+}
+.restaurant-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-link, var(--accent-text));
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.cafe-rows {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cafe-rows legend {
+  margin-block-end: 6px;
+  font-weight: 600;
+}
+.cafe-rows__row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+}
+.cafe-rows__row--stock {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr) auto;
+}
+.restaurant-checks {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.restaurant-checks legend {
+  font-weight: 600;
+}
+.restaurant-checks label,
+.restaurant-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 40px;
+}
+.restaurant-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cafe-stock__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.cafe-count li > span {
+  display: grid;
+  flex: 1 1 200px;
+}
+.cafe-count li small {
+  color: var(--text-secondary);
+}
+.cafe-count .input,
+.cafe-count input {
+  max-inline-size: 140px;
+}
+.cafe-count-past {
+  padding-block: 8px;
+  border-block-end: 1px solid var(--border-subtle);
+}
+.cafe-count-past summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  cursor: pointer;
+}
+.cafe-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.cafe-totals > div {
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-raised);
+}
+.cafe-totals dt {
+  color: var(--text-secondary);
+  font-size: var(--font-body-sm);
+}
+.cafe-totals dd {
+  margin: 4px 0 0;
+  font-size: var(--font-h4);
+  font-weight: 600;
+}
+.pos-counter-pay {
+  display: grid;
+  gap: 14px;
+}
+.pos-counter-pay__total {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 700;
+  text-align: center;
+}
+.pos-counter-pay__change {
+  margin: 0;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  background: var(--success-bg);
+  color: var(--success-text);
+  font-size: var(--font-h4);
+  font-weight: 600;
+  text-align: center;
+}
+.handover__call {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+@media (max-width: 640px) {
+  .cafe-rows__row,
+  .cafe-rows__row--stock {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}

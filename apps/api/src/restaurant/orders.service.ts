@@ -51,7 +51,9 @@ import { productCosts, recipesOf } from './recipe-costs.js';
 import { summarize } from './payment-rules.js';
 import type { PaymentStatus } from './payment-rules.js';
 import { resolveReason } from './reasons.js';
-import { consumption, recipeCost, recipeFor } from './recipe-rules.js';
+import { recipeCost } from './recipe-rules.js';
+import { checkChoices, statusAfterMade, totalUse, unitRecipe } from './cafe-rules.js';
+import { choiceRecipesOf } from './cafe-stock.js';
 import {
   ACTIVE_STATUSES,
   cancellable,
@@ -64,8 +66,10 @@ import {
 import type { OrderStatus, OrderType } from './restaurant-rules.js';
 
 export interface OrderOptionLine {
-  readonly kind: 'extra' | 'customization';
+  /** 'choice': from one of the item's choice groups (the cafe), with its group's name. */
+  readonly kind: 'extra' | 'customization' | 'choice';
   readonly name: string;
+  readonly group?: string;
   /** Absent for kitchen staff. */
   readonly price?: string;
 }
@@ -87,6 +91,9 @@ export interface OrderLinePayload {
   } | null;
   readonly unit_price?: string;
   readonly line_total?: string;
+  /** Cafe: the station that makes it (null: any), and when it was made there. */
+  readonly station: { readonly id: string; readonly name: string } | null;
+  readonly made_at: string | null;
 }
 
 export interface OrderPayload {
@@ -135,6 +142,8 @@ export interface OrderPayload {
       readonly kind: 'cash' | 'card' | 'other';
       /** Negative for a refund. */
       readonly amount: string;
+      /** Given on top of the payment (the cafe's tips). */
+      readonly tip: string;
       readonly reason: string | null;
       readonly at: string;
     }[];
@@ -155,6 +164,7 @@ const ORDER_INCLUDE = {
   items: {
     orderBy: { sortOrder: 'asc' },
     include: {
+      station: { select: { id: true, name: true } },
       menuItem: {
         select: {
           imageKey: true,
@@ -173,6 +183,7 @@ const ORDER_INCLUDE = {
       methodId: true,
       methodKind: true,
       reason: true,
+      tip: true,
       createdAt: true,
       method: { select: { name: true } },
     },
@@ -182,9 +193,12 @@ const ORDER_INCLUDE = {
 type OrderRow = Prisma.RestaurantOrderGetPayload<{ include: typeof ORDER_INCLUDE }>;
 
 interface StoredOption {
-  readonly kind: 'extra' | 'customization';
+  readonly kind: 'extra' | 'customization' | 'choice';
   readonly name: string;
   readonly price: string;
+  /** Choices: the group it came from, and the choice itself (its recipe follows it). */
+  readonly group?: string;
+  readonly choice_id?: string;
 }
 
 function iso(value: Date | null): string | null {
@@ -222,9 +236,12 @@ function orderPayload(
         name: line.name,
         size_name: line.sizeName,
         quantity: line.quantity,
-        options: options.map((o) =>
-          prices ? { kind: o.kind, name: o.name, price: o.price } : { kind: o.kind, name: o.name },
-        ),
+        options: options.map((o) => ({
+          kind: o.kind,
+          name: o.name,
+          ...(o.group ? { group: o.group } : {}),
+          ...(prices ? { price: o.price } : {}),
+        })),
         notes: line.notes,
         image_version: line.menuItem?.imageKey ? line.menuItem.imageVersion : null,
         category: line.menuItem
@@ -240,6 +257,8 @@ function orderPayload(
               line_total: money(line.lineTotal).toString(),
             }
           : {}),
+        station: line.station,
+        made_at: iso(line.madeAt),
       };
     }),
     created_by: creator,
@@ -288,6 +307,7 @@ function paymentOf(row: OrderRow): NonNullable<OrderPayload['payment']> {
       method: p.method.name,
       kind: p.methodKind,
       amount: money(p.amount).toString(),
+      tip: money(p.tip).toString(),
       reason: p.reason,
       at: p.createdAt.toISOString(),
     })),
@@ -334,6 +354,11 @@ export class RestaurantOrdersService extends TenantScopedService {
 
         const branchId = await resolveBranch(tx, access, dto.branch_id);
         const branch = await tx.restaurantBranch.findFirstOrThrow({ where: { id: branchId } });
+        const settings = await tx.restaurantSettings.findUnique({
+          where: { companyId: ctx.companyId },
+        });
+        // Paid at the counter: only someone who takes money may send payments with the order.
+        if (dto.payments) requireAction(access, 'payments.take');
 
         // The table and the waiter, for dine-in.
         let tableId: string | null = null;
@@ -369,7 +394,25 @@ export class RestaurantOrdersService extends TenantScopedService {
         const itemIds = [...new Set(dto.items.map((l) => l.menu_item_id))];
         const menuItems = await tx.menuItem.findMany({
           where: { id: { in: itemIds }, archivedAt: null, category: { archivedAt: null } },
-          include: { sizes: true, options: true },
+          include: {
+            sizes: true,
+            options: true,
+            category: { select: { stationId: true } },
+            groups: {
+              where: { group: { archivedAt: null } },
+              orderBy: { sortOrder: 'asc' },
+              include: {
+                group: {
+                  include: {
+                    choices: {
+                      where: { archivedAt: null },
+                      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+                    },
+                  },
+                },
+              },
+            },
+          },
         });
         const byId = new Map(menuItems.map((m) => [m.id, m]));
         const lines = dto.items.map((line, index) => {
@@ -395,9 +438,35 @@ export class RestaurantOrdersService extends TenantScopedService {
             if (!option) throw fieldError({ [`items.${String(index)}.option_ids`]: ['invalid'] });
             return option;
           });
+          const checked = checkChoices(
+            item.groups.map((g) => ({
+              id: g.group.id,
+              name: g.group.name,
+              minChoices: g.group.minChoices,
+              maxChoices: g.group.maxChoices,
+              choices: g.group.choices.map((c) => ({
+                id: c.id,
+                name: c.name,
+                price: money(c.price),
+                available: c.available,
+              })),
+            })),
+            line.choice_ids ?? [],
+          );
+          if ('problem' in checked) {
+            // A group's own fault names the group, so the till can point at it.
+            throw fieldError(
+              'groupId' in checked
+                ? { [`items.${String(index)}.groups.${checked.groupId}`]: [checked.problem] }
+                : { [`items.${String(index)}.choice_ids`]: [checked.problem] },
+            );
+          }
           const priced = priceLine({
             basePrice,
-            optionPrices: options.map((o) => money(o.price)),
+            optionPrices: [
+              ...options.map((o) => money(o.price)),
+              ...checked.chosen.map((c) => c.price),
+            ],
             quantity: line.quantity,
           });
           return {
@@ -406,13 +475,26 @@ export class RestaurantOrdersService extends TenantScopedService {
             sizeId,
             quantity: line.quantity,
             notes: line.notes ?? null,
-            options: options.map(
-              (o): StoredOption => ({
-                kind: o.kind,
-                name: o.name,
-                price: money(o.price).toString(),
-              }),
-            ),
+            stationId: item.category.stationId,
+            choiceIds: checked.chosen.map((c) => c.choiceId),
+            options: [
+              ...options.map(
+                (o): StoredOption => ({
+                  kind: o.kind,
+                  name: o.name,
+                  price: money(o.price).toString(),
+                }),
+              ),
+              ...checked.chosen.map(
+                (c): StoredOption => ({
+                  kind: 'choice',
+                  group: c.group,
+                  name: c.name,
+                  price: c.price.toString(),
+                  choice_id: c.choiceId,
+                }),
+              ),
+            ],
             ...priced,
           };
         });
@@ -423,26 +505,39 @@ export class RestaurantOrdersService extends TenantScopedService {
           type: dto.type,
           taxRate: money(branch.taxRate),
           serviceRate: money(branch.serviceRate),
+          pricesIncludeTax: settings?.pricesIncludeTax ?? false,
         });
         if (totals === 'discount_too_large') throw fieldError({ discount: ['invalid'] });
+        const paying = dto.payments
+          ? await this.counterPayments(
+              tx,
+              ctx,
+              branchId,
+              dto.payments,
+              totals.total,
+              settings?.tips ?? false,
+            )
+          : null;
 
         // Phase R2: what the order consumes, and what each line cost.
         const id = generateId();
         const recipes = await recipesOf(tx, itemIds);
+        // The cafe: a choice adds to the recipe, or puts a product in place of one.
+        const choiceLines = await choiceRecipesOf(
+          tx,
+          lines.flatMap((l) => l.choiceIds),
+        );
         const sold = lines.map((l) => ({
-          itemId: l.item.id,
-          sizeId: l.sizeId,
+          recipe: unitRecipe(recipes.get(l.item.id) ?? [], l.sizeId, l.choiceIds, choiceLines),
           quantity: l.quantity,
         }));
-        const used = consumption(sold, recipes);
+        const used = totalUse(sold);
         const stock =
           branch.warehouseId !== null && used.size > 0
             ? await this.deduct(tx, ctx, branch.warehouseId, id, used)
             : null;
         const unitCosts = stock ?? (await productCosts(tx, [...used.keys()]));
-        const lineCosts = sold.map((l) =>
-          recipeCost(recipeFor(recipes.get(l.itemId) ?? [], l.sizeId), l.quantity, unitCosts),
-        );
+        const lineCosts = sold.map((l) => recipeCost(l.recipe, l.quantity, unitCosts));
         const known = lineCosts.filter((c): c is Decimal => c !== null);
         const orderCost =
           known.length === 0 ? null : known.reduce((sum, c) => sum.add(c), money('0'));
@@ -478,6 +573,7 @@ export class RestaurantOrdersService extends TenantScopedService {
             createdBy: ctx.userId,
             cost: orderCost === null ? null : orderCost.toString(),
             stockDeductedAt: stock === null ? null : new Date(),
+            ...(paying ? { paidAt: new Date() } : {}),
           },
         });
         await tx.restaurantOrderItem.createMany({
@@ -495,8 +591,27 @@ export class RestaurantOrdersService extends TenantScopedService {
             notes: l.notes,
             sortOrder: index,
             cost: lineCosts[index]?.toString() ?? null,
+            stationId: l.stationId,
           })),
         });
+        if (paying) {
+          await tx.restaurantOrderPayment.createMany({
+            data: paying.map((p, index) => ({
+              id: generateId(),
+              companyId: ctx.companyId,
+              orderId: id,
+              shiftId: p.shiftId,
+              methodId: p.methodId,
+              methodKind: p.kind,
+              type: 'payment' as const,
+              amount: p.amount.toString(),
+              tip: p.tip.toString(),
+              // One key per payment, all derived from the order's own.
+              clientKey: `${dto.client_key.slice(0, 56)}:p${String(index)}`,
+              createdBy: ctx.userId,
+            })),
+          });
+        }
         await tx.restaurantOrderEvent.create({
           data: {
             id: generateId(),
@@ -521,6 +636,15 @@ export class RestaurantOrdersService extends TenantScopedService {
             lines: lines.length,
             ...(orderCost === null ? {} : { cost: orderCost.toString() }),
             ...(stock === null ? {} : { stock_deducted: used.size }),
+            ...(paying
+              ? {
+                  paid_at_counter: paying.map((p) => ({
+                    method: p.name,
+                    amount: p.amount.toString(),
+                    tip: p.tip.toString(),
+                  })),
+                }
+              : {}),
           },
           ipAddress: origin.ipAddress,
           userAgent: origin.userAgent,
@@ -564,8 +688,13 @@ export class RestaurantOrdersService extends TenantScopedService {
       const where = await this.viewWhere(tx, ctx, access, query.view);
       const branchId = await resolveBranch(tx, access, query.branch_id);
       const history = query.view === 'history';
+      // The cafe's station screens: orders with a line for that station (or for any).
+      const station =
+        query.view === 'kitchen' && query.station_id
+          ? { items: { some: { OR: [{ stationId: query.station_id }, { stationId: null }] } } }
+          : {};
       const rows = await tx.restaurantOrder.findMany({
-        where: { branchId, ...where },
+        where: { branchId, ...where, ...station },
         include: ORDER_INCLUDE,
         orderBy: history ? { createdAt: 'desc' } : { createdAt: 'asc' },
         take: query.limit ?? (history ? 100 : 200),
@@ -889,6 +1018,134 @@ export class RestaurantOrdersService extends TenantScopedService {
     });
     if (!row) throw notFound();
     return row;
+  }
+
+  /**
+   * The cafe: payments sent with the order. Each method must be one the
+   * company takes; together they cover the total exactly; a tip only when
+   * the cafe takes tips. The money goes into the caller's open shift.
+   */
+  private async counterPayments(
+    tx: TenantClient,
+    ctx: AuthContext,
+    branchId: string,
+    payments: readonly { method_id: string; amount: string; tip?: string | undefined }[],
+    total: Decimal,
+    tipsAllowed: boolean,
+  ): Promise<
+    {
+      shiftId: string;
+      methodId: string;
+      name: string;
+      kind: 'cash' | 'card' | 'other';
+      amount: Decimal;
+      tip: Decimal;
+    }[]
+  > {
+    const shift = await tx.restaurantShift.findFirst({
+      where: { userId: ctx.userId, branchId, closedAt: null },
+      select: { id: true },
+    });
+    if (!shift) throw new AppException(ERROR_CODES.SHIFT_REQUIRED, 409);
+    const methods = await tx.restaurantPaymentMethod.findMany({
+      where: { id: { in: payments.map((p) => p.method_id) }, active: true, onAccount: false },
+    });
+    const byId = new Map(methods.map((m) => [m.id, m]));
+    const out = payments.map((p, index) => {
+      const method = byId.get(p.method_id);
+      if (!method) throw fieldError({ [`payments.${String(index)}.method_id`]: ['not_found'] });
+      const tip = money(p.tip ?? '0');
+      if (tip.isPositive() && !tipsAllowed)
+        throw fieldError({ [`payments.${String(index)}.tip`]: ['not_allowed'] });
+      return {
+        shiftId: shift.id,
+        methodId: method.id,
+        name: method.name,
+        kind: method.kind,
+        amount: money(p.amount),
+        tip,
+      };
+    });
+    const paid = Decimal.sum(
+      out.map((p) => p.amount),
+      MONEY_SCALE,
+    );
+    if (!paid.equals(total)) throw fieldError({ payments: ['not_equal'] });
+    return out;
+  }
+
+  /**
+   * The cafe's bar and kitchen screens: one line made (or unmarked). The
+   * order follows its lines — preparing once one is made, ready once all
+   * are — and every screen of the branch hears of it.
+   */
+  async markMade(
+    ctx: AuthContext,
+    orderId: string,
+    lineId: string,
+    made: boolean,
+    origin: RequestOrigin,
+  ): Promise<OrderPayload> {
+    let event: OrderEvent | null = null;
+    const result = await this.tenant(ctx, async (tx) => {
+      const access = await resolveAccess(tx, ctx);
+      requireAction(access, 'kitchen.update');
+      const row = await this.lock(tx, access, orderId);
+      if (row.status !== 'new' && row.status !== 'preparing' && row.status !== 'ready')
+        throw invalidTransition();
+      const lines = await tx.restaurantOrderItem.findMany({
+        where: { orderId },
+        select: { id: true, madeAt: true },
+      });
+      const line = lines.find((l) => l.id === lineId);
+      if (!line) throw notFound();
+      const now = new Date();
+      if (made !== (line.madeAt !== null)) {
+        await tx.restaurantOrderItem.update({
+          where: { id: lineId },
+          data: made ? { madeAt: now, madeBy: ctx.userId } : { madeAt: null, madeBy: null },
+        });
+      }
+      const next = statusAfterMade(
+        row.status,
+        lines.map((l) => ({ made: l.id === lineId ? made : l.madeAt !== null })),
+      );
+      if (next !== row.status) {
+        const data: Prisma.RestaurantOrderUpdateInput = { status: next };
+        if (next === 'preparing' && !row.preparingAt) data.preparingAt = now;
+        if (next === 'ready') data.readyAt = now;
+        if (row.status === 'ready') data.readyAt = null;
+        await tx.restaurantOrder.update({ where: { id: orderId }, data });
+        await tx.restaurantOrderEvent.create({
+          data: {
+            id: generateId(),
+            companyId: ctx.companyId,
+            orderId,
+            fromStatus: row.status,
+            toStatus: next,
+            actorId: ctx.userId,
+          },
+        });
+        await this.audit.record(tx, {
+          companyId: ctx.companyId,
+          userId: ctx.userId,
+          action: 'RESTAURANT_ORDER_STATUS_CHANGED',
+          entityType: 'restaurant_order',
+          entityId: orderId,
+          oldValues: { status: row.status },
+          newValues: { status: next, line_made: lineId },
+          ipAddress: origin.ipAddress,
+          userAgent: origin.userAgent,
+        });
+      }
+      event = this.event(next === row.status ? 'updated' : 'status', ctx.companyId, {
+        ...row,
+        status: next,
+      });
+      return this.load(tx, ctx, access, orderId, true);
+    });
+    if (event) await this.events.publish(event);
+    return result;
   }
 
   // -------------------------------------------------------------------------

@@ -11,7 +11,7 @@ import type { Locale } from '@ufuq/i18n';
 
 import { apiUrl, fetchOne, uploadForm } from './api-client';
 
-export const RESTAURANT_ROLES = ['cashier', 'waiter', 'kitchen', 'delivery'] as const;
+export const RESTAURANT_ROLES = ['cashier', 'waiter', 'kitchen', 'barista', 'delivery'] as const;
 export type RestaurantRole = (typeof RESTAURANT_ROLES)[number];
 /** A team member's role in either kind of business: a supermarket adds supervisors. */
 export type StaffRole = RestaurantRole | 'supervisor' | 'branch_manager' | 'buyer';
@@ -42,7 +42,10 @@ export type RestaurantAction =
   | 'waiter.assign'
   | 'payments.take'
   | 'payments.refund'
-  | 'shifts.use';
+  | 'shifts.use'
+  | 'stock.waste'
+  | 'stock.batch'
+  | 'stock.count';
 
 export interface BranchRef {
   readonly id: string;
@@ -64,6 +67,17 @@ export interface RestaurantMe {
   readonly actions: readonly RestaurantAction[];
   readonly currency: string;
   readonly time_zone: string;
+  /** The cafe setting: counter first, VAT inside menu prices, tips. Older API: absent. */
+  readonly cafe?: CafeSettings;
+  /** A barista's or cook's own station. */
+  readonly station?: BranchRef | null;
+  readonly stations?: readonly BranchRef[];
+}
+
+export interface CafeSettings {
+  readonly counter_first: boolean;
+  readonly prices_include_tax: boolean;
+  readonly tips: boolean;
 }
 
 export interface Branch extends BranchRef {
@@ -96,6 +110,7 @@ export interface StaffMember {
     readonly break_minutes: number;
     readonly weekly_minutes: number;
     readonly active: boolean;
+    readonly station?: BranchRef | null;
   } | null;
 }
 
@@ -124,6 +139,22 @@ export interface MenuCategory {
   readonly sort_order: number;
   readonly archived: boolean;
   readonly item_count: number;
+  /** The cafe: where its items are made; null: every station. */
+  readonly station_id?: string | null;
+}
+
+/** The cafe: a choice group as the till uses it. */
+export interface MenuGroup {
+  readonly id: string;
+  readonly name: string;
+  readonly min_choices: number;
+  readonly max_choices: number;
+  readonly choices: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly price: string;
+    readonly available: boolean;
+  }[];
 }
 
 export interface MenuSize {
@@ -151,6 +182,8 @@ export interface MenuItem {
   readonly image_version: number | null;
   readonly sizes: readonly MenuSize[];
   readonly options: readonly MenuOption[];
+  /** The cafe's choice groups. Older API: absent. */
+  readonly groups?: readonly MenuGroup[];
   readonly ingredients?: string | null;
   readonly recipe?: string | null;
   readonly prep_instructions?: string | null;
@@ -169,12 +202,17 @@ export interface OrderLine {
   readonly size_name: string | null;
   readonly quantity: number;
   readonly options: readonly {
-    readonly kind: 'extra' | 'customization';
+    readonly kind: 'extra' | 'customization' | 'choice';
     readonly name: string;
+    /** A choice's group (Milk, Syrup). */
+    readonly group?: string;
     readonly price?: string;
   }[];
   readonly notes: string | null;
   readonly image_version: number | null;
+  /** The cafe: the station that makes it, and when it was made. Older API: absent. */
+  readonly station?: BranchRef | null;
+  readonly made_at?: string | null;
   /** The menu category the item sits in; null when the item was removed. Older API: absent. */
   readonly category?: {
     readonly id: string;
@@ -299,6 +337,7 @@ export interface StaffInput {
   readonly shift_end: string | null;
   readonly break_minutes: number;
   readonly active: boolean;
+  readonly station_id?: string | null;
 }
 
 export function saveStaff(
@@ -368,7 +407,12 @@ export function loadMenu(locale: Locale, archived = false, signal?: AbortSignal)
 export function saveCategory(
   locale: Locale,
   id: string | null,
-  body: { readonly name?: string; readonly sort_order?: number; readonly archived?: boolean },
+  body: {
+    readonly name?: string;
+    readonly sort_order?: number;
+    readonly archived?: boolean;
+    readonly station_id?: string | null;
+  },
 ): Promise<Menu> {
   return fetchOne<Menu>(id ? `/restaurant/menu/categories/${id}` : '/restaurant/menu/categories', {
     locale,
@@ -484,6 +528,7 @@ export interface OrderLineInput {
   readonly menu_item_id: string;
   readonly size_id?: string;
   readonly option_ids?: readonly string[];
+  readonly choice_ids?: readonly string[];
   readonly quantity: number;
   readonly notes?: string | null;
 }
@@ -500,6 +545,12 @@ export interface OrderInput {
   readonly notes?: string | null;
   readonly discount?: string;
   readonly items: readonly OrderLineInput[];
+  /** The cafe: paid at the counter in the same step; together they make the total. */
+  readonly payments?: readonly {
+    readonly method_id: string;
+    readonly amount: string;
+    readonly tip?: string;
+  }[];
 }
 
 export function createOrder(locale: Locale, body: OrderInput): Promise<Order> {
@@ -511,10 +562,11 @@ export function listOrders(
   view: OrderView,
   branchId: string | null,
   signal?: AbortSignal,
+  stationId?: string | null,
 ): Promise<Order[]> {
   return fetchOne<Order[]>('/restaurant/orders', {
     ...opts(locale, signal),
-    query: { view, ...branchQuery(branchId) },
+    query: { view, ...branchQuery(branchId), ...(stationId ? { station_id: stationId } : {}) },
   });
 }
 
@@ -566,6 +618,8 @@ export interface OrderPayment {
     readonly kind: PaymentKind;
     /** Negative for a refund. */
     readonly amount: string;
+    /** The cafe's tip on top. Older API: absent. */
+    readonly tip?: string;
     readonly reason: string | null;
     readonly at: string;
   }[];
@@ -601,6 +655,9 @@ export interface Shift {
     readonly refunds: string;
     readonly net: string;
     readonly orders: number;
+    /** The cafe's tips; cash tips are in the drawer. Older API: absent. */
+    readonly tips?: string;
+    readonly cash_tips?: string;
   };
   readonly by_method: readonly {
     readonly method_id: string;
@@ -770,12 +827,25 @@ export function cartTotals(input: {
   readonly type: OrderType;
   readonly taxRate: string;
   readonly serviceRate: string;
+  /** The cafe setting: menu prices already include VAT. */
+  readonly pricesIncludeTax?: boolean;
 }): CartTotals {
   const subtotal = input.lines.reduce((sum, line) => sum + line, 0n);
   const discount = toMinor(input.discount || '0');
   const discountTooLarge = discount > subtotal;
   const net = discountTooLarge ? subtotal : subtotal - discount;
   const service = input.type === 'dine_in' ? percentMinor(net, input.serviceRate) : 0n;
+  if (input.pricesIncludeTax) {
+    const total = net + service;
+    return {
+      subtotal: fromMinor(subtotal),
+      discount: fromMinor(discountTooLarge ? 0n : discount),
+      service: fromMinor(service),
+      tax: fromMinor(taxInsideMinor(total, input.taxRate)),
+      total: fromMinor(total),
+      discountTooLarge,
+    };
+  }
   const tax = percentMinor(net + service, input.taxRate);
   return {
     subtotal: fromMinor(subtotal),
@@ -785,4 +855,14 @@ export function cartTotals(input: {
     total: fromMinor(net + service + tax),
     discountTooLarge,
   };
+}
+
+/** The VAT inside an inclusive amount: amount × rate ÷ (100 + rate), half away from zero. */
+export function taxInsideMinor(amount: bigint, rate: string): bigint {
+  const r = toMinor(rate);
+  if (r <= 0n) return 0n;
+  const numerator = amount * r;
+  const divisor = r + 10000n;
+  const quotient = numerator / divisor;
+  return (numerator % divisor) * 2n >= divisor ? quotient + 1n : quotient;
 }
