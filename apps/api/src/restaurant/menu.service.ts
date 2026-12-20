@@ -58,6 +58,22 @@ export interface MenuCategoryPayload {
   readonly sort_order: number;
   readonly archived: boolean;
   readonly item_count: number;
+  /** Cafe: where its items are made; null: every station. */
+  readonly station_id: string | null;
+}
+
+/** Cafe: a choice group as the till uses it. */
+export interface MenuItemGroup {
+  readonly id: string;
+  readonly name: string;
+  readonly min_choices: number;
+  readonly max_choices: number;
+  readonly choices: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly price: string;
+    readonly available: boolean;
+  }[];
 }
 
 export interface MenuItemPayload {
@@ -78,6 +94,8 @@ export interface MenuItemPayload {
     readonly name: string;
     readonly price: string;
   }[];
+  /** Cafe: the item's choice groups, in the till's order. */
+  readonly groups: readonly MenuItemGroup[];
   /** Owner only — absent for the cashier. */
   readonly ingredients?: string | null;
   readonly recipe?: string | null;
@@ -127,6 +145,20 @@ export interface ImageStream {
 const ITEM_INCLUDE = {
   sizes: { orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] },
   options: { orderBy: [{ kind: 'asc' }, { sortOrder: 'asc' }, { name: 'asc' }] },
+  groups: {
+    where: { group: { archivedAt: null } },
+    orderBy: { sortOrder: 'asc' },
+    include: {
+      group: {
+        include: {
+          choices: {
+            where: { archivedAt: null },
+            orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+          },
+        },
+      },
+    },
+  },
 } as const satisfies Prisma.MenuItemInclude;
 
 type ItemRow = Prisma.MenuItemGetPayload<{ include: typeof ITEM_INCLUDE }>;
@@ -148,6 +180,18 @@ function itemPayload(row: ItemRow, owner: boolean): MenuItemPayload {
       kind: o.kind,
       name: o.name,
       price: money(o.price).toString(),
+    })),
+    groups: row.groups.map((g) => ({
+      id: g.group.id,
+      name: g.group.name,
+      min_choices: g.group.minChoices,
+      max_choices: g.group.maxChoices,
+      choices: g.group.choices.map((c) => ({
+        id: c.id,
+        name: c.name,
+        price: money(c.price).toString(),
+        available: c.available,
+      })),
     })),
     ...(owner
       ? {
@@ -203,6 +247,7 @@ export class RestaurantMenuService extends TenantScopedService {
         sort_order: c.sortOrder,
         archived: c.archivedAt !== null,
         item_count: c._count.items,
+        station_id: c.stationId,
       })),
       items: items.map((row) => itemPayload(row, owner)),
       can_manage: owner,
@@ -217,6 +262,7 @@ export class RestaurantMenuService extends TenantScopedService {
     return this.tenant(ctx, async (tx) => {
       requireOwner(await resolveAccess(tx, ctx));
       await this.uniqueCategory(tx, dto.name, null);
+      if (dto.station_id) await this.station(tx, dto.station_id);
       const id = generateId();
       const last = await tx.menuCategory.aggregate({ _max: { sortOrder: true } });
       await tx.menuCategory.create({
@@ -225,6 +271,7 @@ export class RestaurantMenuService extends TenantScopedService {
           companyId: ctx.companyId,
           name: dto.name,
           sortOrder: dto.sort_order ?? (last._max.sortOrder ?? 0) + 1,
+          stationId: dto.station_id ?? null,
         },
       });
       await this.auditCategory(tx, ctx, id, { created: dto.name }, origin);
@@ -243,9 +290,11 @@ export class RestaurantMenuService extends TenantScopedService {
       const before = await tx.menuCategory.findFirst({ where: { id } });
       if (!before) throw notFound();
       if (dto.name !== undefined) await this.uniqueCategory(tx, dto.name, id);
+      if (dto.station_id) await this.station(tx, dto.station_id);
       await tx.menuCategory.update({
         where: { id },
         data: {
+          ...(dto.station_id !== undefined ? { stationId: dto.station_id } : {}),
           ...(dto.name !== undefined ? { name: dto.name } : {}),
           ...(dto.sort_order !== undefined ? { sortOrder: dto.sort_order } : {}),
           ...(dto.archived !== undefined
@@ -256,6 +305,14 @@ export class RestaurantMenuService extends TenantScopedService {
       await this.auditCategory(tx, ctx, id, { fields: Object.keys(dto).sort() }, origin);
       return this.load(tx, true, true);
     });
+  }
+
+  private async station(tx: TenantClient, id: string): Promise<void> {
+    const found = await tx.prepStation.findFirst({
+      where: { id, archivedAt: null },
+      select: { id: true },
+    });
+    if (!found) throw fieldError({ station_id: ['not_found'] });
   }
 
   private async uniqueCategory(

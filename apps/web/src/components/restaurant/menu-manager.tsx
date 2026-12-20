@@ -2,9 +2,11 @@
 
 import { createTranslator } from '@ufuq/i18n';
 import type { Locale, Translator } from '@ufuq/i18n';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ApiError, issueKeys } from '../../lib/api-client';
+import { loadChoiceGroups, loadStations, saveItemGroups } from '../../lib/cafe';
+import type { ChoiceGroup, Station } from '../../lib/cafe';
 import { encode, FULL_CROP, isImage, loadBitmap, render } from '../../lib/image-prep';
 import {
   isMoney,
@@ -16,7 +18,7 @@ import {
   uploadItemImage,
 } from '../../lib/restaurant';
 import type { Menu, MenuCategory, MenuItem, RestaurantMe } from '../../lib/restaurant';
-import { Badge, Button, Field, Input, Modal, Textarea, Toggle } from '../design-system';
+import { Badge, Button, Field, Input, Modal, Select, Textarea, Toggle } from '../design-system';
 import { ErrorState, LoadingState } from '../settings/screen-states';
 import { useResource } from '../settings/use-resource';
 
@@ -264,6 +266,15 @@ function CategoryDialog({
   const [archived, setArchived] = useState(category?.archived ?? false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The cafe: where this category's items are made.
+  const [stations, setStations] = useState<readonly Station[]>([]);
+  const [station, setStation] = useState(category?.station_id ?? '');
+  useEffect(() => {
+    loadStations(locale).then(
+      (list) => setStations(list.filter((x) => !x.archived)),
+      () => setStations([]),
+    );
+  }, [locale]);
   const save = async (): Promise<void> => {
     if (!name.trim()) {
       setError(t('validation.required'));
@@ -279,6 +290,7 @@ function CategoryDialog({
             ? { sort_order: sort }
             : {}),
           ...(category ? { archived } : {}),
+          ...(stations.length > 0 ? { station_id: station || null } : {}),
         }),
       );
     } catch (failure) {
@@ -320,6 +332,18 @@ function CategoryDialog({
             onChange={(e) => setOrder(e.target.value)}
           />
         </Field>
+        {stations.length > 0 ? (
+          <Field label={t('restaurant.cafe.station')} helper={t('restaurant.cafe.station_help')}>
+            <Select value={station} onChange={(e) => setStation(e.target.value)}>
+              <option value="">{t('restaurant.cafe.every_station')}</option>
+              {stations.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
         {category ? (
           <Toggle
             label={t('restaurant.menu.archive_category')}
@@ -451,6 +475,13 @@ function ItemDialog({
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  // The cafe: the choice groups the till asks for (Milk, Syrup), in order.
+  const [allGroups, setAllGroups] = useState<readonly ChoiceGroup[]>([]);
+  const before = (item?.groups ?? []).map((g) => g.id);
+  const [groupIds, setGroupIds] = useState<readonly string[]>(before);
+  useEffect(() => {
+    loadChoiceGroups(locale).then(setAllGroups, () => setAllGroups([]));
+  }, [locale]);
 
   const rowsOk = (rows: readonly Row[]): boolean =>
     rows.every((r) => r.name.trim() !== '' && isMoney(r.price || '0'));
@@ -490,6 +521,8 @@ function ItemDialog({
           })),
         ],
       });
+      if (groupIds.join(',') !== before.join(','))
+        await saveItemGroups(locale, result.id, groupIds);
       const wasNew = saved === null;
       setSaved(result);
       onSaved();
@@ -691,6 +724,27 @@ function ItemDialog({
           addLabel={t('restaurant.menu.add_custom')}
           {...(errors.customs ? { error: errors.customs } : {})}
         />
+        {allGroups.length > 0 ? (
+          <fieldset className="restaurant-checks">
+            <legend>{t('restaurant.cafe.item_groups')}</legend>
+            <small>{t('restaurant.cafe.item_groups_help')}</small>
+            {allGroups.map((g) => (
+              <label key={g.id}>
+                <input
+                  type="checkbox"
+                  checked={groupIds.includes(g.id)}
+                  onChange={(e) =>
+                    setGroupIds((current) =>
+                      e.target.checked ? [...current, g.id] : current.filter((x) => x !== g.id),
+                    )
+                  }
+                />
+                {g.name}
+                <small>{g.choices.map((c) => c.name).join(' · ')}</small>
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
         <Field
           label={t('restaurant.menu.ingredients')}
           helper={t('restaurant.menu.ingredients_help')}

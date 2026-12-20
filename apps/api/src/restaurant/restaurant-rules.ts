@@ -6,6 +6,8 @@
 
 import { Decimal } from '@ufuq/money';
 
+import { taxInside } from './cafe-rules.js';
+
 export const RESTAURANT_ACTIVITY = 'food';
 
 /**
@@ -24,13 +26,14 @@ export function isPosActivity(value: string | null | undefined): value is PosAct
 /** The company roles that act as the restaurant owner. */
 export const OWNER_ROLES: readonly string[] = ['admin', 'super_admin'];
 
-export const RESTAURANT_ROLES = ['cashier', 'waiter', 'kitchen', 'delivery'] as const;
+export const RESTAURANT_ROLES = ['cashier', 'waiter', 'kitchen', 'barista', 'delivery'] as const;
 export const SUPERMARKET_ROLES = ['cashier', 'supervisor', 'branch_manager', 'buyer'] as const;
 /** Every role a team member can hold, in either kind of business. */
 export const STAFF_ROLES = [
   'cashier',
   'waiter',
   'kitchen',
+  'barista',
   'delivery',
   'supervisor',
   'branch_manager',
@@ -82,6 +85,10 @@ export const ACTIONS = [
   'payments.take',
   'payments.refund',
   'shifts.use',
+  // The cafe: stock at the bar and in the kitchen. Counting is the owner's.
+  'stock.waste',
+  'stock.batch',
+  'stock.count',
 ] as const;
 export type RestaurantAction = (typeof ACTIONS)[number];
 
@@ -100,9 +107,12 @@ export const ROLE_ACTIONS: Readonly<Record<RestaurantRoleKey, readonly Restauran
     'payments.take',
     'payments.refund',
     'shifts.use',
+    'stock.waste',
   ],
   waiter: ['waiter.view', 'serve', 'tables.view'],
-  kitchen: ['kitchen.view', 'kitchen.update'],
+  kitchen: ['kitchen.view', 'kitchen.update', 'stock.waste', 'stock.batch'],
+  // The cafe's bar: drink tickets, waste and batch prep (cold brew, syrups).
+  barista: ['kitchen.view', 'kitchen.update', 'stock.waste', 'stock.batch'],
   // Phase R2 adds the delivery dashboard; until then a delivery employee only signs in.
   delivery: [],
   // Supermarket roles: they hold no restaurant action (see the supermarket module).
@@ -199,6 +209,8 @@ export function orderTotals(input: {
   readonly type: OrderType;
   readonly taxRate: Decimal;
   readonly serviceRate: Decimal;
+  /** The cafe setting: menu prices already include VAT, so the tax is inside the total. */
+  readonly pricesIncludeTax?: boolean;
 }): OrderTotals | 'discount_too_large' {
   const subtotal = Decimal.sum(input.lines, MONEY_SCALE);
   if (input.discount.isNegative() || input.discount.compare(subtotal) > 0)
@@ -206,6 +218,16 @@ export function orderTotals(input: {
   const net = subtotal.subtract(input.discount);
   const service =
     input.type === 'dine_in' ? percentOf(net, input.serviceRate) : Decimal.zero(MONEY_SCALE);
+  if (input.pricesIncludeTax) {
+    const total = net.add(service);
+    return {
+      subtotal,
+      discount: input.discount,
+      service,
+      tax: taxInside(total, input.taxRate),
+      total,
+    };
+  }
   const tax = percentOf(net.add(service), input.taxRate);
   return { subtotal, discount: input.discount, service, tax, total: net.add(service).add(tax) };
 }

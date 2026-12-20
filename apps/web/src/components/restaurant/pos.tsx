@@ -28,6 +28,9 @@ import type {
   RestaurantMe,
   Table,
 } from '../../lib/restaurant';
+import { choiceProblem, choicesMinor, defaultChoices, toggleChoice } from '../../lib/cafe';
+import { loadPaymentMethods } from '../../lib/restaurant';
+import type { PaymentMethod } from '../../lib/restaurant';
 import { Button, Field, Input, Modal, Select, Textarea } from '../design-system';
 import { LoadingState } from '../settings/screen-states';
 
@@ -52,6 +55,8 @@ interface CartLine {
   readonly item: MenuItem;
   readonly sizeId: string | null;
   readonly optionIds: readonly string[];
+  /** The cafe: choices from the item's choice groups. */
+  readonly choiceIds: readonly string[];
   readonly quantity: number;
   readonly notes: string;
 }
@@ -60,17 +65,34 @@ function lineKey(
   itemId: string,
   sizeId: string | null,
   optionIds: readonly string[],
+  choiceIds: readonly string[],
   notes: string,
 ): string {
-  return [itemId, sizeId ?? '', [...optionIds].sort().join(','), notes.trim()].join('|');
+  return [
+    itemId,
+    sizeId ?? '',
+    [...optionIds].sort().join(','),
+    [...choiceIds].sort().join(','),
+    notes.trim(),
+  ].join('|');
 }
 
-function unitMinor(line: Pick<CartLine, 'item' | 'sizeId' | 'optionIds'>): bigint {
+function unitMinor(line: Pick<CartLine, 'item' | 'sizeId' | 'optionIds' | 'choiceIds'>): bigint {
   const size = line.item.sizes.find((s) => s.id === line.sizeId);
   const base = toMinor(size ? size.price : line.item.price);
-  return line.item.options
-    .filter((o) => line.optionIds.includes(o.id))
-    .reduce((sum, o) => sum + toMinor(o.price), base);
+  return (
+    line.item.options
+      .filter((o) => line.optionIds.includes(o.id))
+      .reduce((sum, o) => sum + toMinor(o.price), base) +
+    choicesMinor(line.item.groups ?? [], line.choiceIds)
+  );
+}
+
+/** The chosen choices' names, in their groups' order. */
+function choiceNames(item: MenuItem, choiceIds: readonly string[]): string[] {
+  return (item.groups ?? []).flatMap((g) =>
+    g.choices.filter((c) => choiceIds.includes(c.id)).map((c) => c.name),
+  );
 }
 
 /** The lowest price an item can be ordered at — for "from 85 EGP" on its card. */
@@ -185,25 +207,30 @@ function PosScreen({
     item: MenuItem,
     sizeId: string | null,
     optionIds: readonly string[],
+    choiceIds: readonly string[],
     quantity: number,
     lineNotes: string,
   ): void => {
-    const key = lineKey(item.id, sizeId, optionIds, lineNotes);
+    const key = lineKey(item.id, sizeId, optionIds, choiceIds, lineNotes);
     setCart((current) => {
       const existing = current.find((l) => l.key === key);
       if (existing)
         return current.map((l) =>
           l.key === key ? { ...l, quantity: Math.min(999, l.quantity + quantity) } : l,
         );
-      return [...current, { key, item, sizeId, optionIds, quantity, notes: lineNotes.trim() }];
+      return [
+        ...current,
+        { key, item, sizeId, optionIds, choiceIds, quantity, notes: lineNotes.trim() },
+      ];
     });
     setConfirmed(null);
   };
 
   const tap = (item: MenuItem): void => {
     if (!item.available) return;
-    if (item.sizes.length > 0 || item.options.length > 0) setChoosing(item);
-    else add(item, null, [], 1, '');
+    if (item.sizes.length > 0 || item.options.length > 0 || (item.groups ?? []).length > 0)
+      setChoosing(item);
+    else add(item, null, [], [], 1, '');
   };
 
   const setQuantity = (key: string, quantity: number): void => {
@@ -220,8 +247,13 @@ function PosScreen({
     type,
     taxRate: branch?.tax_rate ?? '0',
     serviceRate: branch?.service_rate ?? '0',
+    pricesIncludeTax: me.cafe?.prices_include_tax ?? false,
   });
   const count = cart.reduce((sum, l) => sum + l.quantity, 0);
+  // The cafe: a counter order is paid before it is made, in the same step.
+  const counter =
+    (me.cafe?.counter_first ?? false) && type !== 'dine_in' && canDo(me, 'payments.take');
+  const [paying, setPaying] = useState(false);
   const table = tables.find((x) => x.id === tableId) ?? null;
 
   const reset = (): void => {
@@ -238,7 +270,9 @@ function PosScreen({
     clientKey.current = newClientKey();
   };
 
-  const confirm = async (): Promise<void> => {
+  const confirm = async (
+    payments?: readonly { method_id: string; amount: string; tip?: string }[],
+  ): Promise<void> => {
     const problems: Record<string, string> = {};
     if (cart.length === 0) problems.items = t('restaurant.pos.empty_cart');
     if (type === 'dine_in' && !tableId) problems.table_id = t('restaurant.pos.choose_table_first');
@@ -251,6 +285,10 @@ function PosScreen({
     if (totals.discountTooLarge) problems.discount = t('restaurant.pos.discount_too_large');
     setErrors(problems);
     if (Object.keys(problems).length > 0 || !branch) return;
+    if (counter && !payments) {
+      setPaying(true);
+      return;
+    }
     setSubmitting(true);
     setFailure(null);
     try {
@@ -273,10 +311,13 @@ function PosScreen({
           menu_item_id: l.item.id,
           ...(l.sizeId ? { size_id: l.sizeId } : {}),
           ...(l.optionIds.length > 0 ? { option_ids: l.optionIds } : {}),
+          ...(l.choiceIds.length > 0 ? { choice_ids: l.choiceIds } : {}),
           quantity: l.quantity,
           ...(l.notes ? { notes: l.notes } : {}),
         })),
+        ...(payments ? { payments } : {}),
       });
+      setPaying(false);
       setConfirmed(order);
       reset();
       setCartOpen(false);
@@ -295,6 +336,9 @@ function PosScreen({
             unit: error.fields.unit?.[0] ?? '',
           }),
         );
+      } else if (error instanceof ApiError && error.code === 'SHIFT_REQUIRED') {
+        setPaying(false);
+        setFailure(t('restaurant.counter.open_shift_first'));
       } else if (error instanceof ApiError && error.status === 422) {
         const mapped = issueKeys(error);
         setErrors(Object.fromEntries(Object.entries(mapped).map(([k, v]) => [k, t(v)])));
@@ -494,7 +538,13 @@ function PosScreen({
           {confirmed ? (
             <div className="pos__confirmed" role="status">
               <strong>{t('restaurant.pos.sent', { number: String(confirmed.number) })}</strong>
-              <span>{t('restaurant.pos.sent_help')}</span>
+              <span>
+                {confirmed.payment?.status === 'paid' && confirmed.type !== 'dine_in'
+                  ? t('restaurant.counter.paid_help', {
+                      name: confirmed.customer_name ?? `#${String(confirmed.number)}`,
+                    })
+                  : t('restaurant.pos.sent_help')}
+              </span>
               {/* Phase R3: take the money now (or later, from the order). */}
               {canDo(me, 'payments.take') && confirmed.payment ? (
                 <PaymentSection
@@ -553,7 +603,11 @@ function PosScreen({
             {type !== 'dine_in' ? (
               <div className="pos__customer">
                 <Field
-                  label={t('restaurant.pos.customer_name')}
+                  label={t(
+                    counter && type === 'takeaway'
+                      ? 'restaurant.counter.call_name'
+                      : 'restaurant.pos.customer_name',
+                  )}
                   required={type === 'delivery'}
                   {...(errors.customer_name ? { error: errors.customer_name } : {})}
                 >
@@ -605,14 +659,16 @@ function PosScreen({
               {cart.map((line) => {
                 const size = line.item.sizes.find((s) => s.id === line.sizeId);
                 const options = line.item.options.filter((o) => line.optionIds.includes(o.id));
+                const choices = choiceNames(line.item, line.choiceIds);
                 return (
                   <li key={line.key} className="pos__line">
                     <div className="pos__line-main">
                       <strong>{line.item.name}</strong>
-                      {size || options.length > 0 ? (
+                      {size || options.length > 0 || choices.length > 0 ? (
                         <small>
                           {[
                             size?.name,
+                            ...choices,
                             ...options.map((o) => (o.kind === 'extra' ? `+ ${o.name}` : o.name)),
                           ]
                             .filter(Boolean)
@@ -689,7 +745,14 @@ function PosScreen({
             ) : null}
             {toMinor(branch?.tax_rate ?? '0') > 0n ? (
               <div>
-                <dt>{t('restaurant.totals.tax', { rate: branch?.tax_rate ?? '0' })}</dt>
+                <dt>
+                  {t(
+                    me.cafe?.prices_include_tax
+                      ? 'restaurant.totals.tax_included'
+                      : 'restaurant.totals.tax',
+                    { rate: branch?.tax_rate ?? '0' },
+                  )}
+                </dt>
                 <dd>{money(totals.tax, me, locale)}</dd>
               </div>
             ) : null}
@@ -714,7 +777,9 @@ function PosScreen({
               loading={submitting}
               onClick={() => void confirm()}
             >
-              {t('restaurant.pos.confirm', { total: money(totals.total, me, locale) })}
+              {t(counter ? 'restaurant.counter.charge' : 'restaurant.pos.confirm', {
+                total: money(totals.total, me, locale),
+              })}
             </Button>
           </div>
 
@@ -755,10 +820,23 @@ function PosScreen({
           locale={locale}
           item={choosing}
           onClose={() => setChoosing(null)}
-          onAdd={(sizeId, optionIds, quantity, lineNotes) => {
-            add(choosing, sizeId, optionIds, quantity, lineNotes);
+          onAdd={(sizeId, optionIds, choiceIds, quantity, lineNotes) => {
+            add(choosing, sizeId, optionIds, choiceIds, quantity, lineNotes);
             setChoosing(null);
           }}
+        />
+      ) : null}
+
+      {paying ? (
+        <CounterPay
+          t={t}
+          me={me}
+          locale={locale}
+          total={totals.total}
+          busy={submitting}
+          failure={failure}
+          onClose={() => setPaying(false)}
+          onPay={(payments) => void confirm(payments)}
         />
       ) : null}
 
@@ -799,6 +877,7 @@ function ItemChooser({
   readonly onAdd: (
     sizeId: string | null,
     optionIds: readonly string[],
+    choiceIds: readonly string[],
     quantity: number,
     notes: string,
   ) => void;
@@ -807,12 +886,15 @@ function ItemChooser({
     item.sizes.length === 1 ? (item.sizes[0]?.id ?? null) : null,
   );
   const [optionIds, setOptionIds] = useState<readonly string[]>([]);
+  const groups = item.groups ?? [];
+  const [choiceIds, setChoiceIds] = useState<readonly string[]>(() => defaultChoices(groups));
+  const [choiceError, setChoiceError] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [notes, setNotes] = useState('');
   const [missingSize, setMissingSize] = useState(false);
   const extras = item.options.filter((o) => o.kind === 'extra');
   const customizations = item.options.filter((o) => o.kind === 'customization');
-  const unit = unitMinor({ item, sizeId, optionIds });
+  const unit = unitMinor({ item, sizeId, optionIds, choiceIds });
   const toggle = (id: string): void =>
     setOptionIds((current) =>
       current.includes(id) ? current.filter((x) => x !== id) : [...current, id],
@@ -822,7 +904,12 @@ function ItemChooser({
       setMissingSize(true);
       return;
     }
-    onAdd(sizeId, optionIds, quantity, notes);
+    const problem = choiceProblem(groups, choiceIds);
+    if (problem) {
+      setChoiceError(problem.groupId);
+      return;
+    }
+    onAdd(sizeId, optionIds, choiceIds, quantity, notes);
   };
   return (
     <Modal
@@ -896,6 +983,54 @@ function ItemChooser({
             ) : null}
           </fieldset>
         ) : null}
+        {groups.map((group) => (
+          <fieldset
+            key={group.id}
+            className={`pos-chooser__group${choiceError === group.id ? ' pos-chooser__group--error' : ''}`}
+          >
+            <legend>
+              {group.name}{' '}
+              <span className="pos-chooser__required">
+                {group.min_choices > 0
+                  ? t('restaurant.pos.required')
+                  : group.max_choices > 1
+                    ? t('restaurant.counter.up_to', { count: String(group.max_choices) })
+                    : t('restaurant.counter.optional')}
+              </span>
+            </legend>
+            <div className="pos-chooser__options">
+              {group.choices.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className="pos-option"
+                  disabled={!c.available}
+                  aria-pressed={choiceIds.includes(c.id)}
+                  onClick={() => {
+                    setChoiceIds((current) => toggleChoice(group, current, c.id));
+                    setChoiceError(null);
+                  }}
+                >
+                  <span>{c.name}</span>
+                  {toMinor(c.price) > 0n ? <small>+ {money(c.price, me, locale)}</small> : null}
+                </button>
+              ))}
+            </div>
+            {choiceError === group.id ? (
+              <p className="pos-chooser__error">
+                {group.min_choices > 0
+                  ? t('restaurant.counter.choose_at_least', {
+                      count: String(group.min_choices),
+                      group: group.name,
+                    })
+                  : t('restaurant.counter.choose_at_most', {
+                      count: String(group.max_choices),
+                      group: group.name,
+                    })}
+              </p>
+            ) : null}
+          </fieldset>
+        ))}
         {extras.length > 0 ? (
           <fieldset className="pos-chooser__group">
             <legend>{t('restaurant.menu.extras')}</legend>
@@ -996,6 +1131,148 @@ function TablePicker({
             </li>
           ))}
         </ul>
+      )}
+    </Modal>
+  );
+}
+
+/** The cafe: pay for the order at the counter; the order reaches the bar once paid. */
+function CounterPay({
+  t,
+  me,
+  locale,
+  total,
+  busy,
+  failure,
+  onClose,
+  onPay,
+}: {
+  readonly t: Translator;
+  readonly me: RestaurantMe;
+  readonly locale: Locale;
+  readonly total: string;
+  readonly busy: boolean;
+  readonly failure: string | null;
+  readonly onClose: () => void;
+  readonly onPay: (
+    payments: readonly { method_id: string; amount: string; tip?: string }[],
+  ) => void;
+}): React.JSX.Element {
+  const [methods, setMethods] = useState<readonly PaymentMethod[] | null>(null);
+  const [methodId, setMethodId] = useState('');
+  const [tendered, setTendered] = useState('');
+  const [tip, setTip] = useState('');
+  useEffect(() => {
+    loadPaymentMethods(locale).then(
+      (list) => {
+        const active = list.filter((m) => m.active);
+        setMethods(active);
+        setMethodId(active.find((m) => m.kind === 'cash')?.id ?? active[0]?.id ?? '');
+      },
+      () => setMethods([]),
+    );
+  }, [locale]);
+  const method = methods?.find((m) => m.id === methodId) ?? null;
+  const tips = me.cafe?.tips ?? false;
+  const tipMinor = tips && isMoney(tip) ? toMinor(tip) : 0n;
+  const due = toMinor(total) + tipMinor;
+  const given = isMoney(tendered) ? toMinor(tendered) : 0n;
+  const change = method?.kind === 'cash' && given > due ? given - due : 0n;
+  const short = method?.kind === 'cash' && tendered.trim() !== '' && given < due;
+  const tipBad = tips && tip.trim() !== '' && !isMoney(tip);
+  return (
+    <Modal
+      open
+      title={t('restaurant.counter.pay_title')}
+      onClose={onClose}
+      closeLabel={t('restaurant.close')}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            {t('restaurant.cancel')}
+          </Button>
+          <Button
+            size="lg"
+            loading={busy}
+            disabled={!method || short || tipBad}
+            onClick={() =>
+              onPay([
+                {
+                  method_id: methodId,
+                  amount: total,
+                  ...(tipMinor > 0n ? { tip: fromMinor(tipMinor) } : {}),
+                },
+              ])
+            }
+          >
+            {t('restaurant.counter.pay_and_send', { total: money(fromMinor(due), me, locale) })}
+          </Button>
+        </>
+      }
+    >
+      {methods === null ? (
+        <LoadingState t={t} rows={2} />
+      ) : (
+        <div className="pos-counter-pay">
+          <p className="pos-counter-pay__total">{money(total, me, locale)}</p>
+          <div
+            className="pos-chooser__options"
+            role="radiogroup"
+            aria-label={t('restaurant.counter.method')}
+          >
+            {methods.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                role="radio"
+                className="pos-option"
+                aria-checked={m.id === methodId}
+                aria-pressed={m.id === methodId}
+                onClick={() => setMethodId(m.id)}
+              >
+                <span>{m.name}</span>
+              </button>
+            ))}
+          </div>
+          {tips ? (
+            <Field
+              label={t('restaurant.counter.tip')}
+              {...(tipBad ? { error: t('validation.invalid') } : {})}
+            >
+              <Input
+                value={tip}
+                inputMode="decimal"
+                dir="ltr"
+                placeholder="0.00"
+                onChange={(e) => setTip(e.target.value)}
+              />
+            </Field>
+          ) : null}
+          {method?.kind === 'cash' ? (
+            <Field
+              label={t('restaurant.counter.tendered')}
+              {...(short ? { error: t('restaurant.counter.short') } : {})}
+            >
+              <Input
+                value={tendered}
+                inputMode="decimal"
+                dir="ltr"
+                placeholder={fromMinor(due)}
+                onChange={(e) => setTendered(e.target.value)}
+              />
+            </Field>
+          ) : null}
+          {change > 0n ? (
+            <p className="pos-counter-pay__change" role="status">
+              {t('restaurant.counter.change', { amount: money(fromMinor(change), me, locale) })}
+            </p>
+          ) : null}
+          {failure ? (
+            <p className="pos__failure" role="alert">
+              {failure}
+            </p>
+          ) : null}
+        </div>
       )}
     </Modal>
   );

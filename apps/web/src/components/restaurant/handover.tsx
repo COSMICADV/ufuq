@@ -216,6 +216,10 @@ function Handover({
                             : ''}
                         </span>
                       </header>
+                      {/* The cafe: the name the barista calls out, large. */}
+                      {me.cafe?.counter_first && order.type !== 'dine_in' && order.customer_name ? (
+                        <p className="handover__call">{order.customer_name}</p>
+                      ) : null}
                       {order.type === 'dine_in' ? (
                         <p className="handover__who">
                           {order.waiter
@@ -224,7 +228,10 @@ function Handover({
                         </p>
                       ) : (
                         <p className="handover__who">
-                          {[order.customer_name, order.customer_phone]
+                          {[
+                            me.cafe?.counter_first ? null : order.customer_name,
+                            order.customer_phone,
+                          ]
                             .filter(Boolean)
                             .join(' · ') || t('restaurant.pickup.walk_in')}
                           {order.delivery_address ? <small>{order.delivery_address}</small> : null}

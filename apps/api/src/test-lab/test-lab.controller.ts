@@ -52,6 +52,15 @@ export class TestLabController {
     return single(await this.service.show(ctx), { locale });
   }
 
+  /** The lab's owner adds the cafe to a lab built before it existed. */
+  @Post('cafe')
+  async addCafe(
+    @CurrentUser() ctx: AuthContext,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<LabCompany>> {
+    return single(await this.service.addCafe(ctx), { locale });
+  }
+
   @Post('switch')
   @HttpCode(200)
   async switchTo(

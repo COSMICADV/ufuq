@@ -5,6 +5,7 @@ import type { Locale, Translator } from '@ufuq/i18n';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { markMade } from '../../lib/cafe';
 import { listOrders, setOrderStatus } from '../../lib/restaurant';
 import type {
   Order,
@@ -81,6 +82,7 @@ const DEFAULTS: Settings = { warn: 10, alert: 15, autoAdvance: true, large: fals
 const SETTINGS_KEY = 'ufuq.kds.settings';
 const FILTER_KEY = 'ufuq.kds.categories';
 const TICKS_KEY = 'ufuq.kds.ticks';
+const STATION_KEY = 'ufuq.kds.station';
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -155,6 +157,11 @@ function KitchenScreen({
   const [filter, saveFilter] = useStored<readonly string[]>(FILTER_KEY, []);
   const [types, setTypes] = useState<readonly OrderType[]>([]);
   const [ticks, saveTicks] = useStored<Readonly<Record<string, readonly string[]>>>(TICKS_KEY, {});
+  // The cafe: with stations, each line is made on the server, and a screen shows one station.
+  const stations = me.stations ?? [];
+  const serverMade = stations.length > 0;
+  const [stationPick, saveStation] = useStored<string>(STATION_KEY, me.station?.id ?? 'all');
+  const station = stations.some((x) => x.id === stationPick) ? stationPick : 'all';
   const [full, setFull] = useState(false);
   const now = useNow(1000);
   const branchId = branch?.id ?? null;
@@ -206,6 +213,17 @@ function KitchenScreen({
     saveTicks(next);
   }, [activeOrders, live.orders, ticks, saveTicks]);
 
+  const isTicked = useCallback(
+    (order: Order, line: OrderLine): boolean =>
+      serverMade ? (line.made_at ?? null) !== null : (ticks[order.id]?.includes(line.id) ?? false),
+    [serverMade, ticks],
+  );
+  const tickedOf = useCallback(
+    (order: Order): readonly string[] =>
+      order.items.filter((line) => isTicked(order, line)).map((line) => line.id),
+    [isTicked],
+  );
+
   // Categories present on screen, in menu order.
   const categories = useMemo(() => {
     const found = new Map<string, { name: string; sort: number; qty: number }>();
@@ -218,8 +236,7 @@ function KitchenScreen({
           sort: line.category?.sort_order ?? Number.MAX_SAFE_INTEGER,
           qty: 0,
         };
-        const ticked = ticks[order.id]?.includes(line.id) ?? false;
-        if (!ticked) entry.qty += line.quantity;
+        if (!isTicked(order, line)) entry.qty += line.quantity;
         found.set(key, entry);
       }
     }
@@ -230,14 +247,16 @@ function KitchenScreen({
       .map(([id, v]) => ({ id, ...v }))
       .filter((c) => c.id !== OTHER || c.qty > 0 || filter.includes(OTHER))
       .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
-  }, [activeOrders, ticks, filter, t]);
+  }, [activeOrders, isTicked, filter, t]);
 
   const visibleLines = useCallback(
     (order: Order): readonly OrderLine[] =>
-      filter.length === 0
-        ? order.items
-        : order.items.filter((line) => filter.includes(categoryKey(line))),
-    [filter],
+      order.items.filter(
+        (line) =>
+          (filter.length === 0 || filter.includes(categoryKey(line))) &&
+          (station === 'all' || !line.station || line.station.id === station),
+      ),
+    [filter, station],
   );
 
   const shown = useMemo(
@@ -272,13 +291,13 @@ function KitchenScreen({
     for (const order of shown) {
       if (order.status === 'ready') continue;
       for (const line of visibleLines(order)) {
-        if (ticks[order.id]?.includes(line.id)) continue;
+        if (isTicked(order, line)) continue;
         const name = line.size_name ? `${line.name} · ${line.size_name}` : line.name;
         sum.set(name, (sum.get(name) ?? 0) + line.quantity);
       }
     }
     return [...sum.entries()].sort((a, b) => b[1] - a[1]);
-  }, [shown, ticks, visibleLines]);
+  }, [shown, isTicked, visibleLines]);
 
   const move = useCallback(
     async (order: Order, to: Active): Promise<void> => {
@@ -309,7 +328,30 @@ function KitchenScreen({
   };
 
   const toggleLine = (order: Order, line: OrderLine): void => {
-    if (!canUpdate || order.status === 'ready') return;
+    if (!canUpdate) return;
+    if (serverMade) {
+      // The server keeps what is made and moves the order on by itself.
+      const made = !isTicked(order, line);
+      setBusy(order.id);
+      setFailure(null);
+      markMade(locale, order.id, line.id, made).then(
+        (updated) => {
+          live.replace(updated);
+          if (updated.status === 'ready' && order.status !== 'ready') {
+            play('ready');
+            setRecallStack((stack) => [...stack.filter((id) => id !== order.id), order.id]);
+          }
+          setBusy(null);
+        },
+        () => {
+          setFailure(t('restaurant.kitchen.update_failed', { number: String(order.number) }));
+          live.reload();
+          setBusy(null);
+        },
+      );
+      return;
+    }
+    if (order.status === 'ready') return;
     const current = ticks[order.id] ?? [];
     const on = current.includes(line.id);
     const lines = on ? current.filter((id) => id !== line.id) : [...current, line.id];
@@ -362,7 +404,11 @@ function KitchenScreen({
           <span className="kd-hide-sm">{t('restaurant.kds.exit')}</span>
         </Link>
         <div className="kd-bar__title">
-          <strong>{t('restaurant.kds.title')}</strong>
+          <strong>
+            {station === 'all'
+              ? t('restaurant.kds.title')
+              : (stations.find((x) => x.id === station)?.name ?? t('restaurant.kds.title'))}
+          </strong>
           {branch ? <span>{branch.name}</span> : null}
         </div>
         <nav className="kd-tabs" role="tablist" aria-label={t('restaurant.kds.stages')}>
@@ -459,6 +505,25 @@ function KitchenScreen({
       <div className="kd-body">
         <aside className={`kd-rail${panel === 'filters' ? ' kd-rail--open' : ''}`}>
           <BranchSwitch t={t} me={me} branch={branch} onChange={chooseBranch} />
+          {serverMade ? (
+            <section>
+              <h3>{t('restaurant.kds.station')}</h3>
+              <ul className="kd-facets">
+                {[{ id: 'all', name: t('restaurant.kds.all_stations') }, ...stations].map((x) => (
+                  <li key={x.id}>
+                    <button
+                      type="button"
+                      aria-pressed={station === x.id}
+                      onClick={() => saveStation(x.id)}
+                    >
+                      <span className="kd-check" aria-hidden="true" />
+                      <span className="kd-facets__name">{x.name}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           <section>
             <h3>
               {t('restaurant.kds.categories')}
@@ -581,7 +646,7 @@ function KitchenScreen({
                   order={order}
                   lines={visibleLines(order)}
                   hidden={order.items.length - visibleLines(order).length}
-                  ticked={ticks[order.id] ?? []}
+                  ticked={tickedOf(order)}
                   now={now}
                   settings={settings}
                   fresh={flash.includes(order.number)}

@@ -99,6 +99,9 @@ export interface ShiftPayload {
     readonly orders: number;
     /** Cash put in (positive) or taken out (negative) of the drawer, with reasons. */
     readonly cash_moved: string;
+    /** The cafe's tips, on top of payments; cash tips are in the drawer too. */
+    readonly tips: string;
+    readonly cash_tips: string;
   };
   readonly by_method: readonly {
     readonly method_id: string;
@@ -126,6 +129,7 @@ export const SHIFT_INCLUDE = {
       methodId: true,
       methodKind: true,
       amount: true,
+      tip: true,
       method: { select: { name: true } },
     },
   },
@@ -155,9 +159,13 @@ export function shiftPayload(row: ShiftRow): ShiftPayload {
   const opening = money(row.openingCash);
   // Cash put in or taken out of the drawer (with a reason) moves what it should hold.
   const moved = row.cashMovements.reduce((sum, m) => sum.add(money(m.amount)), money('0'));
+  const tips = row.payments.reduce((sum, p) => sum.add(money(p.tip)), money('0'));
+  const cashTips = row.payments
+    .filter((p) => p.methodKind === 'cash')
+    .reduce((sum, p) => sum.add(money(p.tip)), money('0'));
   const expected = row.expectedCash
     ? money(row.expectedCash)
-    : expectedCash(opening, rows).add(moved);
+    : expectedCash(opening, rows).add(moved).add(cashTips);
   const counted = row.countedCash ? money(row.countedCash) : null;
   const zero = money('0');
   const methods = new Map<
@@ -203,6 +211,8 @@ export function shiftPayload(row: ShiftRow): ShiftPayload {
       net: paid.subtract(refunded).toString(),
       orders: new Set(taken.map((p) => p.documentId)).size,
       cash_moved: moved.toString(),
+      tips: tips.toString(),
+      cash_tips: cashTips.toString(),
     },
     by_method: [...methods.entries()].map(([id, m]) => ({
       method_id: id,
@@ -590,6 +600,14 @@ export class RestaurantPaymentsService extends TenantScopedService {
         const before = summarize(total, rows);
         const problem = paymentProblem(amount, before.due);
         if (problem) throw fieldError({ amount: [problem] });
+        const tip = money(dto.tip ?? '0');
+        if (tip.isPositive()) {
+          const settings = await tx.restaurantSettings.findUnique({
+            where: { companyId: ctx.companyId },
+            select: { tips: true },
+          });
+          if (!settings?.tips) throw fieldError({ tip: ['not_allowed'] });
+        }
         await tx.restaurantOrderPayment.create({
           data: {
             id: generateId(),
@@ -600,6 +618,7 @@ export class RestaurantPaymentsService extends TenantScopedService {
             methodKind: method.kind,
             type: 'payment',
             amount: amount.toString(),
+            tip: tip.toString(),
             clientKey: dto.client_key,
             createdBy: ctx.userId,
           },

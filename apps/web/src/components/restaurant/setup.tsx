@@ -143,6 +143,11 @@ function Home({
     { href: `${base}/waiter`, key: 'waiter', show: canDo(me, 'waiter.view') },
     { href: `${base}/pickup`, key: 'pickup', show: canDo(me, 'pickup') || canDo(me, 'deliver') },
     { href: `${base}/orders`, key: 'orders', show: canDo(me, 'orders.view') },
+    {
+      href: `${base}/bar-stock`,
+      key: 'stock',
+      show: canDo(me, 'stock.waste') || canDo(me, 'stock.batch') || canDo(me, 'stock.count'),
+    },
   ];
 
   return (
@@ -185,6 +190,13 @@ function Home({
               <span>{t('restaurant.payments.title')}</span>
             </Link>
             <span className="medical-muted">{t('restaurant.payments.hub_help')}</span>
+          </p>
+          {/* The cafe: counter first, stations and choice groups. */}
+          <p className="restaurant-setup__more">
+            <Link className="button button--secondary button--sm" href={`${base}/restaurant/cafe`}>
+              <span>{t('restaurant.cafe.title')}</span>
+            </Link>
+            <span className="medical-muted">{t('restaurant.cafe.hub_help')}</span>
           </p>
         </section>
       ) : (
@@ -956,6 +968,8 @@ interface ShiftValues {
   end: string;
   breakMinutes: string;
   active: boolean;
+  /** The cafe: the station a barista or cook works at ('' = every station). */
+  stationId: string;
 }
 
 function ShiftFields({
@@ -1006,6 +1020,22 @@ function ShiftFields({
         </Field>
       </div>
       <p className="restaurant-role-help">{t(`restaurant.role_help.${values.role}`)}</p>
+      {(me.stations ?? []).length > 0 &&
+      (values.role === 'barista' || values.role === 'kitchen') ? (
+        <Field
+          label={t('restaurant.cafe.station')}
+          helper={t('restaurant.cafe.staff_station_help')}
+        >
+          <Select value={values.stationId} onChange={(e) => set({ stationId: e.target.value })}>
+            <option value="">{t('restaurant.cafe.every_station')}</option>
+            {(me.stations ?? []).map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      ) : null}
       <Field label={t('restaurant.team.job_title')}>
         <Input
           value={values.jobTitle}
@@ -1092,6 +1122,7 @@ function shiftBody(v: ShiftValues): Parameters<typeof saveStaff>[2] {
     shift_end: v.end || null,
     break_minutes: Number.parseInt(v.breakMinutes || '0', 10),
     active: v.active,
+    station_id: v.role === 'barista' || v.role === 'kitchen' ? v.stationId || null : null,
   };
 }
 
@@ -1124,6 +1155,7 @@ function StaffDialog({
     end: r?.shift_end ?? '',
     breakMinutes: String(r?.break_minutes ?? 30),
     active: r?.active ?? true,
+    stationId: r?.station?.id ?? '',
   });
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [busy, setBusy] = useState(false);
@@ -1220,6 +1252,7 @@ function NewEmployeeDialog({
     end: '18:00',
     breakMinutes: '30',
     active: true,
+    stationId: '',
   });
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [busy, setBusy] = useState(false);

@@ -267,6 +267,7 @@ describe('test lab — building', () => {
     expect(labs.map((c) => c.activity)).toEqual([
       'supermarket',
       'food',
+      'food',
       'medical',
       'retail',
       'clothing',
@@ -278,6 +279,12 @@ describe('test lab — building', () => {
     ]);
     expect(labs[0]!.email).toBe(TESTER.email);
     expect(labs[1]!.email).toBe('tester+lab-food@lab.test');
+    // The second restaurant is the cafe: counter first, VAT inside prices, tips.
+    expect(labs[2]!.email).toBe('tester+lab-cafe@lab.test');
+    const cafe = await withTenant(prisma, labs[2]!.company_id, (tx) =>
+      tx.restaurantSettings.findUnique({ where: { companyId: labs[2]!.company_id } }),
+    );
+    expect(cafe).toMatchObject({ counterFirst: true, pricesIncludeTax: true, tips: true });
     // Building the same lab again is refused: its accounts exist.
     expect((await owner('').send({ ...TESTER, name: 'Tess' })).status).toBe(409);
   });
@@ -296,8 +303,12 @@ describe('test lab — switching', () => {
     expect(me).toMatchObject({ enabled: true, owner: true });
     const lab = (await tester.get('/test-lab')).body.data;
     expect(lab.lab).toBe(true);
-    expect(lab.companies).toHaveLength(10);
+    expect(lab.companies).toHaveLength(11);
     expect(lab.companies[0].people[0]).toMatchObject({ role_key: 'admin', email: TESTER.email });
+    // Adding the cafe to a lab that has one gives back the same cafe.
+    const again = await tester.post('/test-lab/cafe');
+    expect(again.status).toBe(201);
+    expect(again.body.data.email).toBe('tester+lab-cafe@lab.test');
   });
 
   it('switches to the restaurant owner and ends the old session', async () => {
@@ -353,7 +364,7 @@ describe('test lab — switching', () => {
     expect(r.status).toBe(201);
     const coworker = await api({ email: 'coworker@lab.test', password: 'coworker-password-2026' });
     const lab = (await coworker.get('/test-lab')).body.data;
-    expect(lab.companies).toHaveLength(10);
+    expect(lab.companies).toHaveLength(11);
   });
 
   it('every switch is recorded', async () => {

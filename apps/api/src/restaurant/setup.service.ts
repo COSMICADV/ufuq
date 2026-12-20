@@ -37,6 +37,8 @@ import type {
   UpdateStaffDto,
   UpdateTableDto,
 } from './restaurant.dto.js';
+import { cafeSettings } from './cafe.service.js';
+import type { CafeSettingsPayload } from './cafe.service.js';
 import { money, rolesFor, shiftMinutes } from './restaurant-rules.js';
 import type { RestaurantAction, RestaurantRoleKey } from './restaurant-rules.js';
 
@@ -61,6 +63,12 @@ export interface RestaurantMePayload {
   readonly actions: readonly RestaurantAction[];
   readonly currency: string;
   readonly time_zone: string;
+  /** The cafe setting: counter first, VAT in menu prices, tips. */
+  readonly cafe: CafeSettingsPayload;
+  /** A barista's or cook's own station; null: every station. */
+  readonly station: BranchRef | null;
+  /** The company's open stations, for the station screens. */
+  readonly stations: readonly BranchRef[];
 }
 
 export interface BranchPayload extends BranchRef {
@@ -94,6 +102,7 @@ export interface StaffPayload {
     readonly break_minutes: number;
     readonly weekly_minutes: number;
     readonly active: boolean;
+    readonly station: BranchRef | null;
   } | null;
 }
 
@@ -171,6 +180,20 @@ export class RestaurantSetupService extends TenantScopedService {
         branch = row ? work(row) : null;
         branches = branch ? [branch] : [];
       }
+      const stations = access.enabled
+        ? await tx.prepStation.findMany({
+            where: { archivedAt: null },
+            orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+            select: { id: true, name: true },
+          })
+        : [];
+      const own =
+        access.employeeId && access.role
+          ? await tx.restaurantStaff.findUnique({
+              where: { employeeId: access.employeeId },
+              select: { station: { select: { id: true, name: true, archivedAt: true } } },
+            })
+          : null;
       return {
         enabled: access.enabled,
         owner: access.owner,
@@ -181,6 +204,12 @@ export class RestaurantSetupService extends TenantScopedService {
         actions: actionsOf(access),
         currency: company?.currency ?? 'EGP',
         time_zone: company?.timezone ?? 'Africa/Cairo',
+        cafe: await cafeSettings(tx, ctx.companyId),
+        station:
+          own?.station && own.station.archivedAt === null
+            ? { id: own.station.id, name: own.station.name }
+            : null,
+        stations,
       };
     });
   }
@@ -338,7 +367,12 @@ export class RestaurantSetupService extends TenantScopedService {
           status: true,
           userId: true,
           user: { select: { role: { select: { key: true } } } },
-          restaurantStaff: { include: { branch: { select: { id: true, name: true } } } },
+          restaurantStaff: {
+            include: {
+              branch: { select: { id: true, name: true } },
+              station: { select: { id: true, name: true } },
+            },
+          },
         },
       });
       // The owner (a company admin) is not a member of the team.
@@ -366,6 +400,7 @@ export class RestaurantSetupService extends TenantScopedService {
                   weekly_minutes:
                     shiftMinutes(r.shiftStart, r.shiftEnd, r.breakMinutes) * r.workingDays.length,
                   active: r.active,
+                  station: r.station,
                 }
               : null,
           };
@@ -403,7 +438,15 @@ export class RestaurantSetupService extends TenantScopedService {
       if (access.activity === null || !rolesFor(access.activity).includes(dto.role))
         throw fieldError({ role: ['invalid'] });
       const days = [...new Set(dto.working_days)].sort((a, b) => a - b);
+      if (dto.station_id) {
+        const station = await tx.prepStation.findFirst({
+          where: { id: dto.station_id, archivedAt: null },
+          select: { id: true },
+        });
+        if (!station) throw fieldError({ station_id: ['not_found'] });
+      }
       const data = {
+        ...(dto.station_id !== undefined ? { stationId: dto.station_id } : {}),
         branchId: dto.branch_id,
         role: dto.role,
         jobTitle: dto.job_title ?? null,

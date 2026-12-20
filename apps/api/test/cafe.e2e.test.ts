@@ -1,0 +1,813 @@
+/**
+ * Business — the cafe, phases 1 and 2, end to end: the counter-first
+ * setting, choice groups with rules, stations and the bar screen, payment
+ * with the order (and tips), VAT inside menu prices, choices that change the
+ * recipe, waste, batch prep, stock counts and the cost of each drink.
+ *
+ * What is proved over HTTP, with row-level security enforced (the connection
+ * runs as `ufuq_app`):
+ *   - the till's choices are checked against the groups' rules on the server;
+ *   - an order paid at the counter is paid in the same step, in full, into
+ *     the cashier's shift; a tip is kept beside it and only when allowed;
+ *   - with VAT inside prices, the total is the menu price and the VAT is in it;
+ *   - oat milk in place of milk takes oat milk out of stock, not milk;
+ *   - the bar marks lines made; the order is ready once every line is;
+ *   - waste, batches and counts move stock once, with their cost, and only
+ *     the owner sees money or counts;
+ *   - another company sees none of it.
+ */
+
+import { PGlite } from '@electric-sql/pglite';
+import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { hashPassword, PERMISSIONS, ROLE_PERMISSIONS, SYSTEM_ROLES } from '@ufuq/auth';
+import type { Env } from '@ufuq/config';
+import { generateId, withPlatformContext, withTenant } from '@ufuq/db';
+import type { PrismaClient } from '@ufuq/db';
+import cookieParser from 'cookie-parser';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { API_PREFIX } from '../src/api-prefix.js';
+import { AppModule } from '../src/app.module.js';
+import type { AppInfo } from '../src/app.tokens.js';
+import { OBJECT_STORAGE } from '../src/attachments/object-storage.js';
+import { PRISMA_CLIENT } from '../src/common/db.tokens.js';
+import { ErrorFilter } from '../src/common/error.filter.js';
+import { REDIS_CLIENT } from '../src/common/redis.tokens.js';
+import { createValidationPipe } from '../src/common/validation-pipe.js';
+import { MAIL_TRANSPORT } from '../src/mail/mail-transport.js';
+import type { MailMessage, MailTransport } from '../src/mail/mail-transport.js';
+
+import { allMigrationsSql } from './all-migrations.js';
+import { FakeRedis } from './fake-redis.js';
+import { InMemoryObjectStorage } from './in-memory-storage.js';
+
+let pglite: PGlite;
+let socket: PGLiteSocketServer;
+let app: INestApplication;
+let prisma: PrismaClient;
+
+const redis = new FakeRedis();
+const storage = new InMemoryObjectStorage();
+
+class CapturingMail implements MailTransport {
+  readonly sent: MailMessage[] = [];
+  send(message: MailMessage): Promise<void> {
+    this.sent.push(message);
+    return Promise.resolve();
+  }
+}
+const mail = new CapturingMail();
+
+const CAFE = generateId();
+const OTHER_CAFE = generateId();
+const SHOP = generateId();
+
+interface Account {
+  readonly email: string;
+  readonly password: string;
+}
+
+const OWNER = { email: 'owner@cafe.test', password: 'cafe-owner-password-2026' };
+const OWNER_OTHER = { email: 'owner@other.test', password: 'other-owner-password-2026' };
+const OWNER_SHOP = { email: 'owner@shop.test', password: 'shop-owner-password-2026' };
+const CASHIER = { email: 'cashier@cafe.test', password: 'cashier-password-2026' };
+const BARISTA = { email: 'barista@cafe.test', password: 'barista-password-2026' };
+
+const APP_INFO: AppInfo = { name: 'ufuq-api-test', version: '0.0.0-test' };
+const CAIRO = 'Africa/Cairo';
+
+function testEnv(databaseUrl: string): Env {
+  return {
+    nodeEnv: 'test',
+    databaseUrl,
+    redisUrl: 'redis://unused.invalid:6379',
+    storage: {
+      endpoint: 'http://unused.invalid:9000',
+      region: 'us-east-1',
+      bucket: 'unused',
+      accessKeyId: 'unused',
+      secretAccessKey: 'unused',
+      forcePathStyle: true,
+      maxUploadBytes: 10 * 1024 * 1024,
+    },
+    mail: {
+      smtpHost: 'unused.invalid',
+      smtpPort: 1025,
+      smtpSecure: false,
+      smtpUser: null,
+      smtpPassword: null,
+      from: 'Ufuq <no-reply@ufuq.test>',
+    },
+    apiPort: 0,
+    webPort: 0,
+    webOrigin: 'http://localhost:3000',
+  };
+}
+
+function week(): unknown[] {
+  return Array.from({ length: 7 }, (_, day) => ({
+    day_of_week: day,
+    is_working_day: true,
+    start_time: '09:00',
+    end_time: '23:00',
+  }));
+}
+
+function server(): Parameters<typeof request>[0] {
+  return app.getHttpServer() as Parameters<typeof request>[0];
+}
+
+const tokens = new Map<string, string>();
+
+function as(token: string) {
+  const agent = request(server());
+  const auth = <T extends { set: (key: string, value: string) => T }>(builder: T): T =>
+    builder.set('Authorization', `Bearer ${token}`);
+  return {
+    get: (path: string) => auth(agent.get(`/${API_PREFIX}${path}`)),
+    post: (path: string) => auth(agent.post(`/${API_PREFIX}${path}`)),
+    patch: (path: string) => auth(agent.patch(`/${API_PREFIX}${path}`)),
+    put: (path: string) => auth(agent.put(`/${API_PREFIX}${path}`)),
+    delete: (path: string) => auth(agent.delete(`/${API_PREFIX}${path}`)),
+  };
+}
+
+async function api(account: Account) {
+  let token = tokens.get(account.email);
+  if (token === undefined) {
+    redis.reset();
+    const response = await request(server())
+      .post(`/${API_PREFIX}/auth/login`)
+      .set('X-Client-Type', 'mobile')
+      .send({ email: account.email, password: account.password });
+    if (response.status !== 200)
+      throw new Error(`Login failed for ${account.email}: ${JSON.stringify(response.body)}`);
+    token = response.body.data.accessToken as string;
+    tokens.set(account.email, token);
+  }
+  return as(token);
+}
+
+async function seedFixtures(): Promise<void> {
+  const permissionIdByKey = new Map<string, string>();
+  const roleIdByKey = new Map<string, string>();
+  await withPlatformContext(prisma, async (tx) => {
+    for (const permission of PERMISSIONS) {
+      const row = await tx.permission.create({
+        data: {
+          id: generateId(),
+          key: permission.key,
+          module: permission.module,
+          descriptionEn: permission.descriptionEn,
+          descriptionAr: permission.descriptionAr,
+        },
+      });
+      permissionIdByKey.set(permission.key, row.id);
+    }
+    for (const role of SYSTEM_ROLES) {
+      const row = await tx.role.create({
+        data: {
+          id: generateId(),
+          companyId: null,
+          key: role.key,
+          nameEn: role.nameEn,
+          nameAr: role.nameAr,
+          isSystem: true,
+        },
+      });
+      roleIdByKey.set(role.key, row.id);
+    }
+    for (const grant of ROLE_PERMISSIONS) {
+      await tx.rolePermission.create({
+        data: {
+          roleId: roleIdByKey.get(grant.role) as string,
+          permissionId: permissionIdByKey.get(grant.permission) as string,
+          scope: grant.scope,
+        },
+      });
+    }
+  });
+  const adminRoleId = roleIdByKey.get('admin') as string;
+  for (const [companyId, slug, admin, activity] of [
+    [CAFE, 'cafe', OWNER, 'food'],
+    [OTHER_CAFE, 'other-cafe', OWNER_OTHER, 'food'],
+    [SHOP, 'shop', OWNER_SHOP, 'retail'],
+  ] as const) {
+    const passwordHash = await hashPassword(admin.password);
+    await withTenant(prisma, companyId, async (tx) => {
+      await tx.company.create({
+        data: { id: companyId, name: slug, slug, timezone: CAIRO, businessActivity: activity },
+      });
+      await tx.user.create({
+        data: {
+          id: generateId(),
+          companyId,
+          email: admin.email,
+          passwordHash,
+          roleId: adminRoleId,
+          status: 'active',
+        },
+      });
+    });
+  }
+}
+
+let scheduleId = '';
+const staff = { cashier: '', barista: '' };
+
+async function hire(first: string, account: Account, code: string): Promise<string> {
+  const response = await (await api(OWNER)).post('/employees').send({
+    first_name: first,
+    last_name: 'Cafe',
+    email: account.email,
+    employee_code: code,
+    role_key: 'employee',
+    work_schedule_id: scheduleId,
+    monthly_salary: '8000.00',
+    joining_date: '2026-01-05',
+    send_invitation: false,
+    password: account.password,
+  });
+  if (response.status !== 201)
+    throw new Error(`Employee create failed: ${JSON.stringify(response.body)}`);
+  return response.body.data.id as string;
+}
+
+beforeAll(async () => {
+  pglite = new PGlite();
+  await pglite.exec(allMigrationsSql());
+  socket = new PGLiteSocketServer({ db: pglite, port: 0, host: '127.0.0.1' });
+  let port = 0;
+  socket.addEventListener('listening', (event) => {
+    port = (event as Event & { detail: { port: number } }).detail.port;
+  });
+  await socket.start();
+  const moduleRef = await Test.createTestingModule({
+    imports: [
+      AppModule.register(
+        testEnv(`postgresql://postgres@127.0.0.1:${String(port)}/postgres?connection_limit=1`),
+        APP_INFO,
+        { backgroundJobs: false },
+      ),
+    ],
+  })
+    .overrideProvider(REDIS_CLIENT)
+    .useValue(redis)
+    .overrideProvider(MAIL_TRANSPORT)
+    .useValue(mail)
+    .overrideProvider(OBJECT_STORAGE)
+    .useValue(storage)
+    .compile();
+  app = moduleRef.createNestApplication();
+  app.setGlobalPrefix(API_PREFIX);
+  app.useGlobalFilters(new ErrorFilter());
+  app.useGlobalPipes(createValidationPipe());
+  app.use(cookieParser());
+  await app.listen(0, '127.0.0.1');
+  prisma = app.get<PrismaClient>(PRISMA_CLIENT);
+  await seedFixtures();
+  await prisma.$executeRawUnsafe('SET ROLE ufuq_app');
+
+  const owner = await api(OWNER);
+  const schedule = await owner.post('/work-schedules').send({
+    name: 'Cafe week',
+    timezone: CAIRO,
+    grace_period_minutes: 15,
+    break_minutes: 30,
+    half_day_threshold_hours: '4.00',
+    overtime_policy: 'paid',
+    is_default: true,
+    days: week(),
+  });
+  scheduleId = schedule.body.data.id as string;
+  staff.cashier = await hire('Sara', CASHIER, 'C-1');
+  staff.barista = await hire('Omar', BARISTA, 'B-1');
+}, 120_000);
+
+afterAll(async () => {
+  await app.close();
+  await socket.stop();
+  await pglite.close();
+});
+
+// ---------------------------------------------------------------------------
+
+let branch = '';
+let store = '';
+let bar = '';
+let kitchen = '';
+let drinks = '';
+let food = '';
+let latte = '';
+let large = '';
+let croissant = '';
+let milkGroup = '';
+let syrupGroup = '';
+let fullFat = '';
+let oat = '';
+let vanilla = '';
+let caramel = '';
+let order = '';
+let coldBrewRecipe = '';
+const product = { coffee: '', milk: '', oat: '', coldbrew: '' };
+
+async function stockOf(productId: string): Promise<string> {
+  const row = await withTenant(prisma, CAFE, (tx) =>
+    tx.productStock.findFirst({
+      where: { productId, warehouseId: store },
+      select: { quantity: true },
+    }),
+  );
+  return row ? row.quantity.toString() : '0';
+}
+
+function today(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: CAIRO }).format(new Date());
+}
+
+describe('cafe — setting up', () => {
+  it('the owner turns the cafe on, adds stations, and sends categories to them', async () => {
+    const owner = await api(OWNER);
+    const b = await owner.post('/restaurant/branches').send({ name: 'Zamalek', tax_rate: '14.00' });
+    expect(b.status).toBe(201);
+    branch = (b.body.data as { id: string }[])[0]?.id ?? '';
+    const w = await owner
+      .post('/warehouses')
+      .send({ name_ar: 'مخزن البار', name_en: 'Bar store', type: 'branch' });
+    store = w.body.data.id as string;
+    for (const [key, unit, cost, qty] of [
+      ['coffee', 'kg', '900.00', '10'],
+      ['milk', 'litre', '42.50', '20'],
+      ['oat', 'litre', '120.00', '5'],
+      ['coldbrew', 'litre', '0.00', '0'],
+    ] as const) {
+      const r = await owner.post('/products').send({
+        name_ar: key,
+        name_en: key,
+        sku: `CAFE-${key}`,
+        unit,
+        cost_price: cost,
+        ...(qty === '0'
+          ? {}
+          : { initial_stock: { warehouse_id: store, quantity: qty, unit_cost: cost } }),
+      });
+      expect(r.status).toBe(201);
+      product[key] = r.body.data.id as string;
+    }
+    expect(
+      (await owner.patch(`/restaurant/branches/${branch}`).send({ warehouse_id: store })).status,
+    ).toBe(200);
+
+    const settings = await owner
+      .put('/restaurant/cafe/settings')
+      .send({ counter_first: true, prices_include_tax: true, tips: true });
+    expect(settings.status).toBe(200);
+    expect(settings.body.data).toEqual({
+      counter_first: true,
+      prices_include_tax: true,
+      tips: true,
+    });
+
+    const s1 = await owner.post('/restaurant/stations').send({ name: 'Bar', sort_order: 1 });
+    expect(s1.status).toBe(201);
+    const s2 = await owner.post('/restaurant/stations').send({ name: 'Kitchen', sort_order: 2 });
+    const stations = s2.body.data as { id: string; name: string }[];
+    bar = stations.find((s) => s.name === 'Bar')?.id ?? '';
+    kitchen = stations.find((s) => s.name === 'Kitchen')?.id ?? '';
+    expect(
+      (await owner.post('/restaurant/stations').send({ name: 'bar' })).body.error.fields.name,
+    ).toContain('already_taken');
+
+    const c1 = await owner
+      .post('/restaurant/menu/categories')
+      .send({ name: 'Drinks', station_id: bar });
+    expect(c1.status).toBe(201);
+    const c2 = await owner
+      .post('/restaurant/menu/categories')
+      .send({ name: 'Food', station_id: kitchen });
+    const cats = c2.body.data.categories as {
+      id: string;
+      name: string;
+      station_id: string | null;
+    }[];
+    drinks = cats.find((c) => c.name === 'Drinks')?.id ?? '';
+    food = cats.find((c) => c.name === 'Food')?.id ?? '';
+    expect(cats.find((c) => c.id === drinks)?.station_id).toBe(bar);
+    expect(
+      (
+        await owner
+          .post('/restaurant/menu/categories')
+          .send({ name: 'X', station_id: generateId() })
+      ).body.error.fields.station_id,
+    ).toContain('not_found');
+
+    const l = await owner.post('/restaurant/menu/items').send({
+      category_id: drinks,
+      name: 'Latte',
+      price: '0.00',
+      sizes: [
+        { name: 'Small', price: '60.00' },
+        { name: 'Large', price: '75.00' },
+      ],
+    });
+    latte = l.body.data.id as string;
+    large =
+      (l.body.data.sizes as { id: string; name: string }[]).find((s) => s.name === 'Large')?.id ??
+      '';
+    const c = await owner
+      .post('/restaurant/menu/items')
+      .send({ category_id: food, name: 'Croissant', price: '45.00' });
+    croissant = c.body.data.id as string;
+    expect(
+      (
+        await owner.put(`/restaurant/menu/items/${latte}/recipe`).send({
+          lines: [
+            { product_id: product.coffee, quantity: '0.018' },
+            { product_id: product.milk, quantity: '0.200' },
+          ],
+        })
+      ).status,
+    ).toBe(200);
+  });
+
+  it('the owner makes choice groups with rules and gives them to an item', async () => {
+    const owner = await api(OWNER);
+    const bad = await owner.post('/restaurant/menu/groups').send({
+      name: 'Bad',
+      min_choices: 2,
+      max_choices: 1,
+      choices: [{ name: 'A', price: '0' }],
+    });
+    expect(bad.status).toBe(422);
+    const milk = await owner.post('/restaurant/menu/groups').send({
+      name: 'Milk',
+      min_choices: 1,
+      max_choices: 1,
+      choices: [
+        { name: 'Full fat', price: '0.00' },
+        { name: 'Oat', price: '15.00' },
+      ],
+    });
+    expect(milk.status).toBe(201);
+    milkGroup = milk.body.data.id as string;
+    fullFat = milk.body.data.choices[0].id as string;
+    oat = milk.body.data.choices[1].id as string;
+    const syrup = await owner.post('/restaurant/menu/groups').send({
+      name: 'Syrup',
+      min_choices: 0,
+      max_choices: 2,
+      choices: [
+        { name: 'Vanilla', price: '10.00' },
+        { name: 'Caramel', price: '10.00' },
+        { name: 'Hazelnut', price: '10.00' },
+      ],
+    });
+    syrupGroup = syrup.body.data.id as string;
+    vanilla = syrup.body.data.choices[0].id as string;
+    caramel = syrup.body.data.choices[1].id as string;
+
+    // Editing keeps the ids of choices that stay; a removed choice is archived.
+    const edited = await owner.put(`/restaurant/menu/groups/${syrupGroup}`).send({
+      name: 'Syrup',
+      min_choices: 0,
+      max_choices: 2,
+      choices: [
+        { id: vanilla, name: 'Vanilla', price: '10.00' },
+        { id: caramel, name: 'Caramel', price: '12.00' },
+      ],
+    });
+    expect(edited.status).toBe(200);
+    expect(
+      (edited.body.data.choices as { id: string; price: string }[]).map((c) => [c.id, c.price]),
+    ).toEqual([
+      [vanilla, '10.00'],
+      [caramel, '12.00'],
+    ]);
+
+    const set = await owner
+      .put(`/restaurant/menu/items/${latte}/groups`)
+      .send({ group_ids: [milkGroup, syrupGroup] });
+    expect(set.status).toBe(200);
+    // Oat milk goes in place of milk.
+    const recipe = await owner.put(`/restaurant/menu/choices/${oat}/recipe`).send({
+      lines: [{ product_id: product.oat, quantity: '0.200', replaces_product_id: product.milk }],
+    });
+    expect(recipe.status).toBe(200);
+    expect(recipe.body.data.lines[0]).toMatchObject({ quantity: '0.200', cost: '24.00' });
+    expect(
+      (
+        await owner.put(`/restaurant/menu/choices/${oat}/recipe`).send({
+          lines: [{ product_id: product.oat, quantity: '1', replaces_product_id: product.oat }],
+        })
+      ).body.error.fields['lines.0.replaces_product_id'],
+    ).toContain('same_product');
+
+    // The team: a cashier, and a barista tied to the bar.
+    const put = (id: string, role: string, station?: string) =>
+      owner.put(`/restaurant/staff/${id}`).send({
+        branch_id: branch,
+        role,
+        working_days: [6, 7, 1, 2, 3],
+        ...(station ? { station_id: station } : {}),
+      });
+    expect((await put(staff.cashier, 'cashier')).status).toBe(200);
+    expect((await put(staff.barista, 'barista', bar)).status).toBe(200);
+
+    const menu = await (await api(CASHIER)).get('/restaurant/menu');
+    const item = (
+      menu.body.data.items as { id: string; groups: { name: string; choices: unknown[] }[] }[]
+    ).find((i) => i.id === latte);
+    expect(item?.groups.map((g) => [g.name, g.choices.length])).toEqual([
+      ['Milk', 2],
+      ['Syrup', 2],
+    ]);
+    const me = await (await api(BARISTA)).get('/restaurant/me');
+    expect(me.body.data.role).toBe('barista');
+    expect(me.body.data.station).toEqual({ id: bar, name: 'Bar' });
+    expect(me.body.data.cafe.counter_first).toBe(true);
+    expect(me.body.data.actions).toEqual([
+      'kitchen.view',
+      'kitchen.update',
+      'stock.waste',
+      'stock.batch',
+    ]);
+  });
+});
+
+describe('cafe — the counter and the bar', () => {
+  it('checks choices against the group rules', async () => {
+    const cashier = await api(CASHIER);
+    const send = (choiceIds: string[]) =>
+      cashier.post('/restaurant/orders').send({
+        client_key: `rules-${String(Math.random()).slice(2, 12)}`,
+        type: 'takeaway',
+        items: [{ menu_item_id: latte, size_id: large, quantity: 1, choice_ids: choiceIds }],
+      });
+    expect((await send([])).body.error.fields[`items.0.groups.${milkGroup}`]).toContain('too_few');
+    expect((await send([fullFat, oat])).body.error.fields[`items.0.groups.${milkGroup}`]).toContain(
+      'too_many',
+    );
+    expect((await send([fullFat, generateId()])).body.error.fields['items.0.choice_ids']).toContain(
+      'invalid',
+    );
+  });
+
+  it('takes the order and its payment in one step, VAT inside, with a tip', async () => {
+    const cashier = await api(CASHIER);
+    const base = {
+      type: 'takeaway',
+      customer_name: 'Mona',
+      items: [
+        { menu_item_id: latte, size_id: large, quantity: 1, choice_ids: [oat, vanilla] },
+        { menu_item_id: croissant, quantity: 1 },
+      ],
+    };
+    // No shift: no money.
+    const methods = await cashier.get('/restaurant/payment-methods');
+    const cash =
+      (methods.body.data as { id: string; kind: string }[]).find((m) => m.kind === 'cash')?.id ??
+      '';
+    const noShift = await cashier.post('/restaurant/orders').send({
+      ...base,
+      client_key: 'counter-0001',
+      payments: [{ method_id: cash, amount: '145.00' }],
+    });
+    expect(noShift.status).toBe(409);
+    expect((await cashier.post('/restaurant/shifts').send({ opening_cash: '500.00' })).status).toBe(
+      201,
+    );
+    // The payments must make the total.
+    const short = await cashier.post('/restaurant/orders').send({
+      ...base,
+      client_key: 'counter-0002',
+      payments: [{ method_id: cash, amount: '100.00' }],
+    });
+    expect(short.body.error.fields.payments).toContain('not_equal');
+
+    const created = await cashier.post('/restaurant/orders').send({
+      ...base,
+      client_key: 'counter-0003',
+      payments: [{ method_id: cash, amount: '145.00', tip: '5.00' }],
+    });
+    expect(created.status).toBe(201);
+    order = created.body.data.id as string;
+    // 75 + 15 + 10 + 45, VAT inside: 145 × 14 ÷ 114.
+    expect(created.body.data.totals).toMatchObject({
+      subtotal: '145.00',
+      tax: '17.81',
+      total: '145.00',
+    });
+    expect(created.body.data.payment).toMatchObject({ status: 'paid', due: '0.00' });
+    expect(created.body.data.payment.lines[0]).toMatchObject({ amount: '145.00', tip: '5.00' });
+    const line = created.body.data.items[0];
+    expect(line.station).toEqual({ id: bar, name: 'Bar' });
+    expect(line.options).toEqual([
+      { kind: 'choice', group: 'Milk', name: 'Oat', price: '15.00' },
+      { kind: 'choice', group: 'Syrup', name: 'Vanilla', price: '10.00' },
+    ]);
+    // Oat milk in place of milk.
+    expect(await stockOf(product.coffee)).toBe('9.982');
+    expect(await stockOf(product.milk)).toBe('20');
+    expect(await stockOf(product.oat)).toBe('4.8');
+    // 0.018 × 900 + 0.2 × 120
+    expect(
+      (await (await api(OWNER)).get(`/restaurant/orders/${order}`)).body.data.totals.cost,
+    ).toBe('40.20');
+
+    const shift = await cashier.get('/restaurant/shifts/current');
+    expect(shift.body.data.totals).toMatchObject({ tips: '5.00', cash_tips: '5.00' });
+    expect(shift.body.data.expected_cash).toBe('650.00');
+  });
+
+  it('the bar sees its lines without prices and marks them made; the order follows', async () => {
+    const barista = await api(BARISTA);
+    const listed = await barista.get(`/restaurant/orders?view=kitchen&station_id=${bar}`);
+    expect(listed.status).toBe(200);
+    const mine = (
+      listed.body.data as {
+        id: string;
+        totals?: unknown;
+        items: { id: string; station: { id: string } | null }[];
+      }[]
+    ).find((o) => o.id === order);
+    expect(mine).toBeDefined();
+    expect(mine?.totals).toBeUndefined();
+    const [drinkLine, foodLine] = mine?.items ?? [];
+    const made = await barista
+      .post(`/restaurant/orders/${order}/items/${drinkLine?.id ?? ''}/made`)
+      .send({ made: true });
+    expect(made.status).toBe(200);
+    expect(made.body.data.status).toBe('preparing');
+    expect(made.body.data.items[0].made_at).not.toBeNull();
+    const done = await barista
+      .post(`/restaurant/orders/${order}/items/${foodLine?.id ?? ''}/made`)
+      .send({ made: true });
+    expect(done.body.data.status).toBe('ready');
+    const undo = await barista
+      .post(`/restaurant/orders/${order}/items/${foodLine?.id ?? ''}/made`)
+      .send({ made: false });
+    expect(undo.body.data.status).toBe('preparing');
+    const again = await barista
+      .post(`/restaurant/orders/${order}/items/${foodLine?.id ?? ''}/made`)
+      .send({ made: true });
+    expect(again.body.data.status).toBe('ready');
+    // The cashier hands it over.
+    expect(
+      (
+        await (await api(CASHIER))
+          .post(`/restaurant/orders/${order}/status`)
+          .send({ status: 'picked_up' })
+      ).status,
+    ).toBe(200);
+    // The cashier does not make drinks.
+    expect(
+      (
+        await (await api(CASHIER))
+          .post(`/restaurant/orders/${order}/items/${foodLine?.id ?? ''}/made`)
+          .send({ made: false })
+      ).status,
+    ).toBe(403);
+  });
+
+  it('a tip is refused when the cafe does not take tips', async () => {
+    const owner = await api(OWNER);
+    await owner.put('/restaurant/cafe/settings').send({ tips: false });
+    const cashier = await api(CASHIER);
+    const methods = await cashier.get('/restaurant/payment-methods');
+    const cash =
+      (methods.body.data as { id: string; kind: string }[]).find((m) => m.kind === 'cash')?.id ??
+      '';
+    const r = await cashier.post('/restaurant/orders').send({
+      client_key: 'counter-0004',
+      type: 'takeaway',
+      items: [{ menu_item_id: croissant, quantity: 1 }],
+      payments: [{ method_id: cash, amount: '45.00', tip: '2.00' }],
+    });
+    expect(r.body.error.fields['payments.0.tip']).toContain('not_allowed');
+    await owner.put('/restaurant/cafe/settings').send({ tips: true });
+  });
+});
+
+describe('cafe — stock behind the bar', () => {
+  it('the barista logs waste once; only the owner sees its cost', async () => {
+    const barista = await api(BARISTA);
+    const body = {
+      client_key: 'waste-0001',
+      product_id: product.milk,
+      quantity: '0.5',
+      reason: 'spilled',
+    };
+    const w = await barista.post('/restaurant/stock/waste').send(body);
+    expect(w.status).toBe(201);
+    expect(w.body.data.cost).toBeUndefined();
+    const again = await barista.post('/restaurant/stock/waste').send(body);
+    expect(again.body.data.id).toBe(w.body.data.id);
+    expect(await stockOf(product.milk)).toBe('19.5');
+    const owner = await (await api(OWNER)).get(`/restaurant/stock/waste?branch_id=${branch}`);
+    expect(owner.body.data[0]).toMatchObject({
+      reason: 'spilled',
+      quantity: '0.500',
+      cost: '21.25',
+    });
+    expect(
+      (
+        await barista
+          .post('/restaurant/stock/waste')
+          .send({ ...body, client_key: 'waste-0002', reason: 'stolen' })
+      ).status,
+    ).toBe(422);
+  });
+
+  it('a batch of cold brew uses coffee and makes cold brew at its cost', async () => {
+    const owner = await api(OWNER);
+    const saved = await owner.post('/restaurant/prep-recipes').send({
+      product_id: product.coldbrew,
+      yield: '1',
+      lines: [{ product_id: product.coffee, quantity: '0.100' }],
+    });
+    expect(saved.status).toBe(201);
+    coldBrewRecipe = saved.body.data[0].id as string;
+    expect(saved.body.data[0].batch_cost).toBe('90.00');
+    const batch = await (await api(BARISTA)).post('/restaurant/stock/batches').send({
+      client_key: 'batch-0001',
+      recipe_id: coldBrewRecipe,
+      batches: '2',
+    });
+    expect(batch.status).toBe(201);
+    expect(batch.body.data).toMatchObject({ batches: '2.000', made: '2.000' });
+    expect(await stockOf(product.coffee)).toBe('9.782');
+    expect(await stockOf(product.coldbrew)).toBe('2');
+    const avg = await withTenant(prisma, CAFE, (tx) =>
+      tx.productStock.findFirst({ where: { productId: product.coldbrew, warehouseId: store } }),
+    );
+    expect(avg?.averageCost.toString()).toBe('90');
+  });
+
+  it('the owner counts: the books follow, and the gap is kept with its value', async () => {
+    const owner = await api(OWNER);
+    expect(
+      (
+        await (await api(BARISTA))
+          .post('/restaurant/stock/counts')
+          .send({ client_key: 'count-0000', lines: [{ product_id: product.milk, counted: '1' }] })
+      ).status,
+    ).toBe(403);
+    const counted = await owner.post('/restaurant/stock/counts').send({
+      client_key: 'count-0001',
+      branch_id: branch,
+      lines: [
+        { product_id: product.milk, counted: '19' },
+        { product_id: product.coffee, counted: '9.782' },
+      ],
+    });
+    expect(counted.status).toBe(201);
+    expect(counted.body.data.gap_value).toBe('-21.25');
+    expect(await stockOf(product.milk)).toBe('19');
+    expect(await stockOf(product.coffee)).toBe('9.782');
+  });
+
+  it('the cost report shows each drink’s cost and margin before VAT', async () => {
+    const report = await (
+      await api(OWNER)
+    ).get(`/restaurant/cafe/costs?from=${today()}&to=${today()}`);
+    expect(report.status).toBe(200);
+    const items = report.body.data.items as {
+      name: string;
+      size_name: string | null;
+      sales: string;
+      cost: string;
+      margin_percent: string | null;
+      unknown_units: number;
+    }[];
+    // 100.00 with VAT inside → 87.72 before VAT; cost 40.20.
+    expect(items.find((i) => i.name === 'Latte')).toMatchObject({
+      size_name: 'Large',
+      sales: '87.72',
+      cost: '40.20',
+      margin_percent: '54.2',
+    });
+    expect(items.find((i) => i.name === 'Croissant')).toMatchObject({
+      sales: '39.47',
+      unknown_units: 1,
+      margin_percent: null,
+    });
+    expect(report.body.data.totals).toMatchObject({ waste: '21.25', count_gap: '-21.25' });
+    expect(
+      (await (await api(CASHIER)).get(`/restaurant/cafe/costs?from=${today()}&to=${today()}`))
+        .status,
+    ).toBe(403);
+  });
+
+  it('another company sees none of it', async () => {
+    const other = await api(OWNER_OTHER);
+    expect((await other.get('/restaurant/stations')).body.data).toEqual([]);
+    expect((await other.get('/restaurant/menu/groups')).body.data).toEqual([]);
+    expect(
+      (await other.put(`/restaurant/menu/choices/${oat}/recipe`).send({ lines: [] })).status,
+    ).toBe(404);
+    expect((await other.get('/restaurant/cafe/settings')).body.data.counter_first).toBe(false);
+  });
+});
