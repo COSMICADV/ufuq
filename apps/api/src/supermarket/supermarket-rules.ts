@@ -53,10 +53,25 @@ export const SUPERMARKET_ACTIONS = [
   'fresh',
   /** Set branch prices and schedule price changes, for every branch. */
   'prices',
+  // Phase 4: online orders.
+  /** Pick and pack online orders (and call the customer about a swap). */
+  'online.pick',
+  /** See every online order of the branch, give it to a rider, cancel it. */
+  'online.manage',
+  /** Deliver: take an order out, mark it delivered, see one's own run. */
+  'online.deliver',
+  /** Take a rider's cash at the till, turning delivered orders into sales. */
+  'online.settle',
 ] as const;
 export type SupermarketAction = (typeof SUPERMARKET_ACTIONS)[number];
 
-export type SupermarketRole = 'cashier' | 'supervisor' | 'branch_manager' | 'buyer';
+export type SupermarketRole =
+  | 'cashier'
+  | 'supervisor'
+  | 'branch_manager'
+  | 'buyer'
+  | 'picker'
+  | 'delivery';
 
 const SUPERVISOR: readonly SupermarketAction[] = [
   'sell',
@@ -69,21 +84,33 @@ const SUPERVISOR: readonly SupermarketAction[] = [
   'buy.view',
   'receive',
   'fresh',
+  'online.pick',
+  'online.manage',
+  'online.settle',
 ];
 
 export const SUPERMARKET_ROLE_ACTIONS: Readonly<
   Record<SupermarketRole, readonly SupermarketAction[]>
 > = {
-  cashier: ['sell', 'sales.view_own', 'cash.move'],
+  cashier: ['sell', 'sales.view_own', 'cash.move', 'online.settle'],
   supervisor: SUPERVISOR,
   // A supervisor who also orders for their own branch.
   branch_manager: [...SUPERVISOR, 'buy.create'],
   // Head-office buying, for every warehouse; no till.
   buyer: ['buy.view', 'buy.create', 'buy.approve', 'receive', 'fresh', 'prices'],
+  picker: ['online.pick'],
+  // The store's own rider.
+  delivery: ['online.deliver'],
 };
 
 /** The roles that work for one branch only (a buyer works for all of them). */
-export const BRANCH_ROLES: readonly SupermarketRole[] = ['cashier', 'supervisor', 'branch_manager'];
+export const BRANCH_ROLES: readonly SupermarketRole[] = [
+  'cashier',
+  'supervisor',
+  'branch_manager',
+  'picker',
+  'delivery',
+];
 
 export function isSupermarketRole(role: string | null): role is SupermarketRole {
   return role !== null && role in SUPERMARKET_ROLE_ACTIONS;

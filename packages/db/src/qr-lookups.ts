@@ -33,3 +33,15 @@ export async function isQrSlugTaken(tx: TenantClient, slug: string): Promise<boo
   const rows = await tx.$queryRaw<{ taken: boolean }[]>`SELECT qr_slug_taken(${slug}) AS taken`;
   return rows[0]?.taken === true;
 }
+
+/** Phase 4: the company and branch of an enabled online order page, or null. */
+export async function lookupOnlineShop(
+  tx: TenantClient,
+  slug: string,
+): Promise<{ readonly companyId: string; readonly branchId: string } | null> {
+  const rows = await tx.$queryRaw<
+    { company_id: string; branch_id: string }[]
+  >`SELECT company_id, branch_id FROM online_shop_lookup(${slug})`;
+  const row = rows[0];
+  return row === undefined ? null : { companyId: row.company_id, branchId: row.branch_id };
+}

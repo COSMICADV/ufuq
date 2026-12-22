@@ -14,7 +14,13 @@ import type { Locale } from '@ufuq/i18n';
 import { ApiError, fetchOne } from './api-client';
 import type { PaymentKind } from './restaurant';
 
-export type SupermarketRole = 'cashier' | 'supervisor' | 'branch_manager' | 'buyer';
+export type SupermarketRole =
+  | 'cashier'
+  | 'supervisor'
+  | 'branch_manager'
+  | 'buyer'
+  | 'picker'
+  | 'delivery';
 export type SupermarketAction =
   | 'sell'
   | 'sales.view_own'
@@ -28,7 +34,11 @@ export type SupermarketAction =
   | 'buy.approve'
   | 'receive'
   | 'fresh'
-  | 'prices';
+  | 'prices'
+  | 'online.pick'
+  | 'online.manage'
+  | 'online.deliver'
+  | 'online.settle';
 
 export interface TillBranch {
   readonly id: string;

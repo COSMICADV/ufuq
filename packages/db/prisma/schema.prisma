@@ -474,6 +474,11 @@ enum AuditAction {
   LOYALTY_PROGRAM_CHANGED              @map("loyalty.program_changed")
   LOYALTY_STAMPS_ADJUSTED              @map("loyalty.stamps_adjusted")
   LOYALTY_REWARD_GIVEN                 @map("loyalty.reward_given")
+  ONLINE_SETTINGS_CHANGED              @map("online.settings_changed")
+  ONLINE_ORDER_PLACED                  @map("online.order_placed")
+  ONLINE_ORDER_CHANGED                 @map("online.order_changed")
+  ONLINE_ORDER_CANCELLED               @map("online.order_cancelled")
+  ONLINE_RIDER_SETTLED                 @map("online.rider_settled")
 
   @@map("audit_action")
 }
@@ -643,6 +648,11 @@ model Company {
   loyaltyProgramItems      LoyaltyProgramItem[]
   loyaltyCards             LoyaltyCard[]
   loyaltyEntries           LoyaltyEntry[]
+  onlineSettings           StoreOnlineSettings[]
+  onlineOrders             StoreOnlineOrder[]
+  onlineOrderLines         StoreOnlineOrderLine[]
+  riderSettlements         StoreRiderSettlement[]
+  branchCovers             StaffBranchCover[]
   prepRecipes              PrepRecipe[]
   prepRecipeLines          PrepRecipeLine[]
   prepBatches              PrepBatch[]
@@ -868,6 +878,9 @@ model Employee {
   medicalVisits      MedicalVisit[]      @relation("visit_doctor")
 
   restaurantStaff RestaurantStaff?
+  branchCovers    StaffBranchCover[]
+  riderOrders     StoreOnlineOrder[]     @relation("online_rider")
+  riderSettlements StoreRiderSettlement[]
   waiterTables    RestaurantTable[] @relation("table_default_waiter")
   waiterOrders    RestaurantOrder[] @relation("order_waiter")
 
@@ -1038,6 +1051,7 @@ model User {
   restaurantPayments   RestaurantOrderPayment[] @relation("RestaurantPaymentCreator")
   posPin               PosPin?                  @relation("PosPinUser")
   storeSales           StoreSale[]              @relation("StoreSaleCreator")
+  pickedOnlineOrders   StoreOnlineOrder[]       @relation("online_picker")
   storeSalePayments    StoreSalePayment[]       @relation("StoreSalePaymentCreator")
   posCashMovements     PosCashMovement[]        @relation("PosCashMovementCreator")
   purchaseOrders       PurchaseOrder[]          @relation("PurchaseOrderCreator")
@@ -1881,6 +1895,8 @@ model Product {
   soldByWeight       Boolean                 @default(false) @map("sold_by_weight")
   barcodes           ProductBarcode[]
   storeSaleLines     StoreSaleLine[]
+  onlineLines        StoreOnlineOrderLine[] @relation("online_line_product")
+  onlineSwaps        StoreOnlineOrderLine[] @relation("online_line_swap")
   /// Supermarket: a branch manager may order it for their own branch without approval (bread, milk).
   orderDirect        Boolean                 @default(false) @map("order_direct")
   purchaseOrderLines PurchaseOrderLine[]
@@ -2873,6 +2889,7 @@ enum RestaurantRole {
   buyer
   branch_manager
   barista
+  picker
 
   @@map("restaurant_role")
 }
@@ -2934,6 +2951,10 @@ model RestaurantBranch {
   shifts            RestaurantShift[]
   sales             StoreSale[]
   wasteEntries      StockWasteEntry[]
+  online            StoreOnlineSettings?
+  onlineOrders      StoreOnlineOrder[]
+  riderSettlements  StoreRiderSettlement[]
+  covers            StaffBranchCover[]
   prepBatches       PrepBatch[]
   stockCounts       StockCount[]
 
@@ -3288,6 +3309,7 @@ model RestaurantShift {
   sales         StoreSale[]
   storePayments StoreSalePayment[]
   cashMovements PosCashMovement[]
+  settlements   StoreRiderSettlement[]
 
   @@index([branchId, openedAt])
   @@map("restaurant_shifts")
@@ -3416,6 +3438,9 @@ model StoreSale {
   offline         Boolean              @default(false)
   soldAt          DateTime?            @map("sold_at") @db.Timestamptz(3)
   priceReview     Boolean              @default(false) @map("price_review")
+  /// Phase 4: an online order's delivery fee, inside the total.
+  deliveryFee     Decimal              @default(0) @map("delivery_fee") @db.Decimal(15, 2)
+  onlineOrder     StoreOnlineOrder?
   customer        StoreCustomer?       @relation(fields: [customerId], references: [id], onDelete: Restrict)
   customerEntries StoreCustomerEntry[]
   etaReceipts     EtaReceipt[]
@@ -3819,6 +3844,7 @@ model StoreCustomer {
   company Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
   sales   StoreSale[]
   orders  RestaurantOrder[]
+  onlineOrders StoreOnlineOrder[]
   cards   LoyaltyCard[]
   entries StoreCustomerEntry[]
 
@@ -4281,4 +4307,145 @@ model LoyaltyEntry {
 
   @@index([cardId, createdAt])
   @@map("loyalty_entries")
+}
+
+/// Phase 4: a branch's online order page.
+model StoreOnlineSettings {
+  branchId    String   @id @map("branch_id") @db.Uuid
+  companyId   String   @map("company_id") @db.Uuid
+  enabled     Boolean  @default(false)
+  /// The public link: /shop/{slug}.
+  slug        String   @unique @db.VarChar(40)
+  deliveryFee Decimal  @default(0) @map("delivery_fee") @db.Decimal(15, 2)
+  minOrder    Decimal  @default(0) @map("min_order") @db.Decimal(15, 2)
+  note        String?  @db.VarChar(300)
+  nextNumber  Int      @default(1) @map("next_number")
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  company Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch  RestaurantBranch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@map("store_online_settings")
+}
+
+/// Phase 4: an order from a branch's page, cash or card on delivery.
+model StoreOnlineOrder {
+  id           String    @id @db.Uuid
+  companyId    String    @map("company_id") @db.Uuid
+  branchId     String    @map("branch_id") @db.Uuid
+  number       Int
+  /// placed | picking | ready | out_for_delivery | delivered | settled | cancelled
+  status       String    @default("placed") @db.VarChar(20)
+  customerId   String    @map("customer_id") @db.Uuid
+  customerName String    @map("customer_name") @db.VarChar(120)
+  phone        String    @db.VarChar(20)
+  address      String    @db.VarChar(400)
+  note         String?   @db.VarChar(500)
+  /// How the customer said they would pay: cash | card.
+  payment      String    @db.VarChar(8)
+  subtotal     Decimal   @db.Decimal(15, 2)
+  deliveryFee  Decimal   @default(0) @map("delivery_fee") @db.Decimal(15, 2)
+  total        Decimal   @db.Decimal(15, 2)
+  pickerId     String?   @map("picker_id") @db.Uuid
+  riderId      String?   @map("rider_id") @db.Uuid
+  /// How the rider was paid at the door: cash | card.
+  paidBy       String?   @map("paid_by") @db.VarChar(8)
+  saleId       String?   @unique @map("sale_id") @db.Uuid
+  settlementId String?   @map("settlement_id") @db.Uuid
+  cancelReason String?   @map("cancel_reason") @db.VarChar(300)
+  clientKey    String    @map("client_key") @db.VarChar(64)
+  placedAt     DateTime  @default(now()) @map("placed_at") @db.Timestamptz(3)
+  pickingAt    DateTime? @map("picking_at") @db.Timestamptz(3)
+  readyAt      DateTime? @map("ready_at") @db.Timestamptz(3)
+  outAt        DateTime? @map("out_at") @db.Timestamptz(3)
+  deliveredAt  DateTime? @map("delivered_at") @db.Timestamptz(3)
+  settledAt    DateTime? @map("settled_at") @db.Timestamptz(3)
+  cancelledAt  DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  company    Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch     RestaurantBranch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  customer   StoreCustomer           @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  picker     User?                   @relation("online_picker", fields: [pickerId], references: [id], onDelete: SetNull)
+  rider      Employee?               @relation("online_rider", fields: [riderId], references: [id], onDelete: Restrict)
+  sale       StoreSale?              @relation(fields: [saleId], references: [id], onDelete: Restrict)
+  settlement StoreRiderSettlement?   @relation(fields: [settlementId], references: [id], onDelete: Restrict)
+  lines      StoreOnlineOrderLine[]
+
+  @@unique([branchId, number])
+  @@unique([companyId, clientKey])
+  @@index([branchId, status])
+  @@index([riderId, status])
+  @@index([customerId])
+  @@map("store_online_orders")
+}
+
+model StoreOnlineOrderLine {
+  id             String   @id @db.Uuid
+  companyId      String   @map("company_id") @db.Uuid
+  orderId        String   @map("order_id") @db.Uuid
+  productId      String   @map("product_id") @db.Uuid
+  nameAr         String   @map("name_ar") @db.VarChar(200)
+  nameEn         String   @map("name_en") @db.VarChar(200)
+  unit           String   @db.VarChar(20)
+  quantity       Decimal  @db.Decimal(15, 3)
+  unitPrice      Decimal  @map("unit_price") @db.Decimal(15, 2)
+  /// waiting | picked | swapped | missing
+  state          String   @default("waiting") @db.VarChar(8)
+  pickedQuantity Decimal? @map("picked_quantity") @db.Decimal(15, 3)
+  swapProductId  String?  @map("swap_product_id") @db.Uuid
+  swapNameAr     String?  @map("swap_name_ar") @db.VarChar(200)
+  swapNameEn     String?  @map("swap_name_en") @db.VarChar(200)
+  swapUnitPrice  Decimal? @map("swap_unit_price") @db.Decimal(15, 2)
+  sortOrder      Int      @default(0) @map("sort_order") @db.SmallInt
+
+  company Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  order   StoreOnlineOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product          @relation("online_line_product", fields: [productId], references: [id], onDelete: Restrict)
+  swap    Product?         @relation("online_line_swap", fields: [swapProductId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@map("store_online_order_lines")
+}
+
+/// Phase 4: a rider hands in the cash for delivered orders, at a till.
+model StoreRiderSettlement {
+  id           String   @id @db.Uuid
+  companyId    String   @map("company_id") @db.Uuid
+  branchId     String   @map("branch_id") @db.Uuid
+  riderId      String   @map("rider_id") @db.Uuid
+  shiftId      String   @map("shift_id") @db.Uuid
+  orders       Int      @db.SmallInt
+  expectedCash Decimal  @map("expected_cash") @db.Decimal(15, 2)
+  countedCash  Decimal  @map("counted_cash") @db.Decimal(15, 2)
+  cardTotal    Decimal  @default(0) @map("card_total") @db.Decimal(15, 2)
+  note         String?  @db.VarChar(300)
+  clientKey    String   @map("client_key") @db.VarChar(64)
+  createdBy    String   @map("created_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company      Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch       RestaurantBranch   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  rider        Employee           @relation(fields: [riderId], references: [id], onDelete: Restrict)
+  shift        RestaurantShift    @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  onlineOrders StoreOnlineOrder[]
+
+  @@unique([companyId, clientKey])
+  @@index([branchId, createdAt])
+  @@map("store_rider_settlements")
+}
+
+/// Phase 4: a team member who belongs to one branch and can cover another.
+model StaffBranchCover {
+  employeeId String   @map("employee_id") @db.Uuid
+  branchId   String   @map("branch_id") @db.Uuid
+  companyId  String   @map("company_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company  Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  branch   RestaurantBranch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@id([employeeId, branchId])
+  @@map("staff_branch_covers")
 }

@@ -80,6 +80,7 @@ import {
   basketTotals,
   change,
   lineCharge,
+  lineTotal,
   money,
   quantity,
   quantityProblem,
@@ -198,6 +199,8 @@ export interface SalePayload {
   /** Phase 3: the customer, what promotions took off, and a sale made offline. */
   readonly customer: { readonly id: string; readonly name: string; readonly phone: string } | null;
   readonly discount: string;
+  /** Phase 4: an online order's delivery fee, inside the total. */
+  readonly delivery_fee: string;
   readonly offline: boolean;
   readonly sold_at: string | null;
   readonly price_review: boolean;
@@ -327,7 +330,11 @@ function salePayload(row: SaleRow): SalePayload {
     tax_rate: money(row.taxRate).toString(),
     tax_included: money(row.taxIncluded).toString(),
     // Promotions are not a price change; an override or an old scale label is.
-    price_changed: !money(row.subtotal).subtract(money(row.discount)).equals(money(row.total)),
+    price_changed: !money(row.subtotal)
+      .subtract(money(row.discount))
+      .add(money(row.deliveryFee))
+      .equals(money(row.total)),
+    delivery_fee: money(row.deliveryFee).toString(),
     approved_by: row.approvedBy,
     reason: row.reason,
     original: row.original,
@@ -1518,6 +1525,116 @@ export class SupermarketService extends TenantScopedService {
       throw error;
     }
     return { costs, short };
+  }
+
+  /**
+   * Phase 4: a delivered online order becomes a sale in the till that takes
+   * the rider's cash — at the prices the customer agreed to, with its
+   * delivery fee, paid as the rider was paid. The goods have already left,
+   * so stock is never refused: what the books cannot cover is flagged for
+   * review, as an offline sale is. The caller holds the branch's row lock.
+   */
+  async recordOnlineSale(
+    tx: TenantClient,
+    ctx: AuthContext,
+    input: {
+      readonly branchId: string;
+      readonly shiftId: string;
+      readonly customerId: string;
+      readonly clientKey: string;
+      readonly deliveryFee: Decimal;
+      readonly method: { readonly id: string; readonly kind: PaymentKind };
+      readonly soldAt: Date;
+      readonly lines: readonly {
+        readonly productId: string;
+        readonly nameAr: string;
+        readonly nameEn: string;
+        readonly unit: string;
+        readonly quantity: Decimal;
+        readonly unitPrice: Decimal;
+      }[];
+    },
+  ): Promise<{ id: string; number: number; total: Decimal }> {
+    const branch = await tx.restaurantBranch.findUniqueOrThrow({
+      where: { id: input.branchId },
+      select: { id: true, warehouseId: true, taxRate: true, nextSaleNumber: true },
+    });
+    if (!branch.warehouseId) throw fieldError({ branch: ['warehouse_required'] });
+    const id = generateId();
+    const { costs, short } = await this.takeStock(
+      tx,
+      ctx,
+      branch.warehouseId,
+      id,
+      input.lines.map((l) => ({ product: { id: l.productId }, quantity: l.quantity })),
+      true,
+    );
+    const charged = input.lines.map((l) => lineTotal(l.quantity, l.unitPrice));
+    const subtotal = Decimal.sum(charged, 2);
+    const total = subtotal.add(input.deliveryFee);
+    const taxRate = money(branch.taxRate);
+    await tx.restaurantBranch.update({
+      where: { id: branch.id },
+      data: { nextSaleNumber: { increment: 1 } },
+    });
+    await tx.storeSale.create({
+      data: {
+        id,
+        companyId: ctx.companyId,
+        branchId: branch.id,
+        shiftId: input.shiftId,
+        number: branch.nextSaleNumber,
+        kind: 'sale',
+        subtotal: subtotal.toString(),
+        total: total.toString(),
+        taxRate: taxRate.toString(),
+        taxIncluded: vatIncluded(total, taxRate).toString(),
+        clientKey: input.clientKey,
+        createdBy: ctx.userId,
+        customerId: input.customerId,
+        deliveryFee: input.deliveryFee.toString(),
+        soldAt: input.soldAt,
+        priceReview: short,
+      },
+    });
+    await tx.storeSaleLine.createMany({
+      data: input.lines.map((l, index) => ({
+        id: generateId(),
+        companyId: ctx.companyId,
+        saleId: id,
+        productId: l.productId,
+        nameAr: l.nameAr,
+        nameEn: l.nameEn,
+        unit: l.unit,
+        barcode: null,
+        quantity: l.quantity.toString(),
+        listPrice: l.unitPrice.toString(),
+        unitPrice: l.unitPrice.toString(),
+        lineTotal: (charged[index] ?? money('0')).toString(),
+        unitCost: costs.get(l.productId)?.toString() ?? null,
+        sortOrder: index,
+        scaleLabel: false,
+        discount: '0',
+        promotionId: null,
+      })),
+    });
+    if (total.isPositive()) {
+      await tx.storeSalePayment.create({
+        data: {
+          id: generateId(),
+          companyId: ctx.companyId,
+          saleId: id,
+          shiftId: input.shiftId,
+          methodId: input.method.id,
+          methodKind: input.method.kind,
+          amount: total.toString(),
+          tendered: null,
+          createdBy: ctx.userId,
+        },
+      });
+    }
+    await issueEtaReceipt(tx, ctx.companyId, id, 'sale');
+    return { id, number: branch.nextSaleNumber, total };
   }
 
   // -------------------------------------------------------------------------

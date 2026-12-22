@@ -24,7 +24,12 @@ export {
   listEtaDueCompanyIds,
 } from './platform-lookups.js';
 export type { TestLabPersonRow } from './platform-lookups.js';
-export { isQrSlugTaken, lookupQrCodeBySlug, lookupQrFileCompany } from './qr-lookups.js';
+export {
+  isQrSlugTaken,
+  lookupOnlineShop,
+  lookupQrCodeBySlug,
+  lookupQrFileCompany,
+} from './qr-lookups.js';
 
 // Re-exported so `apps/api` never imports `@prisma/client` directly — every
 // generated model, enum and input type comes from `@ufuq/db`'s public entry
