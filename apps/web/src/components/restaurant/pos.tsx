@@ -49,6 +49,10 @@ import {
 } from './restaurant-parts';
 import type { Surface } from './restaurant-parts';
 import { PaymentSection, ShiftBar } from './payments';
+import { RegularBox } from './regular-box';
+import type { ChosenRegular } from './regular-box';
+import { freeLineChoices, loadStampCard, loadStampProgram, stampsToEarn } from '../../lib/regulars';
+import type { StampProgram } from '../../lib/regulars';
 
 interface CartLine {
   readonly key: string;
@@ -146,6 +150,10 @@ function PosScreen({
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
   const [discount, setDiscount] = useState('');
+  // Phase 3: the regular customer, their stamp card, and the line it makes free.
+  const [regular, setRegular] = useState<ChosenRegular | null>(null);
+  const [freeKey, setFreeKey] = useState<string | null>(null);
+  const [program, setProgram] = useState<StampProgram | null>(null);
   const [cart, setCart] = useState<readonly CartLine[]>([]);
   const [choosing, setChoosing] = useState<MenuItem | null>(null);
   const [pickingTable, setPickingTable] = useState(false);
@@ -166,6 +174,13 @@ function PosScreen({
     loadMenu(locale).then(setMenu, () => setMenuError(true));
   }, [locale]);
   useEffect(loadAll, [loadAll]);
+  useEffect(() => {
+    // No stamp card (or no right to read it) is simply no card.
+    loadStampProgram(locale).then(
+      (value) => setProgram(value.program),
+      () => setProgram(null),
+    );
+  }, [locale]);
 
   const refreshTables = useCallback(() => {
     if (!branchId || !canDo(me, 'tables.view')) return;
@@ -241,9 +256,17 @@ function PosScreen({
     );
   };
 
+  const onCard = freeLineChoices(
+    cart.map((l) => ({ itemId: l.item.id })),
+    program,
+  );
+  const freeIndex = regular?.card?.full && freeKey ? cart.findIndex((l) => l.key === freeKey) : -1;
+  const freeLine = freeIndex >= 0 && onCard.includes(freeIndex) ? cart[freeIndex] : undefined;
+  const rewardMinor = freeLine ? unitMinor(freeLine) : 0n;
+  const manualMinor = isMoney(discount) ? toMinor(discount) : 0n;
   const totals = cartTotals({
     lines: cart.map((l) => unitMinor(l) * BigInt(l.quantity)),
-    discount: isMoney(discount) ? discount : '0',
+    discount: fromMinor(manualMinor + rewardMinor),
     type,
     taxRate: branch?.tax_rate ?? '0',
     serviceRate: branch?.service_rate ?? '0',
@@ -262,6 +285,8 @@ function PosScreen({
     setDiscount('');
     setCustomerName('');
     setCustomerPhone('');
+    setRegular(null);
+    setFreeKey(null);
     setAddress('');
     setTableId(null);
     setWaiterId('default');
@@ -285,7 +310,8 @@ function PosScreen({
     if (totals.discountTooLarge) problems.discount = t('restaurant.pos.discount_too_large');
     setErrors(problems);
     if (Object.keys(problems).length > 0 || !branch) return;
-    if (counter && !payments) {
+    // Nothing to pay (a free item alone) goes straight through.
+    if (counter && !payments && toMinor(totals.total) > 0n) {
       setPaying(true);
       return;
     }
@@ -307,6 +333,8 @@ function PosScreen({
         ...(discount.trim() && isMoney(discount) && toMinor(discount) > 0n
           ? { discount: fromMinor(toMinor(discount)) }
           : {}),
+        ...(regular ? { customer_id: regular.customer.id } : {}),
+        ...(regular && freeLine ? { redeem_line: freeIndex } : {}),
         items: cart.map((l) => ({
           menu_item_id: l.item.id,
           ...(l.sizeId ? { size_id: l.sizeId } : {}),
@@ -342,6 +370,18 @@ function PosScreen({
       } else if (error instanceof ApiError && error.status === 422) {
         const mapped = issueKeys(error);
         setErrors(Object.fromEntries(Object.entries(mapped).map(([k, v]) => [k, t(v)])));
+        if (mapped.redeem_line && regular) {
+          // The card changed under the cashier (used at another till): read it again.
+          setFreeKey(null);
+          setPaying(false);
+          setFailure(t('restaurant.regulars.card_changed'));
+          const customer = regular.customer;
+          loadStampCard(locale, customer.id).then(
+            (card) => setRegular({ customer, card }),
+            () => undefined,
+          );
+          return;
+        }
         setFailure(t('restaurant.pos.check_order'));
         // The menu may have changed under the cashier (an item made unavailable).
         loadAll();
@@ -600,6 +640,35 @@ function PosScreen({
                 ) : null}
               </>
             ) : null}
+            <RegularBox
+              locale={locale}
+              t={t}
+              regular={regular}
+              onChange={(value) => {
+                setRegular(value);
+                setFreeKey(null);
+              }}
+              freeChoices={onCard.flatMap((i) => {
+                const line = cart[i];
+                if (!line) return [];
+                const size = line.item.sizes.find((x) => x.id === line.sizeId);
+                const label = [
+                  line.item.name,
+                  size?.name,
+                  ...choiceNames(line.item, line.choiceIds),
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
+                return [[line.key, label] as const];
+              })}
+              freeKey={freeLine ? freeKey : null}
+              onFree={setFreeKey}
+              earns={stampsToEarn(
+                cart.map((l) => ({ itemId: l.item.id, quantity: l.quantity })),
+                program,
+                freeLine ? 1 : 0,
+              )}
+            />
             {type !== 'dine_in' ? (
               <div className="pos__customer">
                 <Field
@@ -731,10 +800,16 @@ function PosScreen({
               <dt>{t('restaurant.totals.subtotal')}</dt>
               <dd>{money(totals.subtotal, me, locale)}</dd>
             </div>
-            {toMinor(totals.discount) > 0n ? (
+            {toMinor(totals.discount) - rewardMinor > 0n ? (
               <div>
                 <dt>{t('restaurant.totals.discount')}</dt>
-                <dd>−{money(totals.discount, me, locale)}</dd>
+                <dd>−{money(fromMinor(toMinor(totals.discount) - rewardMinor), me, locale)}</dd>
+              </div>
+            ) : null}
+            {rewardMinor > 0n ? (
+              <div>
+                <dt>{t('restaurant.regulars.reward')}</dt>
+                <dd>−{money(fromMinor(rewardMinor), me, locale)}</dd>
               </div>
             ) : null}
             {type === 'dine_in' && toMinor(branch?.service_rate ?? '0') > 0n ? (

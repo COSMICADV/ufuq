@@ -63,6 +63,7 @@ import type {
 } from './restaurant.dto.js';
 import { resolveReason } from './reasons.js';
 import { money } from './restaurant-rules.js';
+import { earnFor } from './loyalty.js';
 
 export interface PaymentMethodPayload {
   readonly id: string;
@@ -629,6 +630,8 @@ export class RestaurantPaymentsService extends TenantScopedService {
         ]);
         if (!after.due.isPositive() && order.paidAt === null) {
           await tx.restaurantOrder.update({ where: { id: orderId }, data: { paidAt: new Date() } });
+          // Phase 3: a paid order with a customer earns its stamps.
+          await earnFor(tx, ctx, orderId);
         }
         await this.audit.record(tx, {
           companyId: ctx.companyId,

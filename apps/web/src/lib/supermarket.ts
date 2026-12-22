@@ -48,6 +48,8 @@ export interface Approver {
 
 export interface SupermarketMe {
   readonly enabled: boolean;
+  /** supermarket, retail, clothing or perfume: shops sell from the same till. */
+  readonly activity: string | null;
   readonly owner: boolean;
   readonly role: SupermarketRole | null;
   readonly user_id: string;
@@ -715,4 +717,20 @@ export function newKey(): string {
 /** Today's date in a zone, as YYYY-MM-DD. */
 export function todayIn(timeZone: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
+}
+
+/** The kinds of shop that sell from the till; anything else is shown as a shop. */
+const STORE_KINDS = ['supermarket', 'retail', 'clothing', 'perfume'] as const;
+
+/** The catalogue key naming this kind of shop ("Supermarket", "Clothing store"…). */
+export function storeKindKey(me: Pick<SupermarketMe, 'activity'>): string {
+  const kind = (STORE_KINDS as readonly string[]).includes(me.activity ?? '')
+    ? (me.activity as string)
+    : 'retail';
+  return `supermarket.kind.${kind}`;
+}
+
+/** Lots, expiry and markdowns are for food: the supermarket alone. */
+export function sellsFood(me: Pick<SupermarketMe, 'activity'>): boolean {
+  return me.activity === null || me.activity === 'supermarket';
 }

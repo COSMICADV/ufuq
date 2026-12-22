@@ -2,7 +2,8 @@
  * Who the caller is in the supermarket — the owner, or one team member (a
  * cashier or a supervisor) in one branch. Built on the restaurant's access,
  * since both share branches and the team: a company that is not a
- * supermarket answers 404 on every supermarket route.
+ * store (a supermarket, or a shop that sells from its till: retail,
+ * clothing, perfume) answers 404 on every supermarket route.
  */
 
 import type { TenantClient } from '@ufuq/db';
@@ -13,7 +14,8 @@ import { ERROR_CODES } from '../common/errors.js';
 import { notFound } from '../company-structure/tenant-scoped.service.js';
 import { resolveBranch, resolvePosAccess } from '../restaurant/restaurant-access.js';
 import type { RestaurantAccess } from '../restaurant/restaurant-access.js';
-import { SUPERMARKET_ACTIVITY } from '../restaurant/restaurant-rules.js';
+import { isStoreActivity, SUPERMARKET_ACTIVITY } from '../restaurant/restaurant-rules.js';
+import type { StoreActivity } from '../restaurant/restaurant-rules.js';
 
 import {
   isSupermarketRole,
@@ -24,6 +26,8 @@ import type { SupermarketAction, SupermarketRole } from './supermarket-rules.js'
 
 export interface SupermarketAccess {
   readonly enabled: boolean;
+  /** Which kind of shop: the supermarket, or a shop that sells from its till. */
+  readonly activity: StoreActivity | null;
   readonly owner: boolean;
   readonly role: SupermarketRole | null;
   /** The team member's own branch; null for the owner, who chooses one. */
@@ -36,10 +40,12 @@ export async function resolveSupermarket(
   ctx: AuthContext,
 ): Promise<SupermarketAccess> {
   const base = await resolvePosAccess(tx, ctx);
-  const enabled = base.activity === SUPERMARKET_ACTIVITY;
+  const activity = isStoreActivity(base.activity) ? base.activity : null;
+  const enabled = activity !== null;
   const role = isSupermarketRole(base.role) ? base.role : null;
   return {
     enabled,
+    activity,
     owner: enabled && base.owner,
     role: enabled ? role : null,
     branchId: enabled ? base.branchId : null,
@@ -49,6 +55,8 @@ export async function resolveSupermarket(
 
 export function allows(access: SupermarketAccess, action: SupermarketAction): boolean {
   if (!access.enabled) return false;
+  // Lots, expiry and markdowns are for food: the supermarket alone.
+  if (action === 'fresh' && access.activity !== SUPERMARKET_ACTIVITY) return false;
   if (access.owner) return true;
   return supermarketRoleAllows(access.role, action);
 }

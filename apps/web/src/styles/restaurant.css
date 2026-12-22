@@ -1858,3 +1858,114 @@ p.shift-diff {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
+
+/* The cafe, phase 3: regulars and the stamp card */
+.pos-regular {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-raised);
+}
+.pos-regular__find {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.pos-regular__find > :first-child {
+  flex: 1;
+}
+.pos-regular__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.pos-regular__who small {
+  color: var(--text-secondary);
+}
+.pos-regular__remove {
+  margin-inline-start: auto;
+  border: 0;
+  background: none;
+  color: var(--os-accent);
+  font: inherit;
+  font-size: var(--font-body-sm);
+  cursor: pointer;
+}
+.pos-regular__stamps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-weight: 600;
+}
+.pos-regular__stamps small {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+.pos-regular__hint {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-body-sm);
+}
+.cafe-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cafe-items legend {
+  margin-block-end: 6px;
+  font-weight: 600;
+}
+.cafe-items__group {
+  display: grid;
+  gap: 4px;
+}
+.regulars {
+  display: grid;
+  gap: 14px;
+}
+.regular-detail {
+  display: grid;
+  gap: 16px;
+}
+.regular-detail h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.regular-detail__entries {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.regular-detail__entries li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+}
+.regular-detail__entries small {
+  grid-column: 1 / -1;
+  color: var(--text-secondary);
+}
+.cafe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+.cafe-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}

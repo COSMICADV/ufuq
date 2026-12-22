@@ -3761,7 +3761,8 @@
       "menu": "Menu",
       "team": "Restaurant team",
       "stock": "Bar stock",
-      "cafe": "Cafe setup"
+      "cafe": "Cafe setup",
+      "customers": "Customers"
     },
     "live": {
       "live": "Live",
@@ -4425,6 +4426,60 @@
       "recipe_incomplete": "Choose what it makes, how much, and at least one product it uses.",
       "recipe_exists": "That product already has a prep recipe.",
       "archive_recipe": "Archive this recipe"
+    },
+    "regulars": {
+      "title": "Regular customer",
+      "phone": "Customer's phone",
+      "find": "Find",
+      "not_found": "No customer has this phone yet. Add their name to save them.",
+      "new_name": "Name",
+      "add": "Add customer",
+      "remove": "Remove",
+      "stamps": "Stamps {count}",
+      "earns": "This order earns {count}",
+      "free_item": "Free with the stamp card",
+      "not_now": "Not this time",
+      "full_hint": "The card is full: add an item that is on the card to give it free.",
+      "failed": "Could not reach the customer list. Try again.",
+      "bad_phone": "Check the phone number.",
+      "reward": "Free with stamp card",
+      "card_changed": "The stamp card changed (it may have been used at another till). Check it and send again.",
+      "page_title": "Customers",
+      "page_help": "Your regulars, one list with your store if you have one: their orders and their stamp card.",
+      "search": "Search",
+      "search_hint": "Name or phone",
+      "empty_title": "No customers yet",
+      "empty_help": "Customers are added at the till by their phone number.",
+      "name": "Name",
+      "open": "Open",
+      "orders": "Orders",
+      "no_orders": "No orders yet.",
+      "order": "Order",
+      "when": "When",
+      "total": "Total"
+    },
+    "stamps": {
+      "title": "Stamp card",
+      "help": "Each item on the card earns one stamp when the order is paid with a customer. A full card gives one of them free.",
+      "active": "Use the stamp card",
+      "default_name": "Coffee card",
+      "name": "Name on the card",
+      "needed": "Stamps for a free item",
+      "needed_help": "From 2 to 50. Stamps beyond it carry over.",
+      "items": "Items on the card",
+      "items_required": "Choose at least one item for the card.",
+      "save": "Save stamp card",
+      "saved": "Saved",
+      "full": "Full",
+      "kind_earn": "Earned",
+      "kind_redeem": "Used for a free item",
+      "kind_cancel": "Order cancelled",
+      "kind_adjust": "Corrected",
+      "adjust": "Add or take off stamps",
+      "adjust_help": "For example 2 or -1.",
+      "note": "Why",
+      "adjust_save": "Correct the card",
+      "adjust_invalid": "The card cannot go below zero."
     }
   },
   "restaurants": {
@@ -4644,7 +4699,8 @@
       "buying": "Purchasing",
       "fresh": "Fresh food",
       "customers": "Customers",
-      "promotions": "Promotions"
+      "promotions": "Promotions",
+      "prices": "Prices and labels"
     },
     "breadcrumb": "Breadcrumb",
     "branch": "Branch",
@@ -4662,10 +4718,10 @@
       "buyer": "Buyer"
     },
     "unavailable": {
-      "disabled_title": "Not a supermarket",
-      "disabled_help": "These screens are for companies that chose Supermarket as their activity.",
+      "disabled_title": "Not a store",
+      "disabled_help": "These screens are for companies that sell from a till: supermarkets, shops, clothing and perfume stores.",
       "forbidden_title": "Not available to you",
-      "forbidden_help": "Ask the owner to give you a role in the supermarket team.",
+      "forbidden_help": "Ask the owner to give you a role in the store team.",
       "no_branch_title": "No branch yet",
       "no_branch_help": "The owner needs to add a branch, with the warehouse it sells from, before the till can open."
     },
@@ -4702,7 +4758,7 @@
       "approval_required": "A supervisor needs to approve this.",
       "approval_invalid": "That PIN is wrong, or that person cannot approve here.",
       "approval_locked": "Too many wrong PINs. That PIN is locked for 15 minutes.",
-      "no_warehouse": "This branch has no warehouse to sell from. The owner sets one in Supermarket → Branches.",
+      "no_warehouse": "This branch has no warehouse to sell from. The owner sets one in Store setup → Branches.",
       "not_equal": "The payments must add up to the total exactly.",
       "refund_not_equal": "The money given back must equal the items returned.",
       "note_required": "Write a note.",
@@ -4896,7 +4952,7 @@
       "report": "Report"
     },
     "setup": {
-      "title": "Supermarket",
+      "title": "Store setup",
       "help": "Set up your branches, team, payments and barcodes, then open a till.",
       "checklist": "Before the first sale",
       "step_branch": "Add a branch",
@@ -5324,6 +5380,12 @@
       "made": "Made",
       "state": "State",
       "retry": "Send again"
+    },
+    "kind": {
+      "supermarket": "Supermarket",
+      "retail": "Shop",
+      "clothing": "Clothing store",
+      "perfume": "Perfume store"
     }
   },
   "test_lab": {

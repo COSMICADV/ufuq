@@ -1,5 +1,8 @@
 /**
  * Supermarket, phase 3: customers known by phone number, and their account.
+ * The cafe, phase 3: one list per company — a restaurant or cafe finds and
+ * adds the same customers at its till (without accounts on credit, which
+ * stay the store's).
  *
  * Anyone at a till finds or adds a customer by phone. The owner sets a credit
  * limit (which makes the "On account" method), adjusts a balance with a
@@ -33,6 +36,9 @@ import type {
   CustomersQueryDto,
   UpdateCustomerDto,
 } from './customers.dto.js';
+import { can } from '../restaurant/restaurant-access.js';
+import { RESTAURANT_ACTIVITY } from '../restaurant/restaurant-rules.js';
+
 import { allows, requireAction, resolveSupermarket } from './supermarket-access.js';
 import type { SupermarketAccess } from './supermarket-access.js';
 import { money } from './supermarket-rules.js';
@@ -62,6 +68,15 @@ export interface CustomerEntryPayload {
 }
 
 export interface CustomerDetail extends CustomerPayload {
+  /** A restaurant or cafe: the customer's orders (empty for a store). */
+  readonly orders: readonly {
+    readonly id: string;
+    readonly number: number;
+    readonly type: string;
+    readonly status: string;
+    readonly total: string;
+    readonly at: string;
+  }[];
   readonly entries: readonly CustomerEntryPayload[];
   readonly sales: readonly {
     readonly id: string;
@@ -104,15 +119,53 @@ function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
-/** Customers are for anyone at a till, and for whoever sees the branch's sales. */
-function requireCustomers(access: SupermarketAccess): void {
-  if (!access.enabled) throw notFound();
-  if (!allows(access, 'sell') && !allows(access, 'sales.view_branch'))
-    throw new AppException(ERROR_CODES.FORBIDDEN, 403);
+/** Who the caller is to the company's customer list: a store's or a restaurant's. */
+interface CustomerAccess {
+  readonly enabled: boolean;
+  readonly owner: boolean;
+  /** At a till, or seeing the branch's sales. */
+  readonly canUse: boolean;
+  /** A store (credit accounts, statements); false for a restaurant or cafe. */
+  readonly store: boolean;
+  readonly market: SupermarketAccess;
 }
 
-function requireOwner(access: SupermarketAccess): void {
+async function resolveCustomers(tx: TenantClient, ctx: AuthContext): Promise<CustomerAccess> {
+  const market = await resolveSupermarket(tx, ctx);
+  if (market.enabled)
+    return {
+      enabled: true,
+      owner: market.owner,
+      canUse: allows(market, 'sell') || allows(market, 'sales.view_branch'),
+      store: true,
+      market,
+    };
+  const base = market.base;
+  if (base.enabled && base.activity === RESTAURANT_ACTIVITY)
+    return {
+      enabled: true,
+      owner: base.owner,
+      canUse: base.owner || can(base, 'orders.create') || can(base, 'payments.take'),
+      store: false,
+      market,
+    };
+  return { enabled: false, owner: false, canUse: false, store: false, market };
+}
+
+/** Customers are for anyone at a till, and for whoever sees the branch's sales. */
+function requireCustomers(access: CustomerAccess): void {
   if (!access.enabled) throw notFound();
+  if (!access.canUse) throw new AppException(ERROR_CODES.FORBIDDEN, 403);
+}
+
+/** Accounts on credit are the store's: elsewhere they do not exist. */
+function requireStore(access: CustomerAccess): void {
+  requireCustomers(access);
+  if (!access.store) throw notFound();
+}
+
+function requireOwner(access: CustomerAccess): void {
+  if (!access.store) throw notFound();
   if (!access.owner) throw new AppException(ERROR_CODES.FORBIDDEN, 403);
 }
 
@@ -178,7 +231,7 @@ export class CustomersService extends TenantScopedService {
 
   list(ctx: AuthContext, query: CustomersQueryDto): Promise<CustomerPayload[]> {
     return this.tenant(ctx, async (tx) => {
-      requireCustomers(await resolveSupermarket(tx, ctx));
+      requireCustomers(await resolveCustomers(tx, ctx));
       const text = query.q?.trim() ?? '';
       const phone = text ? normalizePhone(text) : null;
       const digits = text.replace(/\D/g, '');
@@ -205,7 +258,7 @@ export class CustomersService extends TenantScopedService {
   /** The till's lookup: one customer by phone, or 404. */
   byPhone(ctx: AuthContext, phone: string): Promise<CustomerPayload> {
     return this.tenant(ctx, async (tx) => {
-      requireCustomers(await resolveSupermarket(tx, ctx));
+      requireCustomers(await resolveCustomers(tx, ctx));
       const normal = normalizePhone(phone);
       if (!normal) throw fieldError({ phone: ['invalid'] });
       const row = await tx.storeCustomer.findFirst({ where: { phone: normal, archivedAt: null } });
@@ -221,13 +274,15 @@ export class CustomersService extends TenantScopedService {
   ): Promise<CustomerPayload> {
     try {
       return await this.tenant(ctx, async (tx) => {
-        const access = await resolveSupermarket(tx, ctx);
+        const access = await resolveCustomers(tx, ctx);
         requireCustomers(access);
         const phone = normalizePhone(dto.phone);
         if (!phone) throw fieldError({ phone: ['invalid'] });
-        // A credit limit is the owner's to give.
-        if (dto.credit_limit && money(dto.credit_limit).isPositive() && !access.owner)
-          throw new AppException(ERROR_CODES.FORBIDDEN, 403);
+        // A credit limit is the owner's to give, and only a store's.
+        if (dto.credit_limit && money(dto.credit_limit).isPositive()) {
+          if (!access.store) throw fieldError({ credit_limit: ['not_allowed'] });
+          if (!access.owner) throw new AppException(ERROR_CODES.FORBIDDEN, 403);
+        }
         const id = generateId();
         await tx.storeCustomer.create({
           data: {
@@ -268,12 +323,14 @@ export class CustomersService extends TenantScopedService {
   ): Promise<CustomerPayload> {
     try {
       return await this.tenant(ctx, async (tx) => {
-        const access = await resolveSupermarket(tx, ctx);
+        const access = await resolveCustomers(tx, ctx);
         requireCustomers(access);
         const before = await tx.storeCustomer.findFirst({ where: { id } });
         if (!before) throw notFound();
         if ((dto.credit_limit !== undefined || dto.archived !== undefined) && !access.owner)
           throw new AppException(ERROR_CODES.FORBIDDEN, 403);
+        if (dto.credit_limit !== undefined && !access.store)
+          throw fieldError({ credit_limit: ['not_allowed'] });
         const phone = dto.phone === undefined ? undefined : normalizePhone(dto.phone);
         if (phone === null) throw fieldError({ phone: ['invalid'] });
         await tx.storeCustomer.update({
@@ -321,7 +378,8 @@ export class CustomersService extends TenantScopedService {
 
   detail(ctx: AuthContext, id: string): Promise<CustomerDetail> {
     return this.tenant(ctx, async (tx) => {
-      requireCustomers(await resolveSupermarket(tx, ctx));
+      const access = await resolveCustomers(tx, ctx);
+      requireCustomers(access);
       const customer = await this.one(tx, id);
       const entries = await tx.storeCustomerEntry.findMany({
         where: { customerId: id },
@@ -335,8 +393,32 @@ export class CustomersService extends TenantScopedService {
         take: 50,
         select: { id: true, number: true, kind: true, status: true, total: true, createdAt: true },
       });
+      // A restaurant or cafe: the customer's orders.
+      const orders = access.store
+        ? []
+        : await tx.restaurantOrder.findMany({
+            where: { customerId: id },
+            orderBy: { createdAt: 'desc' },
+            take: 50,
+            select: {
+              id: true,
+              number: true,
+              type: true,
+              status: true,
+              total: true,
+              createdAt: true,
+            },
+          });
       return {
         ...customer,
+        orders: orders.map((o) => ({
+          id: o.id,
+          number: o.number,
+          type: o.type,
+          status: o.status,
+          total: money(o.total).toString(),
+          at: o.createdAt.toISOString(),
+        })),
         entries: entries.map(entryPayload),
         sales: sales.map((s) => ({
           id: s.id,
@@ -353,7 +435,7 @@ export class CustomersService extends TenantScopedService {
   /** A month of the account: the balance it opened and closed with, and what moved it. */
   statement(ctx: AuthContext, id: string, month: string): Promise<StatementPayload> {
     return this.tenant(ctx, async (tx) => {
-      requireCustomers(await resolveSupermarket(tx, ctx));
+      requireStore(await resolveCustomers(tx, ctx));
       const customer = await this.one(tx, id);
       const company = await tx.company.findUniqueOrThrow({
         where: { id: ctx.companyId },
@@ -391,8 +473,9 @@ export class CustomersService extends TenantScopedService {
     origin: RequestOrigin,
   ): Promise<CustomerDetail> {
     await this.tenant(ctx, async (tx) => {
-      const access = await resolveSupermarket(tx, ctx);
-      requireAction(access, 'sell');
+      const access = await resolveCustomers(tx, ctx);
+      requireStore(access);
+      requireAction(access.market, 'sell');
       const seen = await tx.storeCustomerEntry.findFirst({
         where: { customerId: id, kind: 'payment', note: { startsWith: `#${dto.client_key}` } },
         select: { id: true },
@@ -466,7 +549,7 @@ export class CustomersService extends TenantScopedService {
     origin: RequestOrigin,
   ): Promise<CustomerDetail> {
     await this.tenant(ctx, async (tx) => {
-      requireOwner(await resolveSupermarket(tx, ctx));
+      requireOwner(await resolveCustomers(tx, ctx));
       const account = await lockedBalance(tx, id);
       if (!account) throw notFound();
       const amount = money(dto.amount);

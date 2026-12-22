@@ -24,6 +24,7 @@ import { ErrorState, LoadingState } from '../settings/screen-states';
 import { useResource } from '../settings/use-resource';
 
 import { money, RestaurantGate, restaurantBase } from './restaurant-parts';
+import { StampCardSettings } from './regulars';
 import type { Surface } from './restaurant-parts';
 
 /** `/admin/restaurant/cafe` — the cafe setting, stations and choice groups (owner). */
@@ -52,6 +53,7 @@ export function RestaurantCafe({
           <Settings t={t} locale={locale} />
           <Stations t={t} locale={locale} />
           <Groups t={t} locale={locale} me={me} />
+          <StampCardSettings t={t} locale={locale} />
         </div>
       )}
     </RestaurantGate>

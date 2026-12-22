@@ -3761,7 +3761,8 @@
       "menu": "Speisekarte",
       "team": "Restaurant-Team",
       "stock": "Bar-Bestand",
-      "cafe": "Café-Einstellungen"
+      "cafe": "Café-Einstellungen",
+      "customers": "Kunden"
     },
     "live": {
       "live": "Live",
@@ -4425,6 +4426,60 @@
       "recipe_incomplete": "Produkt, Menge und mindestens eine Zutat wählen.",
       "recipe_exists": "Dieses Produkt hat schon ein Rezept.",
       "archive_recipe": "Rezept archivieren"
+    },
+    "regulars": {
+      "title": "Stammkunde",
+      "phone": "Telefon des Kunden",
+      "find": "Suchen",
+      "not_found": "Noch kein Kunde hat diese Nummer. Geben Sie den Namen ein, um ihn zu speichern.",
+      "new_name": "Name",
+      "add": "Kunde anlegen",
+      "remove": "Entfernen",
+      "stamps": "Stempel {count}",
+      "earns": "Diese Bestellung bringt {count}",
+      "free_item": "Gratis mit der Stempelkarte",
+      "not_now": "Diesmal nicht",
+      "full_hint": "Die Karte ist voll: Fügen Sie einen Artikel der Karte hinzu, um ihn zu verschenken.",
+      "failed": "Die Kundenliste ist nicht erreichbar. Versuchen Sie es erneut.",
+      "bad_phone": "Prüfen Sie die Telefonnummer.",
+      "reward": "Gratis (Stempelkarte)",
+      "card_changed": "Die Stempelkarte hat sich geändert (vielleicht an einer anderen Kasse benutzt). Prüfen und erneut senden.",
+      "page_title": "Kunden",
+      "page_help": "Ihre Stammkunden, eine Liste mit Ihrem Geschäft, falls vorhanden: ihre Bestellungen und ihre Stempelkarte.",
+      "search": "Suchen",
+      "search_hint": "Name oder Telefon",
+      "empty_title": "Noch keine Kunden",
+      "empty_help": "Kunden werden an der Kasse mit ihrer Telefonnummer angelegt.",
+      "name": "Name",
+      "open": "Öffnen",
+      "orders": "Bestellungen",
+      "no_orders": "Noch keine Bestellungen.",
+      "order": "Bestellung",
+      "when": "Wann",
+      "total": "Summe"
+    },
+    "stamps": {
+      "title": "Stempelkarte",
+      "help": "Jeder Artikel der Karte bringt einen Stempel, wenn die Bestellung mit Kunde bezahlt wird. Eine volle Karte schenkt einen davon.",
+      "active": "Stempelkarte verwenden",
+      "default_name": "Kaffeekarte",
+      "name": "Name der Karte",
+      "needed": "Stempel für einen Gratisartikel",
+      "needed_help": "Von 2 bis 50. Überzählige Stempel bleiben erhalten.",
+      "items": "Artikel der Karte",
+      "items_required": "Wählen Sie mindestens einen Artikel für die Karte.",
+      "save": "Stempelkarte speichern",
+      "saved": "Gespeichert",
+      "full": "Voll",
+      "kind_earn": "Erhalten",
+      "kind_redeem": "Für einen Gratisartikel verwendet",
+      "kind_cancel": "Bestellung storniert",
+      "kind_adjust": "Korrigiert",
+      "adjust": "Stempel hinzufügen oder abziehen",
+      "adjust_help": "Zum Beispiel 2 oder -1.",
+      "note": "Warum",
+      "adjust_save": "Karte korrigieren",
+      "adjust_invalid": "Die Karte kann nicht unter null fallen."
     }
   },
   "restaurants": {
@@ -4644,7 +4699,8 @@
       "buying": "Einkauf",
       "fresh": "Frische",
       "customers": "Kunden",
-      "promotions": "Aktionen"
+      "promotions": "Aktionen",
+      "prices": "Preise und Etiketten"
     },
     "breadcrumb": "Navigationspfad",
     "branch": "Filiale",
@@ -4662,10 +4718,10 @@
       "buyer": "Einkäufer"
     },
     "unavailable": {
-      "disabled_title": "Kein Supermarkt",
-      "disabled_help": "Diese Seiten sind für Unternehmen, die Supermarkt als Tätigkeit gewählt haben.",
+      "disabled_title": "Kein Geschäft",
+      "disabled_help": "Diese Seiten sind für Unternehmen, die an der Kasse verkaufen: Supermärkte, Geschäfte, Bekleidungsgeschäfte und Parfümerien.",
       "forbidden_title": "Für Sie nicht verfügbar",
-      "forbidden_help": "Bitten Sie den Inhaber, Ihnen eine Rolle im Supermarkt-Team zu geben.",
+      "forbidden_help": "Bitten Sie den Inhaber, Ihnen eine Rolle im Team des Geschäfts zu geben.",
       "no_branch_title": "Noch keine Filiale",
       "no_branch_help": "Der Inhaber muss eine Filiale mit ihrem Lager anlegen, bevor die Kasse öffnen kann."
     },
@@ -4702,7 +4758,7 @@
       "approval_required": "Ein Schichtleiter muss das freigeben.",
       "approval_invalid": "Diese PIN ist falsch, oder diese Person kann hier nicht freigeben.",
       "approval_locked": "Zu viele falsche PINs. Diese PIN ist 15 Minuten gesperrt.",
-      "no_warehouse": "Diese Filiale hat kein Lager, aus dem sie verkauft. Der Inhaber legt es unter Supermarkt → Filialen fest.",
+      "no_warehouse": "Diese Filiale hat kein Lager, aus dem sie verkauft. Der Inhaber legt es unter Geschäft einrichten → Filialen fest.",
       "not_equal": "Die Zahlungen müssen genau den Gesamtbetrag ergeben.",
       "refund_not_equal": "Der zurückgegebene Betrag muss den zurückgenommenen Artikeln entsprechen.",
       "note_required": "Bitte eine Notiz schreiben.",
@@ -4896,7 +4952,7 @@
       "report": "Bericht"
     },
     "setup": {
-      "title": "Supermarkt",
+      "title": "Geschäft einrichten",
       "help": "Richten Sie Filialen, Team, Zahlarten und Barcodes ein und öffnen Sie dann eine Kasse.",
       "checklist": "Vor dem ersten Verkauf",
       "step_branch": "Eine Filiale anlegen",
@@ -5324,6 +5380,12 @@
       "made": "Erstellt",
       "state": "Status",
       "retry": "Erneut senden"
+    },
+    "kind": {
+      "supermarket": "Supermarkt",
+      "retail": "Geschäft",
+      "clothing": "Bekleidungsgeschäft",
+      "perfume": "Parfümerie"
     }
   },
   "test_lab": {

@@ -69,7 +69,8 @@ export function summarize(total: Decimal, rows: readonly MoneyRow[]): PaymentSum
   const due = remaining.isPositive() ? remaining : zero();
   let status: PaymentStatus;
   if (refunded.isPositive()) status = net.isPositive() ? 'partially_refunded' : 'refunded';
-  else if (!paid.isPositive()) status = 'unpaid';
+  // An order with nothing to pay (a free item alone) is paid as it is.
+  else if (!paid.isPositive()) status = total.isPositive() ? 'unpaid' : 'paid';
   else status = due.isPositive() ? 'partial' : 'paid';
   return { paid, refunded, net, due, status };
 }

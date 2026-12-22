@@ -127,7 +127,8 @@ export function StoreGate({
   readonly locale: Locale;
   readonly title: string;
   readonly description?: string;
-  readonly need: SupermarketAction | 'owner';
+  /** The action needed; with a list, any one of them. */
+  readonly need: SupermarketAction | readonly SupermarketAction[] | 'owner';
   /** Render `children` without the page frame once access is granted (the till is full-screen). */
   readonly bare?: boolean;
   readonly children: (me: SupermarketMe, reload: () => void) => ReactNode;
@@ -154,7 +155,7 @@ export function StoreGate({
       ? value.owner
         ? null
         : 'forbidden'
-      : !allows(value, need)
+      : !(typeof need === 'string' ? [need] : need).some((a) => allows(value, a))
         ? 'forbidden'
         : value.branches.length === 0
           ? 'no_branch'

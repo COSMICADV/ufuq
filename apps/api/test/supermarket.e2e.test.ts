@@ -67,6 +67,7 @@ const mail = new CapturingMail();
 const MARKET = generateId();
 const OTHER_MARKET = generateId();
 const CAFE = generateId();
+const SHOP = generateId();
 
 interface Account {
   readonly email: string;
@@ -76,6 +77,7 @@ interface Account {
 const OWNER = { email: 'owner@market.test', password: 'market-owner-password-2026' };
 const OWNER_OTHER = { email: 'owner@other-market.test', password: 'other-owner-password-2026' };
 const OWNER_CAFE = { email: 'owner@cafe.test', password: 'cafe-owner-password-2026' };
+const OWNER_SHOP = { email: 'owner@shop.test', password: 'shop-owner-password-2026' };
 const CASHIER = { email: 'cashier@market.test', password: 'cashier-password-2026' };
 const SUPERVISOR = { email: 'supervisor@market.test', password: 'supervisor-password-2026' };
 const CASHIER_B = { email: 'cashier-b@market.test', password: 'cashier-b-password-2026' };
@@ -199,6 +201,7 @@ async function seedFixtures(): Promise<void> {
     [MARKET, 'market', OWNER, 'supermarket'],
     [OTHER_MARKET, 'other-market', OWNER_OTHER, 'supermarket'],
     [CAFE, 'cafe', OWNER_CAFE, 'food'],
+    [SHOP, 'shop', OWNER_SHOP, 'clothing'],
   ] as const) {
     const passwordHash = await hashPassword(admin.password);
     await withTenant(prisma, companyId, async (tx) => {
@@ -847,6 +850,68 @@ describe('supermarket — who sees what', () => {
     expect(names.filter((a) => a === 'SUPERMARKET_SALE_COMPLETED')).toHaveLength(3);
     expect(names).toContain('SUPERMARKET_SALE_VOIDED');
     expect(names.filter((a) => a === 'SUPERMARKET_SALE_RETURNED')).toHaveLength(2);
+  });
+});
+
+describe('a shop sells from the same till', () => {
+  it('a clothing store gets the till, the store roles and prices — not fresh food', async () => {
+    const owner = await api(OWNER_SHOP);
+    const me = (await owner.get('/supermarket/me')).body.data;
+    expect(me).toMatchObject({ enabled: true, owner: true, activity: 'clothing' });
+    expect(me.actions).toContain('sell');
+    expect(me.actions).toContain('prices');
+    expect(me.actions).not.toContain('fresh');
+    // The restaurant's own screens stay closed to a shop.
+    expect((await owner.get('/restaurant/menu')).status).toBe(404);
+
+    const branch = await owner.post('/restaurant/branches').send({ name: 'Downtown' });
+    expect(branch.status).toBe(201);
+    const branchId = (branch.body.data as { id: string }[])[0]!.id;
+    const w = await owner
+      .post('/warehouses')
+      .send({ name_ar: 'Downtown stock', name_en: 'Downtown stock', type: 'branch' });
+    const store = w.body.data.id as string;
+    await owner.patch(`/restaurant/branches/${branchId}`).send({ warehouse_id: store });
+    const methods = (
+      await owner.post('/restaurant/payment-methods').send({ name: 'Card', kind: 'card' })
+    ).body.data as { id: string; kind: string }[];
+    const cashId = methods.find((m) => m.kind === 'cash')!.id;
+    const shirt = await owner.post('/products').send({
+      name_ar: 'قميص',
+      name_en: 'Shirt · M · Blue',
+      sku: 'SHIRT-M-BLUE',
+      unit: 'piece',
+      cost_price: '150.00',
+      selling_price: '399.00',
+      initial_stock: { warehouse_id: store, quantity: '10', unit_cost: '150.00' },
+    });
+    expect(shirt.status).toBe(201);
+    const shirtId = shirt.body.data.id as string;
+    expect(
+      (
+        await owner
+          .patch(`/supermarket/products/${shirtId}`)
+          .send({ barcodes: [{ code: '6221000000998', pack_quantity: '1' }] })
+      ).status,
+    ).toBe(200);
+
+    // Lots and expiry are the supermarket's: a shop has prices, not fresh food.
+    expect((await owner.get('/supermarket/fresh/lots')).status).toBe(403);
+    expect((await owner.get('/supermarket/fresh/prices')).status).toBe(200);
+
+    const opened = await owner.post('/supermarket/shifts').send({ opening_cash: '200.00' });
+    expect(opened.status).toBe(201);
+    const sale = await owner.post('/supermarket/sales').send({
+      client_key: key(),
+      lines: [{ product_id: shirtId, quantity: '2', barcode: '6221000000998' }],
+      payments: [{ method_id: cashId, amount: '798.00', tendered: '800.00' }],
+    });
+    expect(sale.status).toBe(201);
+    expect(sale.body.data).toMatchObject({ total: '798.00', change: '2.00' });
+    const left = await withTenant(prisma, SHOP, (tx) =>
+      tx.productStock.findFirst({ where: { productId: shirtId, warehouseId: store } }),
+    );
+    expect(left?.quantity.toString()).toBe('8');
   });
 });
 

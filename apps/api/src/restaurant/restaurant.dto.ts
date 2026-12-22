@@ -508,6 +508,18 @@ export class CreateOrderDto {
   @ValidateNested({ each: true })
   @Type(() => CounterPaymentDto)
   payments?: CounterPaymentDto[];
+
+  /** Cafe, phase 3: the customer, from the company's one customer list. */
+  @IsOptional()
+  @IsUUID()
+  customer_id?: string;
+
+  /** A full stamp card gives one unit of this line (its index in `items`) free. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(99)
+  redeem_line?: number;
 }
 
 export const ORDER_VIEWS = ['active', 'kitchen', 'waiter', 'pickup', 'history'] as const;
@@ -951,4 +963,40 @@ export class CostQueryDto {
 
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   to!: string;
+}
+
+// ---------------------------------------------------------------------------
+// The cafe, phase 3: the stamp card
+// ---------------------------------------------------------------------------
+
+export class LoyaltyProgramDto {
+  @Text(80)
+  @MinLength(1)
+  name!: string;
+
+  @IsInt()
+  @Min(2)
+  @Max(50)
+  stamps_needed!: number;
+
+  @IsBoolean()
+  active!: boolean;
+
+  /** The menu items that earn a stamp and that a full card gives free. */
+  @IsArray()
+  @ArrayMaxSize(500)
+  @IsUUID('all', { each: true })
+  item_ids!: string[];
+}
+
+export class StampAdjustDto {
+  /** Stamps to add (positive) or take off (negative). */
+  @IsInt()
+  @Min(-50)
+  @Max(50)
+  stamps!: number;
+
+  @Text(300)
+  @MinLength(1)
+  note!: string;
 }

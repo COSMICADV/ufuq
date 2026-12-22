@@ -23,7 +23,7 @@ import { publicPath } from '../lib/public-content';
 import { personalBase } from '../lib/personal';
 import { loadMedicalMe } from '../lib/medical';
 import { loadRestaurantMe } from '../lib/restaurant';
-import { loadSupermarketMe } from '../lib/supermarket';
+import { loadSupermarketMe, sellsFood, storeKindKey } from '../lib/supermarket';
 import type { SupermarketMe } from '../lib/supermarket';
 import type { RestaurantMe } from '../lib/restaurant';
 import { displayName } from '../lib/brand';
@@ -160,6 +160,13 @@ const RESTAURANT_NAV = [
     (me: RestaurantMe) => me.actions.includes('kitchen.view'),
   ],
   [
+    'restaurant-customers',
+    'customers',
+    'M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1',
+    (me: RestaurantMe) =>
+      me.actions.includes('orders.create') || me.actions.includes('payments.take'),
+  ],
+  [
     'bar-stock',
     'stock',
     'M4 7h16v13H4ZM4 7l2-3h12l2 3M9 11h6',
@@ -206,6 +213,13 @@ const RESTAURANT_NAV = [
   ],
 ] as const;
 
+/** A store's section names: the setup is named for the kind of shop; a shop without food has "Prices". */
+function storeNavKey(me: SupermarketMe, key: string): string {
+  if (key === 'setup') return storeKindKey(me);
+  if (key === 'fresh' && !sellsFood(me)) return 'supermarket.nav.prices';
+  return `supermarket.nav.${key}`;
+}
+
 /**
  * Supermarket sections — shown only to a company whose activity is
  * Supermarket (GET /supermarket/me), each to whoever may open it.
@@ -240,7 +254,7 @@ const SUPERMARKET_NAV = [
     'fresh',
     'fresh',
     'M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11zM9 15a3 3 0 0 0 3 3',
-    (me: SupermarketMe) => me.actions.includes('fresh'),
+    (me: SupermarketMe) => me.actions.includes('fresh') || me.actions.includes('prices'),
   ],
   [
     'customers',
@@ -468,7 +482,7 @@ export function ProductShell({
         return (
           <Link key={path} href={href} onClick={close} aria-current={current ? 'page' : undefined}>
             <NavIcon path={icon} />
-            <span>{t(`supermarket.nav.${key}`)}</span>
+            <span>{t(storeNavKey(supermarket, key))}</span>
           </Link>
         );
       })

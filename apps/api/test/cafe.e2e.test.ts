@@ -194,7 +194,7 @@ async function seedFixtures(): Promise<void> {
   for (const [companyId, slug, admin, activity] of [
     [CAFE, 'cafe', OWNER, 'food'],
     [OTHER_CAFE, 'other-cafe', OWNER_OTHER, 'food'],
-    [SHOP, 'shop', OWNER_SHOP, 'retail'],
+    [SHOP, 'shop', OWNER_SHOP, 'fitness'],
   ] as const) {
     const passwordHash = await hashPassword(admin.password);
     await withTenant(prisma, companyId, async (tx) => {
@@ -809,5 +809,212 @@ describe('cafe — stock behind the bar', () => {
       (await other.put(`/restaurant/menu/choices/${oat}/recipe`).send({ lines: [] })).status,
     ).toBe(404);
     expect((await other.get('/restaurant/cafe/settings')).body.data.counter_first).toBe(false);
+  });
+});
+
+describe('cafe — regulars (phase 3)', () => {
+  let mona = '';
+  let cash = '';
+  const latteLine = (quantity = 1) => ({
+    menu_item_id: latte,
+    size_id: large,
+    quantity,
+    choice_ids: [fullFat],
+  });
+  const card = async () =>
+    (await (await api(CASHIER)).get(`/restaurant/loyalty/cards/${mona}`)).body.data as {
+      stamps: number;
+      needed: number | null;
+      full: boolean;
+      entries: { kind: string; stamps: number }[];
+    };
+
+  it('one customer list: the cafe finds and adds customers by phone, without credit', async () => {
+    const cashier = await api(CASHIER);
+    const made = await cashier.post('/customers').send({ phone: '01001234567', name: 'Mona' });
+    expect(made.status).toBe(201);
+    mona = made.body.data.id as string;
+    const found = await cashier.get('/customers/lookup').query({ phone: '0100 123 4567' });
+    expect(found.body.data).toMatchObject({ id: mona, name: 'Mona' });
+    // Accounts on credit are the store's.
+    const owner = await api(OWNER);
+    const credit = await owner.patch(`/customers/${mona}`).send({ credit_limit: '500.00' });
+    expect(credit.body.error.fields.credit_limit).toContain('not_allowed');
+    expect(
+      (await owner.get(`/customers/${mona}/statement`).query({ month: '2026-12' })).status,
+    ).toBe(404);
+    // The barista makes drinks; customers are for the till.
+    expect((await (await api(BARISTA)).get('/customers')).status).toBe(403);
+    const methods = await cashier.get('/restaurant/payment-methods');
+    cash = (methods.body.data as { id: string; kind: string }[]).find((m) => m.kind === 'cash')!.id;
+  });
+
+  it('the owner sets up the stamp card; the till reads it', async () => {
+    const owner = await api(OWNER);
+    const empty = await owner
+      .put('/restaurant/loyalty')
+      .send({ name: 'Coffee card', stamps_needed: 3, active: true, item_ids: [] });
+    expect(empty.body.error.fields.item_ids).toContain('required');
+    const saved = await owner
+      .put('/restaurant/loyalty')
+      .send({ name: 'Coffee card', stamps_needed: 3, active: true, item_ids: [latte] });
+    expect(saved.status).toBe(200);
+    expect(saved.body.data.program).toMatchObject({ stamps_needed: 3, item_ids: [latte] });
+    const cashier = await api(CASHIER);
+    expect((await cashier.get('/restaurant/loyalty')).body.data.program.name).toBe('Coffee card');
+    expect(
+      (
+        await cashier
+          .put('/restaurant/loyalty')
+          .send({ name: 'Mine', stamps_needed: 2, active: true, item_ids: [latte] })
+      ).status,
+    ).toBe(403);
+    expect(await card()).toMatchObject({ stamps: 0, needed: 3, full: false });
+  });
+
+  it('a paid order with a customer earns a stamp per drink; a full card gives one free', async () => {
+    const cashier = await api(CASHIER);
+    const two = await cashier.post('/restaurant/orders').send({
+      client_key: 'regular-0001',
+      type: 'takeaway',
+      customer_id: mona,
+      items: [latteLine(2), { menu_item_id: croissant, quantity: 1 }],
+      payments: [{ method_id: cash, amount: '195.00' }],
+    });
+    expect(two.status).toBe(201);
+    // The customer's name is called when none is typed.
+    expect(two.body.data).toMatchObject({
+      customer_name: 'Mona',
+      customer: { id: mona, name: 'Mona' },
+    });
+    expect((await card()).stamps).toBe(2);
+    await cashier.post('/restaurant/orders').send({
+      client_key: 'regular-0002',
+      type: 'takeaway',
+      customer_id: mona,
+      items: [latteLine()],
+      payments: [{ method_id: cash, amount: '75.00' }],
+    });
+    expect(await card()).toMatchObject({ stamps: 3, full: true });
+
+    // Only a qualifying line is free, only with a customer.
+    const croissantFree = await cashier.post('/restaurant/orders').send({
+      client_key: 'regular-0003',
+      type: 'takeaway',
+      customer_id: mona,
+      redeem_line: 1,
+      items: [latteLine(), { menu_item_id: croissant, quantity: 1 }],
+    });
+    expect(croissantFree.body.error.fields.redeem_line).toContain('not_allowed');
+    const nobody = await cashier.post('/restaurant/orders').send({
+      client_key: 'regular-0004',
+      type: 'takeaway',
+      redeem_line: 0,
+      items: [latteLine()],
+    });
+    expect(nobody.body.error.fields.customer_id).toContain('required');
+
+    const free = await cashier.post('/restaurant/orders').send({
+      client_key: 'regular-0005',
+      type: 'takeaway',
+      customer_id: mona,
+      redeem_line: 0,
+      items: [latteLine(), { menu_item_id: croissant, quantity: 1 }],
+      payments: [{ method_id: cash, amount: '45.00' }],
+    });
+    expect(free.status).toBe(201);
+    expect(free.body.data.totals).toMatchObject({
+      subtotal: '120.00',
+      discount: '75.00',
+      reward: '75.00',
+      total: '45.00',
+    });
+    // Three stamps used; the free latte earns none.
+    expect(await card()).toMatchObject({ stamps: 0, full: false });
+    const again = await cashier.post('/restaurant/orders').send({
+      client_key: 'regular-0006',
+      type: 'takeaway',
+      customer_id: mona,
+      redeem_line: 0,
+      items: [latteLine()],
+    });
+    expect(again.body.error.fields.redeem_line).toContain('too_few');
+    const detail = await cashier.get(`/customers/${mona}`);
+    expect(detail.body.data.orders).toHaveLength(3);
+  });
+
+  it('a table order earns when paid; a cancelled order gives its stamps back', async () => {
+    const cashier = await api(CASHIER);
+    const later = await cashier.post('/restaurant/orders').send({
+      client_key: 'regular-0007',
+      type: 'takeaway',
+      customer_id: mona,
+      items: [latteLine()],
+    });
+    expect((await card()).stamps).toBe(0);
+    const paid = await cashier
+      .post(`/restaurant/orders/${later.body.data.id as string}/payments`)
+      .send({ client_key: 'regular-pay-0007', method_id: cash, amount: '75.00' });
+    expect(paid.status).toBe(200);
+    expect((await card()).stamps).toBe(1);
+
+    // The owner corrects a card with a note; never below zero.
+    const owner = await api(OWNER);
+    const added = await owner
+      .post(`/restaurant/loyalty/cards/${mona}/adjust`)
+      .send({ stamps: 2, note: 'Paper card brought in' });
+    expect(added.status).toBe(200);
+    expect(added.body.data).toMatchObject({ stamps: 3, full: true });
+    expect(
+      (
+        await owner
+          .post(`/restaurant/loyalty/cards/${mona}/adjust`)
+          .send({ stamps: -5, note: 'Too many' })
+      ).status,
+    ).toBe(422);
+    expect(
+      (
+        await cashier
+          .post(`/restaurant/loyalty/cards/${mona}/adjust`)
+          .send({ stamps: 1, note: 'Me' })
+      ).status,
+    ).toBe(403);
+
+    // An unpaid order uses the card, then is cancelled: the stamps come back.
+    const used = await cashier.post('/restaurant/orders').send({
+      client_key: 'regular-0008',
+      type: 'takeaway',
+      customer_id: mona,
+      redeem_line: 0,
+      items: [latteLine()],
+    });
+    expect(used.status).toBe(201);
+    expect((await card()).stamps).toBe(0);
+    const cancelled = await owner
+      .post(`/restaurant/orders/${used.body.data.id as string}/cancel`)
+      .send({ reason: 'Customer left' });
+    expect(cancelled.status).toBe(200);
+    const after = await card();
+    expect(after.stamps).toBe(3);
+    expect(after.entries[0]).toMatchObject({ kind: 'cancel', stamps: 3 });
+
+    // A free item alone has nothing to pay: it is paid as it is taken.
+    const alone = await cashier.post('/restaurant/orders').send({
+      client_key: 'regular-0009',
+      type: 'takeaway',
+      customer_id: mona,
+      redeem_line: 0,
+      items: [latteLine()],
+    });
+    expect(alone.body.data.totals.total).toBe('0.00');
+    expect(alone.body.data.payment.status).toBe('paid');
+    expect((await card()).stamps).toBe(0);
+  });
+
+  it('another company sees none of the customers or cards', async () => {
+    const other = await api(OWNER_OTHER);
+    expect((await other.get('/customers')).body.data).toEqual([]);
+    expect((await other.get(`/restaurant/loyalty/cards/${mona}`)).status).toBe(404);
+    expect((await other.get('/restaurant/loyalty')).body.data.program).toBeNull();
   });
 });
