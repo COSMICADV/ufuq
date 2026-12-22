@@ -111,6 +111,14 @@ export interface OrderPayload {
   /** Cafe, phase 3: the customer from the company's list, if one was named. */
   readonly customer: { readonly id: string; readonly name: string; readonly phone: string } | null;
   readonly delivery_address: string | null;
+  /** 'online' for an order from the branch's order page. */
+  readonly channel: 'pos' | 'online';
+  /** How an online customer said they would pay; null otherwise. */
+  readonly pay_on: 'cash' | 'card' | null;
+  /** The delivery screen: the rider, when they left, and how they were paid at the door. */
+  readonly rider: { readonly id: string; readonly name: string } | null;
+  readonly out_at: string | null;
+  readonly paid_by: 'cash' | 'card' | null;
   readonly notes: string | null;
   readonly items: readonly OrderLinePayload[];
   readonly created_by: string;
@@ -127,6 +135,8 @@ export interface OrderPayload {
     readonly discount: string;
     /** The part of the discount that is the stamp card's free item. */
     readonly reward: string;
+    /** An online delivery's fee, inside the total. */
+    readonly delivery_fee: string;
     readonly service: string;
     readonly tax: string;
     readonly total: string;
@@ -167,6 +177,7 @@ export interface OrderPayload {
 const ORDER_INCLUDE = {
   branch: { select: { id: true, name: true } },
   customer: { select: { id: true, name: true, phone: true } },
+  rider: { select: { id: true, firstName: true, lastName: true } },
   table: { select: { id: true, label: true } },
   waiter: { select: { id: true, firstName: true, lastName: true } },
   items: {
@@ -234,6 +245,13 @@ function orderPayload(
     customer_phone: row.customerPhone,
     customer: row.customer,
     delivery_address: row.deliveryAddress,
+    channel: row.channel === 'online' ? 'online' : 'pos',
+    pay_on: (row.payOn as 'cash' | 'card' | null) ?? null,
+    rider: row.rider
+      ? { id: row.rider.id, name: `${row.rider.firstName} ${row.rider.lastName}`.trim() }
+      : null,
+    out_at: iso(row.outAt),
+    paid_by: (row.paidBy as 'cash' | 'card' | null) ?? null,
     notes: row.notes,
     items: row.items.map((line) => {
       const options = (Array.isArray(line.options)
@@ -283,6 +301,7 @@ function orderPayload(
             subtotal: money(row.subtotal).toString(),
             discount: money(row.discount).toString(),
             reward: money(row.reward).toString(),
+            delivery_fee: money(row.deliveryFee).toString(),
             service: money(row.service).toString(),
             tax: money(row.tax).toString(),
             total: money(row.total).toString(),
@@ -349,6 +368,12 @@ export class RestaurantOrdersService extends TenantScopedService {
     ctx: AuthContext,
     dto: CreateOrderDto,
     origin: RequestOrigin,
+    /** An order from the branch's order page: its fee, smallest order and how it will be paid. */
+    online?: {
+      readonly deliveryFee: Decimal;
+      readonly minOrder: Decimal;
+      readonly payOn: 'cash' | 'card';
+    },
   ): Promise<OrderPayload> {
     let event: OrderEvent | null = null;
     let result: OrderPayload;
@@ -547,13 +572,19 @@ export class RestaurantOrdersService extends TenantScopedService {
           pricesIncludeTax: settings?.pricesIncludeTax ?? false,
         });
         if (totals === 'discount_too_large') throw fieldError({ discount: ['invalid'] });
+        if (online && totals.subtotal.compare(online.minOrder) < 0)
+          throw fieldError({ items: ['too_small'] });
+        // Online delivery: the fee is inside what the customer pays (outside VAT and service).
+        const deliveryFee =
+          online && dto.type === 'delivery' ? online.deliveryFee : Decimal.zero(MONEY_SCALE);
+        const grandTotal = totals.total.add(deliveryFee);
         const paying = dto.payments
           ? await this.counterPayments(
               tx,
               ctx,
               branchId,
               dto.payments,
-              totals.total,
+              grandTotal,
               settings?.tips ?? false,
             )
           : null;
@@ -607,7 +638,10 @@ export class RestaurantOrdersService extends TenantScopedService {
             discount: totals.discount.toString(),
             tax: totals.tax.toString(),
             service: totals.service.toString(),
-            total: totals.total.toString(),
+            total: grandTotal.toString(),
+            channel: online ? 'online' : 'pos',
+            deliveryFee: deliveryFee.toString(),
+            payOn: online?.payOn ?? null,
             taxRate: branch.taxRate,
             serviceRate: branch.serviceRate,
             clientKey: dto.client_key,
@@ -615,7 +649,7 @@ export class RestaurantOrdersService extends TenantScopedService {
             cost: orderCost === null ? null : orderCost.toString(),
             stockDeductedAt: stock === null ? null : new Date(),
             // Nothing to pay (a free item alone) is paid as it is taken.
-            ...(paying || totals.total.isZero() ? { paidAt: new Date() } : {}),
+            ...(paying || grandTotal.isZero() ? { paidAt: new Date() } : {}),
           },
         });
         await tx.restaurantOrderItem.createMany({
@@ -664,7 +698,7 @@ export class RestaurantOrdersService extends TenantScopedService {
             reward: reward.toString(),
           });
         }
-        if ((paying || totals.total.isZero()) && customer) await earnFor(tx, ctx, id);
+        if ((paying || grandTotal.isZero()) && customer) await earnFor(tx, ctx, id);
         await tx.restaurantOrderEvent.create({
           data: {
             id: generateId(),
@@ -685,7 +719,7 @@ export class RestaurantOrdersService extends TenantScopedService {
             branch_id: branchId,
             number,
             type: dto.type,
-            total: totals.total.toString(),
+            total: grandTotal.toString(),
             lines: lines.length,
             ...(orderCost === null ? {} : { cost: orderCost.toString() }),
             ...(stock === null ? {} : { stock_deducted: used.size }),
@@ -752,7 +786,8 @@ export class RestaurantOrdersService extends TenantScopedService {
         orderBy: history ? { createdAt: 'desc' } : { createdAt: 'asc' },
         take: query.limit ?? (history ? 100 : 200),
       });
-      const prices = can(access, 'orders.prices');
+      // A rider sees what to collect at the door.
+      const prices = can(access, 'orders.prices') || query.view === 'rides';
       const creators = await this.creatorNames(
         tx,
         rows.map((r) => r.createdBy),
@@ -783,6 +818,24 @@ export class RestaurantOrdersService extends TenantScopedService {
       case 'pickup':
         if (!can(access, 'pickup') && !can(access, 'deliver')) requireAction(access, 'pickup');
         return { type: { in: ['takeaway', 'delivery'] }, status: { in: [...ACTIVE_STATUSES] } };
+      case 'delivery':
+        // The delivery screen: delivery orders cooking, ready, out, and delivered but not yet paid.
+        requireAction(access, 'delivery.manage');
+        return {
+          type: 'delivery',
+          OR: [
+            { status: { in: [...ACTIVE_STATUSES] } },
+            { status: 'delivered', paidAt: null, riderId: { not: null } },
+          ],
+        };
+      case 'rides':
+        // A rider's own run: given to them, and delivered but not yet handed in.
+        requireAction(access, 'delivery.ride');
+        return {
+          type: 'delivery',
+          riderId: ctx.callerEmployeeId ?? '',
+          OR: [{ status: { in: [...ACTIVE_STATUSES] } }, { status: 'delivered', paidAt: null }],
+        };
       case 'history': {
         if (
           !can(access, 'orders.view') &&
@@ -822,7 +875,7 @@ export class RestaurantOrdersService extends TenantScopedService {
   /** One order the caller may see — in their branch, through one of their views — else 404. */
   private async load(
     tx: TenantClient,
-    _ctx: AuthContext,
+    ctx: AuthContext,
     access: RestaurantAccess,
     id: string,
     withHistory = false,
@@ -833,13 +886,17 @@ export class RestaurantOrdersService extends TenantScopedService {
       include: ORDER_INCLUDE,
     });
     if (!row) throw notFound();
+    const riding =
+      can(access, 'delivery.ride') && row.riderId !== null && row.riderId === ctx.callerEmployeeId;
     const visible =
       can(access, 'orders.view') ||
       can(access, 'kitchen.view') ||
       (can(access, 'waiter.view') && row.type === 'dine_in') ||
-      ((can(access, 'pickup') || can(access, 'deliver')) && row.type !== 'dine_in');
+      ((can(access, 'pickup') || can(access, 'deliver')) && row.type !== 'dine_in') ||
+      (can(access, 'delivery.manage') && row.type === 'delivery') ||
+      riding;
     if (!visible) throw notFound();
-    const prices = can(access, 'orders.prices');
+    const prices = can(access, 'orders.prices') || riding;
     const creators = await this.creatorNames(tx, [row.createdBy]);
     const payload = orderPayload(row, prices, creators.get(row.createdBy) ?? '', access.owner);
     if (!withHistory) return payload;
@@ -1045,6 +1102,214 @@ export class RestaurantOrdersService extends TenantScopedService {
   }
 
   /** The order, locked until commit, if it is in the caller's branch — else 404. */
+  // -------------------------------------------------------------------------
+  // Delivery: riders
+  // -------------------------------------------------------------------------
+
+  /** The riders who may take a branch's deliveries: its own, and those who cover it. */
+  async riders(
+    ctx: AuthContext,
+    branchId: string | undefined,
+  ): Promise<{ id: string; name: string; out: number }[]> {
+    return this.tenant(ctx, async (tx) => {
+      const access = await resolveAccess(tx, ctx);
+      if (!can(access, 'delivery.manage') && !can(access, 'payments.take'))
+        requireAction(access, 'delivery.manage');
+      const branch = await resolveBranch(tx, access, branchId);
+      const staff = await tx.restaurantStaff.findMany({
+        where: {
+          role: 'delivery',
+          active: true,
+          employee: { status: 'active', deletedAt: null },
+          OR: [
+            { branchId: branch },
+            { employee: { branchCovers: { some: { branchId: branch } } } },
+          ],
+        },
+        select: { employee: { select: { id: true, firstName: true, lastName: true } } },
+      });
+      const out = await tx.restaurantOrder.groupBy({
+        by: ['riderId'],
+        where: {
+          status: 'ready',
+          outAt: { not: null },
+          riderId: { in: staff.map((s) => s.employee.id) },
+        },
+        _count: { _all: true },
+      });
+      const counts = new Map(out.map((o) => [o.riderId, o._count._all]));
+      return staff
+        .map((s) => ({
+          id: s.employee.id,
+          name: `${s.employee.firstName} ${s.employee.lastName}`.trim(),
+          out: counts.get(s.employee.id) ?? 0,
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    });
+  }
+
+  private async delivery(
+    ctx: AuthContext,
+    id: string,
+    origin: RequestOrigin,
+    step: (
+      tx: TenantClient,
+      access: RestaurantAccess,
+      row: {
+        id: string;
+        branchId: string;
+        number: number;
+        type: OrderType;
+        status: OrderStatus;
+        waiterId: string | null;
+        riderId: string | null;
+        outAt: Date | null;
+      },
+    ) => Promise<{
+      data: Prisma.RestaurantOrderUpdateInput;
+      note: Prisma.InputJsonObject;
+      to?: OrderStatus;
+    }>,
+  ): Promise<OrderPayload> {
+    let event: OrderEvent | null = null;
+    const result = await this.tenant(ctx, async (tx) => {
+      const access = await resolveAccess(tx, ctx);
+      if (!access.enabled) throw notFound();
+      await tx.$executeRaw`SELECT 1 FROM restaurant_orders WHERE id = ${id}::uuid FOR UPDATE`;
+      const row = await tx.restaurantOrder.findFirst({
+        where: {
+          id,
+          type: 'delivery',
+          ...(access.owner ? {} : { branchId: { in: [...access.branchIds] } }),
+        },
+        select: {
+          id: true,
+          branchId: true,
+          number: true,
+          type: true,
+          status: true,
+          waiterId: true,
+          riderId: true,
+          outAt: true,
+        },
+      });
+      if (!row) throw notFound();
+      const { data, note, to } = await step(tx, access, row);
+      await tx.restaurantOrder.update({ where: { id }, data });
+      if (to && to !== row.status) {
+        await tx.restaurantOrderEvent.create({
+          data: {
+            id: generateId(),
+            companyId: ctx.companyId,
+            orderId: id,
+            fromStatus: row.status,
+            toStatus: to,
+            actorId: ctx.userId,
+          },
+        });
+      }
+      await this.audit.record(tx, {
+        companyId: ctx.companyId,
+        userId: ctx.userId,
+        action: 'RESTAURANT_DELIVERY_CHANGED',
+        entityType: 'restaurant_order',
+        entityId: id,
+        oldValues: { status: row.status, rider_id: row.riderId },
+        newValues: { number: row.number, ...note },
+        ipAddress: origin.ipAddress,
+        userAgent: origin.userAgent,
+      });
+      event = this.event(to ? 'status' : 'updated', ctx.companyId, {
+        ...row,
+        status: to ?? row.status,
+      });
+      return this.load(tx, ctx, access, id);
+    });
+    if (event) await this.events.publish(event);
+    return result;
+  }
+
+  /** Give a delivery order to a rider (while it cooks or once it is ready). */
+  assignRider(
+    ctx: AuthContext,
+    id: string,
+    riderId: string,
+    origin: RequestOrigin,
+  ): Promise<OrderPayload> {
+    return this.delivery(ctx, id, origin, async (tx, access, row) => {
+      requireAction(access, 'delivery.manage');
+      if (!['new', 'preparing', 'ready'].includes(row.status) || row.outAt)
+        throw invalidTransition();
+      const rider = await tx.restaurantStaff.findFirst({
+        where: {
+          employeeId: riderId,
+          role: 'delivery',
+          active: true,
+          OR: [
+            { branchId: row.branchId },
+            { employee: { branchCovers: { some: { branchId: row.branchId } } } },
+          ],
+        },
+        select: { employeeId: true },
+      });
+      if (!rider) throw fieldError({ rider_id: ['invalid'] });
+      return { data: { rider: { connect: { id: riderId } } }, note: { rider_id: riderId } };
+    });
+  }
+
+  /** The assigned rider, or someone who runs the delivery screen. */
+  private riderOrManager(access: RestaurantAccess, ctx: AuthContext, riderId: string | null): void {
+    if (can(access, 'delivery.manage')) return;
+    if (can(access, 'delivery.ride') && riderId !== null && riderId === ctx.callerEmployeeId)
+      return;
+    throw new AppException(ERROR_CODES.FORBIDDEN, 403);
+  }
+
+  /** Ready, with a rider: it leaves the restaurant. */
+  sendOut(ctx: AuthContext, id: string, origin: RequestOrigin): Promise<OrderPayload> {
+    return this.delivery(ctx, id, origin, async (_tx, access, row) => {
+      this.riderOrManager(access, ctx, row.riderId);
+      if (row.status !== 'ready' || row.outAt) throw invalidTransition();
+      if (!row.riderId) throw fieldError({ rider_id: ['required'] });
+      return { data: { outAt: new Date() }, note: { out: true } };
+    });
+  }
+
+  /** Not delivered (nobody home): back to the restaurant, still ready. */
+  bringBack(ctx: AuthContext, id: string, origin: RequestOrigin): Promise<OrderPayload> {
+    return this.delivery(ctx, id, origin, async (_tx, access, row) => {
+      this.riderOrManager(access, ctx, row.riderId);
+      if (row.status !== 'ready' || !row.outAt) throw invalidTransition();
+      return { data: { outAt: null }, note: { back: true } };
+    });
+  }
+
+  /** Delivered at the door, paid cash or card; the money is handed in at a till later. */
+  deliveredAtDoor(
+    ctx: AuthContext,
+    id: string,
+    paidBy: 'cash' | 'card',
+    origin: RequestOrigin,
+  ): Promise<OrderPayload> {
+    return this.delivery(ctx, id, origin, async (tx, access, row) => {
+      this.riderOrManager(access, ctx, row.riderId);
+      if (row.status !== 'ready' || !row.outAt) throw invalidTransition();
+      if (paidBy === 'card') {
+        const card = await tx.restaurantPaymentMethod.findFirst({
+          where: { kind: 'card', active: true, onAccount: false },
+          select: { id: true },
+        });
+        if (!card) throw fieldError({ paid_by: ['not_allowed'] });
+      }
+      const now = new Date();
+      return {
+        data: { status: 'delivered', fulfilledAt: now, paidBy, updatedAt: now },
+        note: { status: 'delivered', paid_by: paidBy },
+        to: 'delivered',
+      };
+    });
+  }
+
   private async lock(
     tx: TenantClient,
     access: RestaurantAccess,

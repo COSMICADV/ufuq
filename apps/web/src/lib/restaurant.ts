@@ -45,7 +45,9 @@ export type RestaurantAction =
   | 'shifts.use'
   | 'stock.waste'
   | 'stock.batch'
-  | 'stock.count';
+  | 'stock.count'
+  | 'delivery.manage'
+  | 'delivery.ride';
 
 export interface BranchRef {
   readonly id: string;
@@ -268,7 +270,14 @@ export interface Order {
   }[];
 }
 
-export type OrderView = 'active' | 'kitchen' | 'waiter' | 'pickup' | 'history';
+export type OrderView =
+  | 'active'
+  | 'kitchen'
+  | 'waiter'
+  | 'pickup'
+  | 'history'
+  | 'delivery'
+  | 'rides';
 
 export interface OrderEvent {
   readonly kind: 'created' | 'status' | 'updated';

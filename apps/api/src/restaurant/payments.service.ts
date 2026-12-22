@@ -17,7 +17,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { generateId, Prisma } from '@ufuq/db';
 import type { PrismaClient, TenantClient } from '@ufuq/db';
-import type { Decimal } from '@ufuq/money';
+import { Decimal } from '@ufuq/money';
 
 import { AuditDispatcher } from '../auth/audit-dispatcher.js';
 import type { AuthContext } from '../auth/auth-context.js';
@@ -58,6 +58,7 @@ import type {
   PaymentMethodDto,
   ReasonDto,
   RefundDto,
+  RiderSettleDto,
   UpdatePaymentMethodDto,
   UpdateReasonDto,
 } from './restaurant.dto.js';
@@ -794,4 +795,252 @@ export class RestaurantPaymentsService extends TenantScopedService {
       userAgent: origin.userAgent,
     });
   }
+
+  // -------------------------------------------------------------------------
+  // Delivery: a rider hands in the cash at a till
+  // -------------------------------------------------------------------------
+
+  /** The delivered orders a rider still holds the money for, at the caller's till's branch. */
+  private async riderRun(
+    tx: TenantClient,
+    ctx: AuthContext,
+    riderId: string,
+  ): Promise<{
+    shiftId: string;
+    branchId: string;
+    rider: { id: string; name: string };
+    orders: {
+      id: string;
+      number: number;
+      due: Decimal;
+      paidBy: 'cash' | 'card';
+      rows: MoneyRow[];
+      total: Decimal;
+    }[];
+  }> {
+    const shift = await tx.restaurantShift.findFirst({
+      where: { userId: ctx.userId, closedAt: null },
+      select: { id: true, branchId: true },
+    });
+    if (!shift) throw shiftRequired();
+    const rider = await tx.employee.findFirst({
+      where: { id: riderId },
+      select: { id: true, firstName: true, lastName: true },
+    });
+    if (!rider) throw notFound();
+    const rows = await tx.restaurantOrder.findMany({
+      where: {
+        branchId: shift.branchId,
+        riderId,
+        type: 'delivery',
+        status: 'delivered',
+        paidAt: null,
+      },
+      orderBy: { fulfilledAt: 'asc' },
+      select: {
+        id: true,
+        number: true,
+        total: true,
+        paidBy: true,
+        payments: { select: { methodId: true, methodKind: true, amount: true } },
+      },
+    });
+    return {
+      shiftId: shift.id,
+      branchId: shift.branchId,
+      rider: { id: rider.id, name: `${rider.firstName} ${rider.lastName}`.trim() },
+      orders: rows.map((r) => {
+        const paid = r.payments.map((p) => ({
+          methodId: p.methodId,
+          kind: p.methodKind,
+          amount: money(p.amount),
+        }));
+        return {
+          id: r.id,
+          number: r.number,
+          total: money(r.total),
+          due: summarize(money(r.total), paid).due,
+          paidBy: r.paidBy === 'card' ? 'card' : 'cash',
+          rows: paid,
+        };
+      }),
+    };
+  }
+
+  riderPreview(ctx: AuthContext, riderId: string): Promise<RiderCashPayload> {
+    return this.tenant(ctx, async (tx) => {
+      const access = await resolveAccess(tx, ctx);
+      requireAction(access, 'payments.take');
+      return riderCashPayload(await this.riderRun(tx, ctx, riderId));
+    });
+  }
+
+  /**
+   * Each delivered order is paid into the caller's till, by the way the
+   * rider was paid at the door; the cash counted against what was expected
+   * is kept, and a difference needs a note.
+   */
+  async settleRider(
+    ctx: AuthContext,
+    dto: RiderSettleDto,
+    origin: RequestOrigin,
+  ): Promise<RiderCashPayload & { id: string; counted_cash: string; difference: string }> {
+    const run = async (): Promise<
+      RiderCashPayload & { id: string; counted_cash: string; difference: string }
+    > =>
+      this.tenant(ctx, async (tx) => {
+        const access = await resolveAccess(tx, ctx);
+        requireAction(access, 'payments.take');
+        const seen = await tx.storeRiderSettlement.findFirst({
+          where: { clientKey: dto.client_key },
+        });
+        if (seen) {
+          const rider = await tx.employee.findUniqueOrThrow({
+            where: { id: seen.riderId },
+            select: { id: true, firstName: true, lastName: true },
+          });
+          const orders = await tx.restaurantOrder.findMany({
+            where: { settlementId: seen.id },
+            select: { id: true, number: true, total: true, paidBy: true },
+          });
+          return {
+            id: seen.id,
+            rider: { id: rider.id, name: `${rider.firstName} ${rider.lastName}`.trim() },
+            orders: orders.map((o) => ({
+              id: o.id,
+              number: o.number,
+              due: money(o.total).toString(),
+              paid_by: o.paidBy === 'card' ? 'card' : 'cash',
+            })),
+            expected_cash: money(seen.expectedCash).toString(),
+            card_total: money(seen.cardTotal).toString(),
+            counted_cash: money(seen.countedCash).toString(),
+            difference: money(seen.countedCash).subtract(money(seen.expectedCash)).toString(),
+          };
+        }
+        const shiftRow = await tx.restaurantShift.findFirst({
+          where: { userId: ctx.userId, closedAt: null },
+          select: { branchId: true },
+        });
+        if (shiftRow)
+          await tx.$executeRaw`SELECT 1 FROM restaurant_orders WHERE branch_id = ${shiftRow.branchId}::uuid AND rider_id = ${dto.rider_id}::uuid AND status = 'delivered' AND paid_at IS NULL FOR UPDATE`;
+        const runNow = await this.riderRun(tx, ctx, dto.rider_id);
+        if (runNow.orders.length === 0) throw fieldError({ rider_id: ['empty'] });
+        const preview = riderCashPayload(runNow);
+        const counted = money(dto.counted_cash);
+        const difference = counted.subtract(money(preview.expected_cash));
+        if (!difference.isZero() && !dto.note?.trim()) throw fieldError({ note: ['required'] });
+        const methods = await tx.restaurantPaymentMethod.findMany({
+          where: { active: true, onAccount: false, kind: { in: ['cash', 'card'] } },
+          orderBy: { sortOrder: 'asc' },
+          select: { id: true, kind: true },
+        });
+        const settlementId = generateId();
+        await tx.storeRiderSettlement.create({
+          data: {
+            id: settlementId,
+            companyId: ctx.companyId,
+            branchId: runNow.branchId,
+            riderId: dto.rider_id,
+            shiftId: runNow.shiftId,
+            orders: runNow.orders.length,
+            expectedCash: preview.expected_cash,
+            countedCash: counted.toString(),
+            cardTotal: preview.card_total,
+            note: dto.note?.trim() || null,
+            clientKey: dto.client_key,
+            createdBy: ctx.userId,
+          },
+        });
+        const now = new Date();
+        for (const [index, order] of runNow.orders.entries()) {
+          const method = methods.find((m) => m.kind === order.paidBy);
+          if (!method) throw fieldError({ rider_id: ['not_allowed'] });
+          if (order.due.isPositive()) {
+            await tx.restaurantOrderPayment.create({
+              data: {
+                id: generateId(),
+                companyId: ctx.companyId,
+                orderId: order.id,
+                shiftId: runNow.shiftId,
+                methodId: method.id,
+                methodKind: method.kind,
+                type: 'payment',
+                amount: order.due.toString(),
+                tip: '0',
+                clientKey: `${dto.client_key.slice(0, 56)}:r${String(index)}`,
+                createdBy: ctx.userId,
+              },
+            });
+          }
+          await tx.restaurantOrder.update({
+            where: { id: order.id },
+            data: { paidAt: now, settlementId },
+          });
+          await earnFor(tx, ctx, order.id);
+        }
+        await this.audit.record(tx, {
+          companyId: ctx.companyId,
+          userId: ctx.userId,
+          action: 'ONLINE_RIDER_SETTLED',
+          entityType: 'store_rider_settlement',
+          entityId: settlementId,
+          newValues: {
+            rider_id: dto.rider_id,
+            orders: runNow.orders.length,
+            expected_cash: preview.expected_cash,
+            counted_cash: counted.toString(),
+            difference: difference.toString(),
+          },
+          ipAddress: origin.ipAddress,
+          userAgent: origin.userAgent,
+        });
+        return {
+          ...preview,
+          id: settlementId,
+          counted_cash: counted.toString(),
+          difference: difference.toString(),
+        };
+      });
+    try {
+      return await run();
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      return run();
+    }
+  }
+}
+
+export interface RiderCashPayload {
+  readonly rider: { readonly id: string; readonly name: string };
+  readonly orders: readonly {
+    readonly id: string;
+    readonly number: number;
+    readonly due: string;
+    readonly paid_by: 'cash' | 'card';
+  }[];
+  readonly expected_cash: string;
+  readonly card_total: string;
+}
+
+function riderCashPayload(run: {
+  rider: { id: string; name: string };
+  orders: readonly { id: string; number: number; due: Decimal; paidBy: 'cash' | 'card' }[];
+}): RiderCashPayload {
+  const sum = (kind: 'cash' | 'card'): string =>
+    Decimal.sum(
+      run.orders.filter((o) => o.paidBy === kind).map((o) => o.due),
+      2,
+    ).toString();
+  return {
+    rider: run.rider,
+    orders: run.orders.map((o) => ({
+      id: o.id,
+      number: o.number,
+      due: o.due.toString(),
+      paid_by: o.paidBy,
+    })),
+    expected_cash: sum('cash'),
+    card_total: sum('card'),
+  };
 }

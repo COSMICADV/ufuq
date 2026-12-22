@@ -109,6 +109,9 @@ export const ACTIONS = [
   'stock.waste',
   'stock.batch',
   'stock.count',
+  // Delivery: give ready orders to riders and take their cash; the rider's own run.
+  'delivery.manage',
+  'delivery.ride',
 ] as const;
 export type RestaurantAction = (typeof ACTIONS)[number];
 
@@ -128,13 +131,14 @@ export const ROLE_ACTIONS: Readonly<Record<RestaurantRoleKey, readonly Restauran
     'payments.refund',
     'shifts.use',
     'stock.waste',
+    'delivery.manage',
   ],
   waiter: ['waiter.view', 'serve', 'tables.view'],
   kitchen: ['kitchen.view', 'kitchen.update', 'stock.waste', 'stock.batch'],
   // The cafe's bar: drink tickets, waste and batch prep (cold brew, syrups).
   barista: ['kitchen.view', 'kitchen.update', 'stock.waste', 'stock.batch'],
-  // Phase R2 adds the delivery dashboard; until then a delivery employee only signs in.
-  delivery: [],
+  // The rider: their own run on the delivery screen.
+  delivery: ['delivery.ride'],
   // Supermarket roles: they hold no restaurant action (see the supermarket module).
   supervisor: [],
   branch_manager: [],

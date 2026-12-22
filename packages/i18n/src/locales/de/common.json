@@ -3762,7 +3762,9 @@
       "team": "Restaurant-Team",
       "stock": "Bar-Bestand",
       "cafe": "Café-Einstellungen",
-      "customers": "Kunden"
+      "customers": "Kunden",
+      "delivery": "Lieferung",
+      "rides": "Meine Lieferungen"
     },
     "live": {
       "live": "Live",
@@ -3788,7 +3790,7 @@
       "cashier": "Nimmt Bestellungen an der Kasse an, übergibt Abhol- und Lieferbestellungen und kann offene Bestellungen stornieren.",
       "waiter": "Wird sofort benachrichtigt, wenn eine Bestellung im Haus fertig ist, sieht Tisch und Speisen und markiert sie als serviert.",
       "kitchen": "Sieht jede neue Bestellung sofort auf dem Küchenbildschirm, ohne Preise, und markiert sie als in Zubereitung und fertig.",
-      "delivery": "Liefermitarbeiter des Restaurants. Das Liefer-Dashboard kommt in der nächsten Phase.",
+      "delivery": "Liefert Bestellungen aus und gibt das Bargeld an der Kasse ab.",
       "barista": "Sieht Getränkebons am Bar-Bildschirm, markiert sie als fertig und erfasst Verluste und Vorbereitung."
     },
     "type": {
@@ -3839,15 +3841,16 @@
       "now": "Gerade jetzt",
       "screens": "Bildschirme",
       "you_are": "Sie arbeiten als {role} in {branch}.",
-      "delivery_soon": "Ihr Liefer-Dashboard kommt mit dem nächsten Update.",
       "screen_help": {
         "pos": "Bestellungen mit der Bildkarte aufnehmen",
         "kitchen": "Live-Bons: neu, in Zubereitung, fertig",
         "waiter": "Bestellungen im Haus, bereit zum Servieren",
         "pickup": "Abhol- und Lieferbestellungen zur Übergabe",
         "orders": "Offene Bestellungen und heutiger Verlauf",
-        "stock": "Verluste, Vorbereitung und Inventur"
-      }
+        "stock": "Verluste, Vorbereitung und Inventur",
+        "delivery": "Fahrer, Fahrten und Bestellseite"
+      },
+      "delivery_rides": "Ihre Lieferungen öffnen."
     },
     "branches": {
       "title": "Filialen",
@@ -4480,6 +4483,78 @@
       "note": "Warum",
       "adjust_save": "Karte korrigieren",
       "adjust_invalid": "Die Karte kann nicht unter null fallen."
+    },
+    "delivery": {
+      "title": "Lieferung",
+      "help": "Lieferungen von der Bestellseite und der Kasse: einem Fahrer geben, die Fahrt verfolgen und das Bargeld der Fahrer an der Kasse annehmen.",
+      "tab_board": "Bestellungen",
+      "tab_page": "Bestellseite",
+      "column": {
+        "kitchen": "In der Küche",
+        "waiting": "Bereit zur Abfahrt",
+        "road": "Unterwegs",
+        "cash": "Bargeld abzugeben"
+      },
+      "none": "Nichts hier.",
+      "empty_title": "Gerade keine Lieferungen",
+      "empty_help": "Lieferungen erscheinen hier, sobald sie aufgegeben werden.",
+      "no_riders": "Noch kein Fahrer in dieser Filiale: Geben Sie jemandem im Team die Rolle Lieferung.",
+      "online": "Online",
+      "pay_on_cash": "zahlt bar",
+      "pay_on_card": "zahlt mit Karte",
+      "paid_cash": "bar",
+      "paid_card": "Karte",
+      "rider": "Fahrer",
+      "choose_rider": "Fahrer wählen",
+      "rider_busy": "{name} · {count} unterwegs",
+      "send_out": "Losschicken",
+      "out_for": "{name} · seit {count} Min. unterwegs",
+      "delivered_cash": "Geliefert · bar",
+      "delivered_card": "Geliefert · Karte",
+      "back": "Nicht geliefert — zurück",
+      "no_cash": "Kein Fahrer schuldet Geld.",
+      "hand_in": "Bargeld annehmen",
+      "hand_in_title": "Bargeld von {name}",
+      "hand_in_confirm": "In meine Kasse",
+      "expected_cash": "Erwartetes Bargeld",
+      "card_total": "Per Karte bezahlt",
+      "counted": "Gezähltes Bargeld",
+      "short_by": "Es fehlen {amount}",
+      "over_by": "{amount} zu viel",
+      "note": "Hinweis",
+      "note_needed": "Geben Sie an, warum der Betrag abweicht.",
+      "nothing_left": "Nichts mehr abzugeben.",
+      "open_shift_first": "Öffnen Sie zuerst Ihre Kassenschicht: Das Bargeld kommt in Ihre Lade.",
+      "bad_amount": "Geben Sie einen Betrag wie 120.50 ein.",
+      "changed": "sie hat sich inzwischen geändert; die Anzeige ist aktuell.",
+      "not_yours": "diese Bestellung hat ein anderer Fahrer.",
+      "failed": "konnte nicht gespeichert werden. Erneut versuchen.",
+      "loading": "Wird geladen…",
+      "page_help": "Jede Filiale hat ihren Link. Kunden bestellen aus dem Menü, zur Lieferung oder Abholung, und zahlen an der Tür oder Kasse.",
+      "page_on": "Bestellungen über die Seite annehmen",
+      "take_delivery": "Lieferung",
+      "take_pickup": "Abholung",
+      "one_mode": "Schalten Sie Lieferung, Abholung oder beides ein.",
+      "fee": "Liefergebühr",
+      "min_order": "Mindestbestellung",
+      "page_note": "Hinweis auf der Seite",
+      "page_note_hint": "Liefergebiete, Zeiten…",
+      "copy": "Link kopieren",
+      "copied": "Kopiert",
+      "open_page": "Seite öffnen",
+      "save": "Speichern",
+      "saved": "Gespeichert."
+    },
+    "rides": {
+      "title": "Meine Lieferungen",
+      "help": "Ihnen zugeteilte Bestellungen: losfahren, liefern und das Bargeld an der Kasse abgeben.",
+      "empty_title": "Nichts zu liefern",
+      "empty_help": "Bestellungen erscheinen hier, wenn das Restaurant sie Ihnen gibt.",
+      "cooking": "Noch in der Küche.",
+      "take_out": "Losfahren",
+      "out_since": "Seit {count} Min. unterwegs",
+      "cash_title": "Bargeld bei Ihnen",
+      "cash_help": "{count} gelieferte Bestellungen · geben Sie {amount} bar an der Kasse ab."
     }
   },
   "restaurants": {
@@ -5551,7 +5626,8 @@
       "reception": "Empfang",
       "finance": "Finanzen",
       "administration": "Verwaltung",
-      "barista": "Barista"
+      "barista": "Barista",
+      "picker": "Kommissionierer"
     },
     "one_login": "Ein Login öffnet das ganze Labor: {email}",
     "added": "Neue Unternehmen in Ihrem Labor: {count}"
@@ -5610,5 +5686,41 @@
     "pay_on_delivery_card": "Bezahlen Sie den Fahrer mit Karte.",
     "order_again": "Erneut bestellen",
     "track_missing": "Diese Bestellung wurde auf dieser Seite nicht gefunden."
+  },
+  "menu_shop": {
+    "terms_delivery": "Lieferung {fee} · Mindestbestellung {min}",
+    "terms_pickup": "Abholung in der Filiale",
+    "mode_legend": "Wie möchten Sie es?",
+    "mode_delivery": "Lieferung",
+    "mode_pickup": "Abholung",
+    "mode_closed": "Diese Filiale nimmt diese Art von Bestellung gerade nicht an.",
+    "categories": "Menübereiche",
+    "all": "Alle",
+    "from": "ab {price}",
+    "choose": "Auswählen",
+    "choose_more": "Im Auftrag: {count} · hinzufügen",
+    "size": "Größe",
+    "extras": "Extras",
+    "rule_one": "eins wählen",
+    "rule_up_to": "bis zu {max}",
+    "rule_range": "{min} bis {max} wählen",
+    "item_note": "Noch etwas? (optional)",
+    "add_to_order": "Hinzufügen · {price}",
+    "back_to_menu": "← Zurück zum Menü",
+    "subtotal": "Speisen",
+    "tax": "MwSt.",
+    "tax_inside": "Enthaltene MwSt.",
+    "note_hint": "Etage, Orientierungspunkt, ohne Zwiebeln…",
+    "final_note": "Die Preise werden bei der Bestellung erneut geprüft.",
+    "pay_delivery_cash": "Bar beim Fahrer",
+    "pay_delivery_card": "Karte beim Fahrer",
+    "pay_pickup_cash": "Bar an der Kasse",
+    "pay_pickup_card": "Karte an der Kasse",
+    "step_received": "Eingegangen",
+    "step_preparing": "In Zubereitung",
+    "step_ready": "Abholbereit",
+    "step_on_the_way": "Unterwegs",
+    "step_done_delivery": "Geliefert",
+    "step_done_pickup": "Abgeholt"
   }
 }

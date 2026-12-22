@@ -144,6 +144,11 @@ function Home({
     { href: `${base}/pickup`, key: 'pickup', show: canDo(me, 'pickup') || canDo(me, 'deliver') },
     { href: `${base}/orders`, key: 'orders', show: canDo(me, 'orders.view') },
     {
+      href: `${base}/restaurant-delivery`,
+      key: 'delivery',
+      show: me.owner || canDo(me, 'delivery.manage'),
+    },
+    {
       href: `${base}/bar-stock`,
       key: 'stock',
       show: canDo(me, 'stock.waste') || canDo(me, 'stock.batch') || canDo(me, 'stock.count'),
@@ -207,7 +212,12 @@ function Home({
                 branch: me.branch?.name ?? '',
               })
             : null}
-          {me.role === 'delivery' ? ` ${t('restaurant.home.delivery_soon')}` : null}
+          {me.role === 'delivery' ? (
+            <>
+              {' '}
+              <Link href={`${base}/rides`}>{t('restaurant.home.delivery_rides')}</Link>
+            </>
+          ) : null}
         </p>
       )}
 

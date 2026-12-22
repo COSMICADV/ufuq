@@ -197,3 +197,42 @@
   color: #fff;
   font-weight: 600;
 }
+
+/* Restaurants and cafes: the menu's categories, and the item chooser. */
+.shop__tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-block-end: 4px;
+}
+.shop__tabs button {
+  flex: none;
+  padding: 6px 14px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.shop__tabs button.is-on {
+  border-color: var(--os-accent);
+  background: var(--os-accent);
+  color: var(--bg-surface);
+}
+.shop__mode {
+  margin: 0;
+}
+.menu-chooser {
+  display: grid;
+  gap: 14px;
+}
+.menu-chooser .is-short legend {
+  color: var(--danger-text);
+}
+.menu-chooser__qty {
+  justify-self: center;
+  inline-size: 160px;
+}
+.shop__summary small {
+  color: var(--text-secondary);
+}

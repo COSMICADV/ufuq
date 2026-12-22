@@ -11,7 +11,9 @@ import { LoyaltyService } from './loyalty.service.js';
 import { RestaurantMenuService, MAX_MENU_IMAGE_BYTES } from './menu.service.js';
 import { RestaurantOrdersService } from './orders.service.js';
 import { RestaurantPaymentsService } from './payments.service.js';
-import { RestaurantController } from './restaurant.controller.js';
+import { RestaurantOnlineService } from './online.service.js';
+import { RestaurantController, RestaurantOnlinePublicController } from './restaurant.controller.js';
+import { SystemActorService } from '../attendance/system-actor.service.js';
 import { RestaurantEvents } from './restaurant-events.js';
 import { RestaurantSetupService } from './setup.service.js';
 
@@ -29,7 +31,12 @@ import { RestaurantSetupService } from './setup.service.js';
       limits: { fileSize: MAX_MENU_IMAGE_BYTES + 1, files: 1, fields: 2, parts: 3, fieldSize: 64 },
     }),
   ],
-  controllers: [RestaurantController, CafeController, LoyaltyController],
+  controllers: [
+    RestaurantController,
+    RestaurantOnlinePublicController,
+    CafeController,
+    LoyaltyController,
+  ],
   providers: [
     RestaurantSetupService,
     RestaurantMenuService,
@@ -38,6 +45,8 @@ import { RestaurantSetupService } from './setup.service.js';
     RestaurantPaymentsService,
     CafeService,
     LoyaltyService,
+    RestaurantOnlineService,
+    SystemActorService,
   ],
 })
 export class RestaurantModule {}

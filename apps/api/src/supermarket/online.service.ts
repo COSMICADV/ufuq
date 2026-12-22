@@ -34,6 +34,7 @@ import {
   TenantScopedService,
 } from '../company-structure/tenant-scoped.service.js';
 import type { PaymentKind } from '../restaurant/payment-rules.js';
+import { isStoreActivity } from '../restaurant/restaurant-rules.js';
 
 import { normalizePhone } from './customer-rules.js';
 import {
@@ -427,7 +428,15 @@ export class OnlineService extends TenantScopedService {
   ): Promise<T> {
     const found = await withPlatformContext(this.prisma, (tx) => lookupOnlineShop(tx, slug));
     if (!found) throw notFound();
-    return this.audit.withTenant(found.companyId, (tx) => fn(tx, found));
+    return this.audit.withTenant(found.companyId, async (tx) => {
+      // A restaurant's page shows its menu (restaurant/online.service.ts), not shelves.
+      const company = await tx.company.findUniqueOrThrow({
+        where: { id: found.companyId },
+        select: { businessActivity: true },
+      });
+      if (!isStoreActivity(company.businessActivity)) throw notFound();
+      return fn(tx, found);
+    });
   }
 
   /** The branch's products that are in stock, at its prices now. */

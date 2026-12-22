@@ -3762,7 +3762,9 @@
       "team": "Équipe du restaurant",
       "stock": "Stock du bar",
       "cafe": "Réglages du café",
-      "customers": "Clients"
+      "customers": "Clients",
+      "delivery": "Livraison",
+      "rides": "Mes livraisons"
     },
     "live": {
       "live": "En direct",
@@ -3788,7 +3790,7 @@
       "cashier": "Prend les commandes à la caisse, remet les commandes à emporter et en livraison, et peut annuler les commandes non terminées.",
       "waiter": "Est averti dès qu'une commande sur place est prête, voit la table et les plats, et la marque servie.",
       "kitchen": "Voit chaque nouvelle commande immédiatement sur l'écran cuisine, sans prix, et la marque en préparation puis prête.",
-      "delivery": "Livreur du restaurant. Son tableau de livraison arrive dans la prochaine phase.",
+      "delivery": "Livre les commandes et remet les espèces à la caisse.",
       "barista": "Voit les tickets de boissons au bar, les marque préparés et note les pertes et préparations."
     },
     "type": {
@@ -3839,15 +3841,16 @@
       "now": "En ce moment",
       "screens": "Écrans",
       "you_are": "Vous travaillez comme {role} à {branch}.",
-      "delivery_soon": "Votre tableau de livraison arrive dans la prochaine mise à jour.",
       "screen_help": {
         "pos": "Prendre les commandes avec le menu illustré",
         "kitchen": "Bons en direct : nouvelle, en préparation, prête",
         "waiter": "Commandes sur place prêtes à servir",
         "pickup": "Commandes à emporter et en livraison prêtes à remettre",
         "orders": "Commandes ouvertes et historique du jour",
-        "stock": "Pertes, préparations et inventaires"
-      }
+        "stock": "Pertes, préparations et inventaires",
+        "delivery": "Livreurs, route et page de commande"
+      },
+      "delivery_rides": "Ouvrir vos livraisons."
     },
     "branches": {
       "title": "Succursales",
@@ -4480,6 +4483,78 @@
       "note": "Pourquoi",
       "adjust_save": "Corriger la carte",
       "adjust_invalid": "La carte ne peut pas passer sous zéro."
+    },
+    "delivery": {
+      "title": "Livraison",
+      "help": "Les livraisons de la page de commande et de la caisse : confiez chacune à un livreur, suivez la route et encaissez les espèces des livreurs.",
+      "tab_board": "Commandes",
+      "tab_page": "Page de commande",
+      "column": {
+        "kitchen": "En cuisine",
+        "waiting": "Prêtes à partir",
+        "road": "En route",
+        "cash": "Espèces à remettre"
+      },
+      "none": "Rien ici.",
+      "empty_title": "Aucune livraison en cours",
+      "empty_help": "Les livraisons s’affichent ici dès leur création.",
+      "no_riders": "Aucun livreur ici : donnez le rôle Livraison à quelqu’un de l’équipe.",
+      "online": "En ligne",
+      "pay_on_cash": "paie en espèces",
+      "pay_on_card": "paie par carte",
+      "paid_cash": "espèces",
+      "paid_card": "carte",
+      "rider": "Livreur",
+      "choose_rider": "Choisir un livreur",
+      "rider_busy": "{name} · {count} en route",
+      "send_out": "Faire partir",
+      "out_for": "{name} · parti depuis {count} min",
+      "delivered_cash": "Livrée · espèces",
+      "delivered_card": "Livrée · carte",
+      "back": "Non livrée — retour",
+      "no_cash": "Aucun livreur ne doit d’argent.",
+      "hand_in": "Encaisser",
+      "hand_in_title": "Espèces de {name}",
+      "hand_in_confirm": "Mettre dans ma caisse",
+      "expected_cash": "Espèces attendues",
+      "card_total": "Payé par carte",
+      "counted": "Espèces comptées",
+      "short_by": "Il manque {amount}",
+      "over_by": "Excédent de {amount}",
+      "note": "Note",
+      "note_needed": "Indiquez pourquoi le montant diffère.",
+      "nothing_left": "Plus rien à remettre.",
+      "open_shift_first": "Ouvrez d’abord votre service de caisse : les espèces vont dans votre tiroir.",
+      "bad_amount": "Saisissez un montant comme 120.50.",
+      "changed": "elle a changé entre-temps ; l’écran est à jour.",
+      "not_yours": "cette commande est confiée à un autre livreur.",
+      "failed": "enregistrement impossible. Réessayez.",
+      "loading": "Chargement…",
+      "page_help": "Chaque adresse a son lien. Les clients commandent sur le menu, en livraison ou à emporter, et paient à la porte ou au comptoir.",
+      "page_on": "Prendre des commandes sur la page",
+      "take_delivery": "Livraison",
+      "take_pickup": "À emporter",
+      "one_mode": "Activez la livraison, le retrait ou les deux.",
+      "fee": "Frais de livraison",
+      "min_order": "Commande minimum",
+      "page_note": "Note sur la page",
+      "page_note_hint": "Zones livrées, horaires…",
+      "copy": "Copier le lien",
+      "copied": "Copié",
+      "open_page": "Ouvrir la page",
+      "save": "Enregistrer",
+      "saved": "Enregistré."
+    },
+    "rides": {
+      "title": "Mes livraisons",
+      "help": "Les commandes qui vous sont confiées : partez, livrez, puis remettez les espèces à la caisse.",
+      "empty_title": "Rien à livrer",
+      "empty_help": "Les commandes apparaissent ici quand le restaurant vous les confie.",
+      "cooking": "Encore en cuisine.",
+      "take_out": "Je pars",
+      "out_since": "En route depuis {count} min",
+      "cash_title": "Espèces que vous détenez",
+      "cash_help": "{count} commandes livrées · remettez {amount} en espèces à la caisse."
     }
   },
   "restaurants": {
@@ -5551,7 +5626,8 @@
       "reception": "Accueil",
       "finance": "Finance",
       "administration": "Administration",
-      "barista": "Barista"
+      "barista": "Barista",
+      "picker": "Préparateur"
     },
     "one_login": "Une seule connexion ouvre tout le labo : {email}",
     "added": "Nouvelles activités ajoutées à votre labo : {count}"
@@ -5610,5 +5686,41 @@
     "pay_on_delivery_card": "Payez le livreur par carte.",
     "order_again": "Commander à nouveau",
     "track_missing": "Cette commande est introuvable sur cette page."
+  },
+  "menu_shop": {
+    "terms_delivery": "Livraison {fee} · commande minimum {min}",
+    "terms_pickup": "Retrait en boutique",
+    "mode_legend": "Comment le voulez-vous ?",
+    "mode_delivery": "Livraison",
+    "mode_pickup": "À emporter",
+    "mode_closed": "Cette adresse ne prend pas ce type de commande pour le moment.",
+    "categories": "Rubriques du menu",
+    "all": "Tout",
+    "from": "à partir de {price}",
+    "choose": "Choisir",
+    "choose_more": "Dans la commande : {count} · ajouter",
+    "size": "Taille",
+    "extras": "Suppléments",
+    "rule_one": "un choix",
+    "rule_up_to": "jusqu’à {max}",
+    "rule_range": "de {min} à {max}",
+    "item_note": "Une précision ? (facultatif)",
+    "add_to_order": "Ajouter · {price}",
+    "back_to_menu": "← Retour au menu",
+    "subtotal": "Commande",
+    "tax": "TVA",
+    "tax_inside": "Dont TVA",
+    "note_hint": "Étage, repère, sans oignons…",
+    "final_note": "Les prix sont vérifiés à nouveau à la commande.",
+    "pay_delivery_cash": "Espèces au livreur",
+    "pay_delivery_card": "Carte au livreur",
+    "pay_pickup_cash": "Espèces au comptoir",
+    "pay_pickup_card": "Carte au comptoir",
+    "step_received": "Reçue",
+    "step_preparing": "En préparation",
+    "step_ready": "Prête à retirer",
+    "step_on_the_way": "En route",
+    "step_done_delivery": "Livrée",
+    "step_done_pickup": "Retirée"
   }
 }

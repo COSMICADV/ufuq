@@ -25,6 +25,7 @@ import type { Request, Response } from 'express';
 import { UploadTooLargeFilter } from '../attachments/upload-too-large.filter.js';
 import type { AuthContext } from '../auth/auth-context.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
+import { Public } from '../auth/decorators/public.decorator.js';
 import { single } from '../common/envelope.js';
 import type { SingleResponse } from '../common/envelope.js';
 import { RequestContext } from '../common/request-context.js';
@@ -61,7 +62,19 @@ import {
   ShiftQueryDto,
   UpdatePaymentMethodDto,
   UpdateReasonDto,
+  DoorPaymentDto,
+  MenuOnlineSettingsDto,
+  PlaceMenuOrderDto,
+  RiderDto,
+  RiderQueryDto,
+  RiderSettleDto,
 } from './restaurant.dto.js';
+import { RestaurantOnlineService } from './online.service.js';
+import type {
+  MenuOnlineSettingsPayload,
+  MenuPagePayload,
+  MenuTrackingPayload,
+} from './online.service.js';
 import { RestaurantEvents } from './restaurant-events.js';
 import type { OrderEvent } from './restaurant-events.js';
 import { RestaurantMenuService } from './menu.service.js';
@@ -69,7 +82,12 @@ import type { MenuItemPayload, MenuPayload, RecipePayload, UploadedPart } from '
 import { RestaurantOrdersService } from './orders.service.js';
 import type { OrderPayload } from './orders.service.js';
 import { RestaurantPaymentsService } from './payments.service.js';
-import type { PaymentMethodPayload, ReasonPayload, ShiftPayload } from './payments.service.js';
+import type {
+  PaymentMethodPayload,
+  ReasonPayload,
+  RiderCashPayload,
+  ShiftPayload,
+} from './payments.service.js';
 import { RestaurantSetupService } from './setup.service.js';
 import type {
   BranchPayload,
@@ -99,6 +117,7 @@ export class RestaurantController {
     @Inject(RestaurantOrdersService) private readonly orders: RestaurantOrdersService,
     @Inject(RestaurantEvents) private readonly events: RestaurantEvents,
     @Inject(RestaurantPaymentsService) private readonly payments: RestaurantPaymentsService,
+    @Inject(RestaurantOnlineService) private readonly online: RestaurantOnlineService,
   ) {}
 
   @Get('me')
@@ -250,6 +269,105 @@ export class RestaurantController {
     @RequestLocale() locale: Locale,
   ): Promise<SingleResponse<OrderPayload>> {
     return single(await this.payments.pay(ctx, id, dto, origin), { locale });
+  }
+
+  // --- Delivery: riders and their cash -------------------------------------
+
+  @Get('riders')
+  async riders(
+    @CurrentUser() ctx: AuthContext,
+    @Query() query: BranchQueryDto,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<{ id: string; name: string; out: number }[]>> {
+    return single(await this.orders.riders(ctx, query.branch_id), { locale });
+  }
+
+  @Post('orders/:id/rider')
+  @HttpCode(200)
+  async assignRider(
+    @CurrentUser() ctx: AuthContext,
+    @Param('id', uuid) id: string,
+    @Body() dto: RiderDto,
+    @RequestContext() origin: RequestOrigin,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<OrderPayload>> {
+    return single(await this.orders.assignRider(ctx, id, dto.rider_id, origin), { locale });
+  }
+
+  @Post('orders/:id/out')
+  @HttpCode(200)
+  async sendOut(
+    @CurrentUser() ctx: AuthContext,
+    @Param('id', uuid) id: string,
+    @RequestContext() origin: RequestOrigin,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<OrderPayload>> {
+    return single(await this.orders.sendOut(ctx, id, origin), { locale });
+  }
+
+  @Post('orders/:id/back')
+  @HttpCode(200)
+  async bringBack(
+    @CurrentUser() ctx: AuthContext,
+    @Param('id', uuid) id: string,
+    @RequestContext() origin: RequestOrigin,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<OrderPayload>> {
+    return single(await this.orders.bringBack(ctx, id, origin), { locale });
+  }
+
+  @Post('orders/:id/delivered-at-door')
+  @HttpCode(200)
+  async deliveredAtDoor(
+    @CurrentUser() ctx: AuthContext,
+    @Param('id', uuid) id: string,
+    @Body() dto: DoorPaymentDto,
+    @RequestContext() origin: RequestOrigin,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<OrderPayload>> {
+    return single(await this.orders.deliveredAtDoor(ctx, id, dto.paid_by, origin), { locale });
+  }
+
+  @Get('deliveries/settlement')
+  async riderPreview(
+    @CurrentUser() ctx: AuthContext,
+    @Query() query: RiderQueryDto,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<RiderCashPayload>> {
+    return single(await this.payments.riderPreview(ctx, query.rider_id), { locale });
+  }
+
+  @Post('deliveries/settlements')
+  async settleRider(
+    @CurrentUser() ctx: AuthContext,
+    @Body() dto: RiderSettleDto,
+    @RequestContext() origin: RequestOrigin,
+    @RequestLocale() locale: Locale,
+  ): Promise<
+    SingleResponse<RiderCashPayload & { id: string; counted_cash: string; difference: string }>
+  > {
+    return single(await this.payments.settleRider(ctx, dto, origin), { locale });
+  }
+
+  // --- The online order page (owner settings) ------------------------------
+
+  @Get('online/settings')
+  async onlineSettings(
+    @CurrentUser() ctx: AuthContext,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<MenuOnlineSettingsPayload[]>> {
+    return single(await this.online.settings(ctx), { locale });
+  }
+
+  @Put('online/settings/:branchId')
+  async saveOnlineSettings(
+    @CurrentUser() ctx: AuthContext,
+    @Param('branchId', uuid) branchId: string,
+    @Body() dto: MenuOnlineSettingsDto,
+    @RequestContext() origin: RequestOrigin,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<MenuOnlineSettingsPayload[]>> {
+    return single(await this.online.saveSettings(ctx, branchId, dto, origin), { locale });
   }
 
   @Post('orders/:id/refunds')
@@ -571,5 +689,39 @@ export class RestaurantController {
     };
     request.on('close', close);
     response.on('close', close);
+  }
+}
+
+/** A restaurant's or cafe's public order page: whoever has the branch's link (no session). */
+@Public()
+@Controller('public/menu')
+export class RestaurantOnlinePublicController {
+  constructor(@Inject(RestaurantOnlineService) private readonly service: RestaurantOnlineService) {}
+
+  @Get(':slug')
+  async menu(
+    @Param('slug') slug: string,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<MenuPagePayload>> {
+    return single(await this.service.menu(slug), { locale });
+  }
+
+  @Post(':slug/orders')
+  async place(
+    @Param('slug') slug: string,
+    @Body() dto: PlaceMenuOrderDto,
+    @RequestContext() origin: RequestOrigin,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<MenuTrackingPayload>> {
+    return single(await this.service.place(slug, dto, origin), { locale });
+  }
+
+  @Get(':slug/orders/:id')
+  async track(
+    @Param('slug') slug: string,
+    @Param('id', uuid) id: string,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<MenuTrackingPayload>> {
+    return single(await this.service.track(slug, id), { locale });
   }
 }
