@@ -5,7 +5,7 @@ import type { Locale, Translator } from '@ufuq/i18n';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
-import { fetchMany } from '../../lib/api-client';
+import { ApiError, fetchMany } from '../../lib/api-client';
 import { saveFreshSettings } from '../../lib/fresh';
 import {
   loadBranches,
@@ -20,6 +20,15 @@ import {
 } from '../../lib/restaurant';
 import type { Branch, PaymentKind, StaffMember, StaffRole } from '../../lib/restaurant';
 import {
+  loadCovers,
+  loadOnlineSettings,
+  saveCovers,
+  saveOnlineSettings,
+  shopLink,
+} from '../../lib/online';
+import type { OnlineSettings } from '../../lib/online';
+import {
+  isMoneyText,
   loadStoreProducts,
   saveStoreProduct,
   sellsFood,
@@ -30,6 +39,7 @@ import type { Warehouse } from '../../lib/warehouse';
 import {
   Badge,
   Button,
+  Choice,
   DataTable,
   EmptyState,
   Field,
@@ -46,7 +56,15 @@ import type { Surface } from './supermarket-parts';
 import { EtaSetup } from './eta-setup';
 import { PinDialog } from './till';
 
-const TABS = ['branches', 'team', 'payments', 'products', 'scales', 'e_receipts'] as const;
+const TABS = [
+  'branches',
+  'team',
+  'payments',
+  'products',
+  'scales',
+  'online',
+  'e_receipts',
+] as const;
 type Tab = (typeof TABS)[number];
 
 /** `/admin/supermarket` — the owner sets the supermarket up: branches, team, payments, barcodes. */
@@ -150,6 +168,7 @@ function Setup({
       {tab === 'payments' ? <Payments t={t} locale={locale} onChange={reloadMe} /> : null}
       {tab === 'products' ? <Products t={t} me={me} locale={locale} /> : null}
       {tab === 'scales' ? <Scales t={t} me={me} locale={locale} onChange={reloadMe} /> : null}
+      {tab === 'online' ? <OnlineSetup t={t} locale={locale} /> : null}
       {tab === 'e_receipts' ? <EtaSetup t={t} me={me} locale={locale} /> : null}
       {pin ? (
         <PinDialog
@@ -409,6 +428,11 @@ function Team({
   const loadPlaces = useCallback((signal: AbortSignal) => loadBranches(locale, signal), [locale]);
   const places = useResource(loadPlaces);
   const [error, setError] = useState<string | null>(null);
+  const [covers, setCovers] = useState<Record<string, string[]>>({});
+  const [covering, setCovering] = useState<StaffMember | null>(null);
+  useEffect(() => {
+    loadCovers(locale).then(setCovers, () => setCovers({}));
+  }, [locale]);
   if (people.state.status === 'loading' || places.state.status === 'loading')
     return <LoadingState t={t} rows={4} />;
   if (people.state.status === 'error')
@@ -466,6 +490,7 @@ function Team({
             t('supermarket.team.person'),
             t('supermarket.team.role'),
             t('supermarket.team.branch'),
+            t('supermarket.team.covers'),
           ]}
           rows={list.map((person) => {
             const role = person.restaurant?.role ?? '';
@@ -488,6 +513,8 @@ function Team({
                   <option value="supervisor">{t('supermarket.role.supervisor')}</option>
                   <option value="branch_manager">{t('supermarket.role.branch_manager')}</option>
                   <option value="buyer">{t('supermarket.role.buyer')}</option>
+                  <option value="picker">{t('supermarket.role.picker')}</option>
+                  <option value="delivery">{t('supermarket.role.delivery')}</option>
                 </Select>
               </Cell>,
               <Cell key="b" label={t('supermarket.team.branch')}>
@@ -504,11 +531,259 @@ function Team({
                   ))}
                 </Select>
               </Cell>,
+              <Cell key="c" label={t('supermarket.team.covers')}>
+                {role && role !== 'buyer' && branches.length > 1 ? (
+                  <Button variant="ghost" size="sm" onClick={() => setCovering(person)}>
+                    {(covers[person.employee_id] ?? []).length
+                      ? branches
+                          .filter((b) => (covers[person.employee_id] ?? []).includes(b.id))
+                          .map((b) => b.name)
+                          .join('، ')
+                      : t('supermarket.team.covers_none')}
+                  </Button>
+                ) : (
+                  <span className="store-muted">—</span>
+                )}
+              </Cell>,
             ];
           })}
         />
       )}
+      {covering ? (
+        <CoversDialog
+          t={t}
+          locale={locale}
+          person={covering}
+          branches={branches.filter((b) => b.id !== covering.restaurant?.branch.id)}
+          chosen={covers[covering.employee_id] ?? []}
+          onSaved={(next) => {
+            setCovers(next);
+            setCovering(null);
+          }}
+          onClose={() => setCovering(null)}
+        />
+      ) : null}
     </section>
+  );
+}
+
+function CoversDialog({
+  t,
+  locale,
+  person,
+  branches,
+  chosen,
+  onSaved,
+  onClose,
+}: {
+  readonly t: Translator;
+  readonly locale: Locale;
+  readonly person: StaffMember;
+  readonly branches: readonly { readonly id: string; readonly name: string }[];
+  readonly chosen: readonly string[];
+  readonly onSaved: (covers: Record<string, string[]>) => void;
+  readonly onClose: () => void;
+}): React.JSX.Element {
+  const [ids, setIds] = useState<ReadonlySet<string>>(new Set(chosen));
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const save = async (): Promise<void> => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      onSaved(await saveCovers(locale, person.employee_id, [...ids]));
+    } catch {
+      setFailed(true);
+    }
+    setBusy(false);
+  };
+  return (
+    <Modal
+      open
+      title={t('supermarket.team.covers_title', { name: person.name })}
+      closeLabel={t('supermarket.close')}
+      onClose={onClose}
+      footer={
+        <Button loading={busy} onClick={() => void save()}>
+          {t('supermarket.team.covers_save')}
+        </Button>
+      }
+    >
+      <p className="store-muted">{t('supermarket.team.covers_help')}</p>
+      {branches.map((b) => (
+        <Choice
+          key={b.id}
+          type="checkbox"
+          label={b.name}
+          checked={ids.has(b.id)}
+          onChange={(e) => {
+            const next = new Set(ids);
+            if (e.target.checked) next.add(b.id);
+            else next.delete(b.id);
+            setIds(next);
+          }}
+        />
+      ))}
+      {failed ? (
+        <p className="store-failure" role="alert">
+          {t('supermarket.save_failed')}
+        </p>
+      ) : null}
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Online orders: each branch's page (phase 4)
+// ---------------------------------------------------------------------------
+
+function OnlineSetup({
+  t,
+  locale,
+}: {
+  readonly t: Translator;
+  readonly locale: Locale;
+}): React.JSX.Element {
+  const load = useCallback((signal: AbortSignal) => loadOnlineSettings(locale, signal), [locale]);
+  const list = useResource(load);
+  if (list.state.status === 'loading') return <LoadingState t={t} rows={3} />;
+  if (list.state.status === 'error')
+    return <ErrorState t={t} error={list.state.error} onRetry={list.reload} />;
+  return (
+    <section className="store-card">
+      <h2>{t('supermarket.online_setup.title')}</h2>
+      <p className="store-muted">{t('supermarket.online_setup.help')}</p>
+      {list.state.value.length === 0 ? (
+        <p className="store-muted">{t('supermarket.team.branch_first')}</p>
+      ) : (
+        list.state.value.map((row) => (
+          <OnlineBranch
+            key={row.branch.id}
+            t={t}
+            locale={locale}
+            row={row}
+            onSaved={list.replace}
+          />
+        ))
+      )}
+    </section>
+  );
+}
+
+function OnlineBranch({
+  t,
+  locale,
+  row,
+  onSaved,
+}: {
+  readonly t: Translator;
+  readonly locale: Locale;
+  readonly row: OnlineSettings;
+  readonly onSaved: (list: OnlineSettings[]) => void;
+}): React.JSX.Element {
+  const [enabled, setEnabled] = useState(row.enabled);
+  const [fee, setFee] = useState(row.delivery_fee);
+  const [min, setMin] = useState(row.min_order);
+  const [note, setNote] = useState(row.note ?? '');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const link =
+    row.slug && typeof window !== 'undefined'
+      ? shopLink(window.location.origin, locale, row.slug)
+      : null;
+  const save = async (): Promise<void> => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      onSaved(
+        await saveOnlineSettings(locale, row.branch.id, {
+          enabled,
+          delivery_fee: fee,
+          min_order: min,
+          note: note.trim() || null,
+        }),
+      );
+      setMessage(t('supermarket.online_setup.saved'));
+    } catch (failure) {
+      setMessage(
+        failure instanceof ApiError && failure.fields.enabled
+          ? t('supermarket.online_setup.warehouse_first')
+          : t('supermarket.save_failed'),
+      );
+    }
+    setBusy(false);
+  };
+  const copy = async (): Promise<void> => {
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <div className="online-setup">
+      <h3>{row.branch.name}</h3>
+      <Toggle
+        label={t('supermarket.online_setup.enabled')}
+        checked={enabled}
+        onChange={(e) => setEnabled(e.target.checked)}
+      />
+      <div className="online-setup__grid">
+        <Field label={t('supermarket.online_setup.fee')}>
+          <Input
+            value={fee}
+            inputMode="decimal"
+            dir="ltr"
+            onChange={(e) => setFee(e.target.value)}
+          />
+        </Field>
+        <Field label={t('supermarket.online_setup.min')}>
+          <Input
+            value={min}
+            inputMode="decimal"
+            dir="ltr"
+            onChange={(e) => setMin(e.target.value)}
+          />
+        </Field>
+        <Field label={t('supermarket.online_setup.note')}>
+          <Input
+            value={note}
+            maxLength={300}
+            placeholder={t('supermarket.online_setup.note_hint')}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </Field>
+      </div>
+      <div className="online-setup__actions">
+        <Button
+          loading={busy}
+          disabled={!isMoneyText(fee) || !isMoneyText(min)}
+          onClick={() => void save()}
+        >
+          {t('supermarket.online_setup.save')}
+        </Button>
+        {link && row.enabled ? (
+          <>
+            <a
+              href={link}
+              target="_blank"
+              rel="noreferrer"
+              dir="ltr"
+              className="online-setup__link"
+            >
+              {link}
+            </a>
+            <Button variant="secondary" size="sm" onClick={() => void copy()}>
+              {copied ? t('supermarket.online_setup.copied') : t('supermarket.online_setup.copy')}
+            </Button>
+          </>
+        ) : null}
+        {message ? <span role="status">{message}</span> : null}
+      </div>
+    </div>
   );
 }
 

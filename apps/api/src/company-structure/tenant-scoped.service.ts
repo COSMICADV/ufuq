@@ -101,7 +101,10 @@ export type FieldIssue =
   | 'too_few'
   | 'too_many'
   | 'min_above_max'
-  | 'same_product';
+  | 'same_product'
+  // Supermarket phase 4: an online order with lines still to pick, or nothing packed.
+  | 'not_picked'
+  | 'empty';
 
 @Injectable()
 export abstract class TenantScopedService {

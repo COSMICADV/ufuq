@@ -38,7 +38,15 @@ export function isPosActivity(value: string | null | undefined): value is PosAct
 export const OWNER_ROLES: readonly string[] = ['admin', 'super_admin'];
 
 export const RESTAURANT_ROLES = ['cashier', 'waiter', 'kitchen', 'barista', 'delivery'] as const;
-export const SUPERMARKET_ROLES = ['cashier', 'supervisor', 'branch_manager', 'buyer'] as const;
+export const SUPERMARKET_ROLES = [
+  'cashier',
+  'supervisor',
+  'branch_manager',
+  'buyer',
+  // Phase 4: online orders — picked in the branch, delivered by the store's own riders.
+  'picker',
+  'delivery',
+] as const;
 /** Every role a team member can hold, in either kind of business. */
 export const STAFF_ROLES = [
   'cashier',
@@ -49,6 +57,7 @@ export const STAFF_ROLES = [
   'supervisor',
   'branch_manager',
   'buyer',
+  'picker',
 ] as const;
 export type RestaurantRoleKey = (typeof STAFF_ROLES)[number];
 
@@ -129,6 +138,7 @@ export const ROLE_ACTIONS: Readonly<Record<RestaurantRoleKey, readonly Restauran
   // Supermarket roles: they hold no restaurant action (see the supermarket module).
   supervisor: [],
   branch_manager: [],
+  picker: [],
   buyer: [],
 };
 

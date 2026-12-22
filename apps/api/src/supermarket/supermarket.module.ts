@@ -10,8 +10,12 @@ import { CustomersController } from './customers.controller.js';
 import { CustomersService } from './customers.service.js';
 import { EtaController } from './eta.controller.js';
 import { ETA_FETCH, EtaRunner, EtaScheduler, EtaService } from './eta.service.js';
+import { SystemActorService } from '../attendance/system-actor.service.js';
+
 import { FreshController } from './fresh.controller.js';
 import { FreshService } from './fresh.service.js';
+import { OnlineController, OnlinePublicController } from './online.controller.js';
+import { OnlineService } from './online.service.js';
 import { PromotionsController } from './promotions.controller.js';
 import { PromotionsService } from './promotions.service.js';
 import { SupermarketController } from './supermarket.controller.js';
@@ -41,6 +45,8 @@ export class SupermarketModule {
         CustomersController,
         PromotionsController,
         EtaController,
+        OnlineController,
+        OnlinePublicController,
       ],
       providers: [
         SupermarketService,
@@ -49,6 +55,8 @@ export class SupermarketModule {
         CustomersService,
         PromotionsService,
         EtaService,
+        OnlineService,
+        SystemActorService,
         EtaRunner,
         { provide: ETA_FETCH, useValue: globalThis.fetch.bind(globalThis) },
         ...(options.scheduler ? [EtaScheduler] : []),

@@ -30,8 +30,13 @@ export interface RestaurantAccess {
   readonly employeeId: string | null;
   /** Null for the owner, and for an employee who is not on the restaurant team. */
   readonly role: RestaurantRoleKey | null;
-  /** The staff member's own branch; null for the owner (who chooses one). */
+  /**
+   * The branch the staff member works in now: their own, or one they cover
+   * while their till is open there. Null for the owner (who chooses one).
+   */
   readonly branchId: string | null;
+  /** Phase 4: the staff member's own branch and the branches they may cover. */
+  readonly branchIds: readonly string[];
 }
 
 /**
@@ -49,6 +54,7 @@ export async function resolveAccess(tx: TenantClient, ctx: AuthContext): Promise
     employeeId: ctx.callerEmployeeId,
     role: null,
     branchId: null,
+    branchIds: [],
   };
 }
 
@@ -75,6 +81,7 @@ export async function resolvePosAccess(
       employeeId: ctx.callerEmployeeId,
       role: null,
       branchId: null,
+      branchIds: [],
     };
   }
   const staff = await tx.restaurantStaff.findFirst({
@@ -92,8 +99,31 @@ export async function resolvePosAccess(
     owner,
     employeeId: ctx.callerEmployeeId,
     role: staff?.role ?? null,
-    branchId: staff?.branchId ?? null,
+    ...(await workingBranch(tx, ctx, staff?.branchId ?? null)),
   };
+}
+
+/**
+ * Phase 4: a person belongs to one branch and can cover others. While their
+ * till is open in a branch they cover, they work there; otherwise at home.
+ */
+async function workingBranch(
+  tx: TenantClient,
+  ctx: AuthContext,
+  home: string | null,
+): Promise<{ branchId: string | null; branchIds: readonly string[] }> {
+  if (!home || !ctx.callerEmployeeId) return { branchId: home, branchIds: home ? [home] : [] };
+  const covers = await tx.staffBranchCover.findMany({
+    where: { employeeId: ctx.callerEmployeeId, branch: { archivedAt: null } },
+    select: { branchId: true },
+  });
+  const branchIds = [home, ...covers.map((c) => c.branchId).filter((id) => id !== home)];
+  if (branchIds.length === 1) return { branchId: home, branchIds };
+  const open = await tx.restaurantShift.findFirst({
+    where: { userId: ctx.userId, closedAt: null, branchId: { in: branchIds } },
+    select: { branchId: true },
+  });
+  return { branchId: open?.branchId ?? home, branchIds };
 }
 
 function forbidden(): AppException {
@@ -141,7 +171,11 @@ export async function resolveBranch(
 ): Promise<string> {
   if (!access.owner) {
     if (!access.branchId) throw forbidden();
-    if (requested && requested !== access.branchId) throw notFound();
+    // A branch they cover may be named (to open a till there, or to see its orders).
+    if (requested && requested !== access.branchId) {
+      if (!access.branchIds.includes(requested)) throw notFound();
+      return requested;
+    }
     return access.branchId;
   }
   if (!requested) {

@@ -227,6 +227,12 @@ function storeNavKey(me: SupermarketMe, key: string): string {
  */
 const SUPERMARKET_NAV = [
   [
+    'morning',
+    'morning',
+    'M12 4v2M4.9 7.9l1.4 1.4M3 15h2M19 15h2M17.7 9.3l1.4-1.4M7 15a5 5 0 0 1 10 0M3 19h18',
+    (me: SupermarketMe) => me.owner,
+  ],
+  [
     'supermarket',
     'setup',
     'M3 9h18l-2-5H5ZM4 9v11h16V9M9 20v-6h6v6',
@@ -255,6 +261,22 @@ const SUPERMARKET_NAV = [
     'fresh',
     'M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11zM9 15a3 3 0 0 0 3 3',
     (me: SupermarketMe) => me.actions.includes('fresh') || me.actions.includes('prices'),
+  ],
+  [
+    'online',
+    'online',
+    'M3 5h2l2.5 11h10L20 8H6.5M10 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2M17 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2M12 3v4M10 5h4',
+    (me: SupermarketMe) =>
+      me.actions.includes('online.pick') ||
+      me.actions.includes('online.manage') ||
+      me.actions.includes('online.settle'),
+  ],
+  [
+    'deliveries',
+    'deliveries',
+    'M3 7h11v9H3ZM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
+    // The rider's own run: the owner sees every order on the board instead.
+    (me: SupermarketMe) => !me.owner && me.actions.includes('online.deliver'),
   ],
   [
     'customers',

@@ -177,6 +177,20 @@ export async function issueEtaReceipt(
       discountName: l.promotion?.name ?? null,
     };
   });
+  // Phase 4: an online order's delivery fee is a service line of its own.
+  if (money(sale.deliveryFee).isPositive() && type === 's') {
+    lines.push({
+      internalCode: 'DELIVERY',
+      description: 'Delivery',
+      itemType: settings.itemType,
+      itemCode: settings.defaultItemCode ?? 'DELIVERY',
+      weighed: false,
+      quantity: quantity('1'),
+      unitPrice: money(sale.deliveryFee),
+      discount: money('0'),
+      discountName: null,
+    });
+  }
   if (lines.length === 0) return;
   const paid = sale.payments.map((p) => ({ kind: p.methodKind, amount: money(p.amount).abs() }));
   const { document, uuid } = buildReceipt({
