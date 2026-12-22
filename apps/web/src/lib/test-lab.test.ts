@@ -31,11 +31,14 @@ describe('test lab', () => {
     const lab: Lab = {
       lab: true,
       current_user_id: 'b',
+      login_email: null,
+      added: [],
       companies: [
         {
           id: 'c1',
           name: 'One',
           kind: 'business',
+          lab_kind: null,
           activity: 'food',
           people: [person({ user_id: 'a' })],
         },
@@ -43,6 +46,7 @@ describe('test lab', () => {
           id: 'c2',
           name: 'Two',
           kind: 'business',
+          lab_kind: null,
           activity: 'supermarket',
           people: [person({ user_id: 'b' })],
         },

@@ -511,6 +511,7 @@ model Company {
   createdBy            String?       @map("created_by") @db.Uuid
   /// The test lab this company belongs to (set only by the platform owner); null for every real company.
   testLabGroup         String?       @map("test_lab_group") @db.Uuid
+  testLabKind          String?       @map("test_lab_kind") @db.VarChar(20)
   createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt            DateTime?     @map("deleted_at") @db.Timestamptz(3)

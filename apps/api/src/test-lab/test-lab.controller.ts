@@ -52,13 +52,14 @@ export class TestLabController {
     return single(await this.service.show(ctx), { locale });
   }
 
-  /** The lab's owner adds the cafe to a lab built before it existed. */
-  @Post('cafe')
-  async addCafe(
+  /** One login for the whole lab: every company's owner account takes the caller's. */
+  @Post('one-login')
+  @HttpCode(200)
+  async oneLogin(
     @CurrentUser() ctx: AuthContext,
     @RequestLocale() locale: Locale,
-  ): Promise<SingleResponse<LabCompany>> {
-    return single(await this.service.addCafe(ctx), { locale });
+  ): Promise<SingleResponse<{ email: string; moved: number; skipped: string[] }>> {
+    return single(await this.service.oneLogin(ctx), { locale });
   }
 
   @Post('switch')

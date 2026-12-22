@@ -66,6 +66,14 @@ export function TestLabSwitcher({ locale }: { readonly locale: Locale }): React.
           onClose={() => setOpen(false)}
         >
           <p className="test-lab__help">{t('test_lab.help')}</p>
+          {lab.login_email ? (
+            <p className="test-lab__help">{t('test_lab.one_login', { email: lab.login_email })}</p>
+          ) : null}
+          {lab.added.length ? (
+            <p className="test-lab__help" role="status">
+              {t('test_lab.added', { count: String(lab.added.length) })}
+            </p>
+          ) : null}
           {failed ? (
             <p className="store-failure" role="alert">
               {t('test_lab.failed')}

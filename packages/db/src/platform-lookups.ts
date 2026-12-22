@@ -151,6 +151,10 @@ export interface TestLabPersonRow {
   readonly displayName: string;
   readonly roleKey: string;
   readonly staffRole: string | null;
+  /** The kind of business the company stands for in the lab; null if unknown. */
+  readonly labKind: string | null;
+  /** This account made the company: the lab's own login for it. */
+  readonly companyOwner: boolean;
 }
 
 /**
@@ -174,6 +178,8 @@ export async function listTestLabPeople(
       display_name: string;
       role_key: string;
       staff_role: string | null;
+      test_lab_kind: string | null;
+      company_owner: boolean | null;
     }[]
   >`SELECT * FROM platform_test_lab_people(${group}::uuid)`;
   return rows.map((r) => ({
@@ -186,6 +192,8 @@ export async function listTestLabPeople(
     displayName: r.display_name,
     roleKey: r.role_key,
     staffRole: r.staff_role,
+    labKind: r.test_lab_kind,
+    companyOwner: r.company_owner === true,
   }));
 }
 
