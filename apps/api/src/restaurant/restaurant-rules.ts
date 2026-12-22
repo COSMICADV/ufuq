@@ -16,8 +16,19 @@ export const RESTAURANT_ACTIVITY = 'food';
  * (the supermarket module) instead of the restaurant's order flow.
  */
 export const SUPERMARKET_ACTIVITY = 'supermarket';
-export const POS_ACTIVITIES = [RESTAURANT_ACTIVITY, SUPERMARKET_ACTIVITY] as const;
+/**
+ * Shops that sell from the supermarket's till: products with barcodes, sold
+ * by piece or weight, with the same shifts, returns, buying, customers and
+ * promotions. Fresh food (lots, expiry, markdowns) is the supermarket's own.
+ */
+export const STORE_ACTIVITIES = [SUPERMARKET_ACTIVITY, 'retail', 'clothing', 'perfume'] as const;
+export type StoreActivity = (typeof STORE_ACTIVITIES)[number];
+export const POS_ACTIVITIES = [RESTAURANT_ACTIVITY, ...STORE_ACTIVITIES] as const;
 export type PosActivity = (typeof POS_ACTIVITIES)[number];
+
+export function isStoreActivity(value: string | null | undefined): value is StoreActivity {
+  return (STORE_ACTIVITIES as readonly string[]).includes(value ?? '');
+}
 
 export function isPosActivity(value: string | null | undefined): value is PosActivity {
   return (POS_ACTIVITIES as readonly string[]).includes(value ?? '');
@@ -43,7 +54,7 @@ export type RestaurantRoleKey = (typeof STAFF_ROLES)[number];
 
 /** The roles the owner may give in this kind of business. */
 export function rolesFor(activity: PosActivity): readonly RestaurantRoleKey[] {
-  return activity === SUPERMARKET_ACTIVITY ? SUPERMARKET_ROLES : RESTAURANT_ROLES;
+  return isStoreActivity(activity) ? SUPERMARKET_ROLES : RESTAURANT_ROLES;
 }
 
 export const ORDER_TYPES = ['dine_in', 'takeaway', 'delivery'] as const;

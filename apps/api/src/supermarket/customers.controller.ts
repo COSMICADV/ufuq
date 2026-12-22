@@ -34,8 +34,12 @@ import type { CustomerDetail, CustomerPayload, StatementPayload } from './custom
 
 const uuid = new ParseUUIDPipe();
 
-/** 1to1OS Business — supermarket customers and their account (phase 3). */
-@Controller('supermarket/customers')
+/**
+ * 1to1OS Business — the company's customers and their account (supermarket
+ * phase 3). One list per company: `/customers` serves a restaurant or cafe
+ * too; `/supermarket/customers` stays for the store's screens.
+ */
+@Controller(['supermarket/customers', 'customers'])
 export class CustomersController {
   constructor(@Inject(CustomersService) private readonly service: CustomersService) {}
 

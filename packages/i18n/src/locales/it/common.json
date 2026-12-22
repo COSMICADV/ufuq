@@ -3761,7 +3761,8 @@
       "menu": "Menù",
       "team": "Staff del ristorante",
       "stock": "Scorte del bar",
-      "cafe": "Impostazioni caffè"
+      "cafe": "Impostazioni caffè",
+      "customers": "Clienti"
     },
     "live": {
       "live": "In diretta",
@@ -4425,6 +4426,60 @@
       "recipe_incomplete": "Scegli cosa produce, quanto e almeno un ingrediente.",
       "recipe_exists": "Questo prodotto ha già una ricetta.",
       "archive_recipe": "Archivia la ricetta"
+    },
+    "regulars": {
+      "title": "Cliente abituale",
+      "phone": "Telefono del cliente",
+      "find": "Trova",
+      "not_found": "Nessun cliente ha ancora questo numero. Aggiungi il nome per salvarlo.",
+      "new_name": "Nome",
+      "add": "Aggiungi cliente",
+      "remove": "Rimuovi",
+      "stamps": "Timbri {count}",
+      "earns": "Questo ordine ne aggiunge {count}",
+      "free_item": "Gratis con la carta timbri",
+      "not_now": "Non questa volta",
+      "full_hint": "La carta è piena: aggiungi un articolo della carta per offrirlo.",
+      "failed": "Impossibile raggiungere l’elenco clienti. Riprova.",
+      "bad_phone": "Controlla il numero di telefono.",
+      "reward": "Gratis (carta timbri)",
+      "card_changed": "La carta timbri è cambiata (forse usata a un’altra cassa). Controllala e invia di nuovo.",
+      "page_title": "Clienti",
+      "page_help": "I tuoi clienti abituali, un solo elenco con il negozio se ne hai uno: ordini e carta timbri.",
+      "search": "Cerca",
+      "search_hint": "Nome o telefono",
+      "empty_title": "Ancora nessun cliente",
+      "empty_help": "I clienti si aggiungono in cassa con il numero di telefono.",
+      "name": "Nome",
+      "open": "Apri",
+      "orders": "Ordini",
+      "no_orders": "Ancora nessun ordine.",
+      "order": "Ordine",
+      "when": "Quando",
+      "total": "Totale"
+    },
+    "stamps": {
+      "title": "Carta timbri",
+      "help": "Ogni articolo della carta dà un timbro quando l’ordine è pagato con un cliente. Una carta piena ne regala uno.",
+      "active": "Usa la carta timbri",
+      "default_name": "Carta caffè",
+      "name": "Nome della carta",
+      "needed": "Timbri per un articolo gratis",
+      "needed_help": "Da 2 a 50. I timbri in più restano.",
+      "items": "Articoli della carta",
+      "items_required": "Scegli almeno un articolo per la carta.",
+      "save": "Salva la carta timbri",
+      "saved": "Salvato",
+      "full": "Piena",
+      "kind_earn": "Guadagnato",
+      "kind_redeem": "Usato per un articolo gratis",
+      "kind_cancel": "Ordine annullato",
+      "kind_adjust": "Corretto",
+      "adjust": "Aggiungi o togli timbri",
+      "adjust_help": "Per esempio 2 o -1.",
+      "note": "Perché",
+      "adjust_save": "Correggi la carta",
+      "adjust_invalid": "La carta non può scendere sotto zero."
     }
   },
   "restaurants": {
@@ -4644,7 +4699,8 @@
       "buying": "Acquisti",
       "fresh": "Freschi",
       "customers": "Clienti",
-      "promotions": "Promozioni"
+      "promotions": "Promozioni",
+      "prices": "Prezzi ed etichette"
     },
     "breadcrumb": "Percorso",
     "branch": "Punto vendita",
@@ -4662,10 +4718,10 @@
       "buyer": "Buyer"
     },
     "unavailable": {
-      "disabled_title": "Non è un supermercato",
-      "disabled_help": "Queste schermate sono per le aziende che hanno scelto Supermercato come attività.",
+      "disabled_title": "Non è un negozio",
+      "disabled_help": "Queste schermate sono per le aziende che vendono in cassa: supermercati, negozi, abbigliamento e profumerie.",
       "forbidden_title": "Non disponibile per te",
-      "forbidden_help": "Chiedi al titolare di darti un ruolo nella squadra del supermercato.",
+      "forbidden_help": "Chiedi al titolare di darti un ruolo nel team del negozio.",
       "no_branch_title": "Nessun punto vendita",
       "no_branch_help": "Il titolare deve aggiungere un punto vendita, con il magazzino da cui vende, prima di aprire la cassa."
     },
@@ -4702,7 +4758,7 @@
       "approval_required": "Serve l’approvazione di un supervisore.",
       "approval_invalid": "Il PIN è errato, oppure questa persona non può approvare qui.",
       "approval_locked": "Troppi PIN errati. Questo PIN è bloccato per 15 minuti.",
-      "no_warehouse": "Questo punto vendita non ha un magazzino da cui vendere. Il titolare lo imposta in Supermercato → Punti vendita.",
+      "no_warehouse": "Questo punto vendita non ha un magazzino da cui vendere. Il titolare lo imposta in Impostazione del negozio → Punti vendita.",
       "not_equal": "I pagamenti devono corrispondere esattamente al totale.",
       "refund_not_equal": "L’importo restituito deve corrispondere agli articoli resi.",
       "note_required": "Scrivi una nota.",
@@ -4896,7 +4952,7 @@
       "report": "Rapporto"
     },
     "setup": {
-      "title": "Supermercato",
+      "title": "Impostazione del negozio",
       "help": "Configura punti vendita, squadra, pagamenti e codici a barre, poi apri una cassa.",
       "checklist": "Prima della prima vendita",
       "step_branch": "Aggiungi un punto vendita",
@@ -5324,6 +5380,12 @@
       "made": "Creato",
       "state": "Stato",
       "retry": "Invia di nuovo"
+    },
+    "kind": {
+      "supermarket": "Supermercato",
+      "retail": "Negozio",
+      "clothing": "Negozio di abbigliamento",
+      "perfume": "Profumeria"
     }
   },
   "test_lab": {

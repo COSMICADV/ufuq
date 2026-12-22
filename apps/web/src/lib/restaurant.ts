@@ -233,6 +233,7 @@ export interface Order {
   readonly waiter: PersonRef | null;
   readonly customer_name: string | null;
   readonly customer_phone: string | null;
+  readonly customer?: { readonly id: string; readonly name: string; readonly phone: string } | null;
   readonly delivery_address: string | null;
   readonly notes: string | null;
   readonly items: readonly OrderLine[];
@@ -246,6 +247,8 @@ export interface Order {
   readonly totals?: {
     readonly subtotal: string;
     readonly discount: string;
+    /** Phase 3: the stamp card's free item, part of the discount. */
+    readonly reward?: string;
     readonly service: string;
     readonly tax: string;
     readonly total: string;
@@ -544,6 +547,9 @@ export interface OrderInput {
   readonly delivery_address?: string | null;
   readonly notes?: string | null;
   readonly discount?: string;
+  /** Phase 3: the customer from the company's list, and the line a full stamp card gives free. */
+  readonly customer_id?: string;
+  readonly redeem_line?: number;
   readonly items: readonly OrderLineInput[];
   /** The cafe: paid at the counter in the same step; together they make the total. */
   readonly payments?: readonly {

@@ -211,7 +211,7 @@ async function seedFixtures(): Promise<void> {
   for (const [companyId, slug, admin, activity] of [
     [CAFE, 'cafe', OWNER, 'food'],
     [OTHER_CAFE, 'other-cafe', OWNER_OTHER, 'food'],
-    [SHOP, 'shop', OWNER_SHOP, 'retail'],
+    [SHOP, 'shop', OWNER_SHOP, 'fitness'],
   ] as const) {
     const passwordHash = await hashPassword(admin.password);
     await withTenant(prisma, companyId, async (tx) => {

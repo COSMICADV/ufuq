@@ -63,7 +63,7 @@ export function SupermarketFresh({
       locale={locale}
       title={t('supermarket.fresh.title')}
       description={t('supermarket.fresh.help')}
-      need="fresh"
+      need={['fresh', 'prices']}
     >
       {(me) => <Fresh me={me} locale={locale} />}
     </StoreGate>
@@ -84,7 +84,9 @@ function Fresh({
   const t = createTranslator(locale);
   const load = useCallback((signal: AbortSignal) => loadFreshOptions(locale, signal), [locale]);
   const options = useResource(load);
-  const [tab, setTab] = useState<Tab>('expiring');
+  // A shop that sells no food keeps prices and shelf labels, without lots and expiry.
+  const tabs = TABS.filter((k) => k !== 'expiring' || me.actions.includes('fresh'));
+  const [tab, setTab] = useState<Tab>(tabs[0] ?? 'prices');
   if (options.state.status === 'loading') return <LoadingState t={t} rows={6} />;
   if (options.state.status === 'error')
     return <ErrorState t={t} error={options.state.error} onRetry={options.reload} />;
@@ -92,7 +94,7 @@ function Fresh({
   return (
     <>
       <div className="store-tabs" role="tablist" aria-label={t('supermarket.fresh.title')}>
-        {TABS.map((k) => (
+        {tabs.map((k) => (
           <button
             key={k}
             type="button"

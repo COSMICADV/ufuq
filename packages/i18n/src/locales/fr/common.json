@@ -3761,7 +3761,8 @@
       "menu": "Menu",
       "team": "Équipe du restaurant",
       "stock": "Stock du bar",
-      "cafe": "Réglages du café"
+      "cafe": "Réglages du café",
+      "customers": "Clients"
     },
     "live": {
       "live": "En direct",
@@ -4425,6 +4426,60 @@
       "recipe_incomplete": "Choisissez le produit, la quantité et au moins un ingrédient.",
       "recipe_exists": "Ce produit a déjà une recette.",
       "archive_recipe": "Archiver la recette"
+    },
+    "regulars": {
+      "title": "Client habitué",
+      "phone": "Téléphone du client",
+      "find": "Trouver",
+      "not_found": "Aucun client n’a encore ce numéro. Ajoutez son nom pour l’enregistrer.",
+      "new_name": "Nom",
+      "add": "Ajouter le client",
+      "remove": "Retirer",
+      "stamps": "Tampons {count}",
+      "earns": "Cette commande en rapporte {count}",
+      "free_item": "Offert avec la carte de fidélité",
+      "not_now": "Pas cette fois",
+      "full_hint": "La carte est pleine : ajoutez un article de la carte pour l’offrir.",
+      "failed": "Impossible de joindre la liste des clients. Réessayez.",
+      "bad_phone": "Vérifiez le numéro de téléphone.",
+      "reward": "Offert (carte de fidélité)",
+      "card_changed": "La carte de fidélité a changé (peut-être utilisée à une autre caisse). Vérifiez-la et renvoyez.",
+      "page_title": "Clients",
+      "page_help": "Vos habitués, une seule liste avec votre magasin si vous en avez un : leurs commandes et leur carte de fidélité.",
+      "search": "Rechercher",
+      "search_hint": "Nom ou téléphone",
+      "empty_title": "Pas encore de clients",
+      "empty_help": "Les clients sont ajoutés en caisse avec leur numéro de téléphone.",
+      "name": "Nom",
+      "open": "Ouvrir",
+      "orders": "Commandes",
+      "no_orders": "Pas encore de commandes.",
+      "order": "Commande",
+      "when": "Quand",
+      "total": "Total"
+    },
+    "stamps": {
+      "title": "Carte de fidélité",
+      "help": "Chaque article de la carte rapporte un tampon quand la commande est payée avec un client. Une carte pleine en offre un.",
+      "active": "Utiliser la carte de fidélité",
+      "default_name": "Carte café",
+      "name": "Nom de la carte",
+      "needed": "Tampons pour un article offert",
+      "needed_help": "De 2 à 50. Les tampons en plus sont conservés.",
+      "items": "Articles de la carte",
+      "items_required": "Choisissez au moins un article pour la carte.",
+      "save": "Enregistrer la carte",
+      "saved": "Enregistré",
+      "full": "Pleine",
+      "kind_earn": "Gagné",
+      "kind_redeem": "Utilisé pour un article offert",
+      "kind_cancel": "Commande annulée",
+      "kind_adjust": "Corrigé",
+      "adjust": "Ajouter ou retirer des tampons",
+      "adjust_help": "Par exemple 2 ou -1.",
+      "note": "Pourquoi",
+      "adjust_save": "Corriger la carte",
+      "adjust_invalid": "La carte ne peut pas passer sous zéro."
     }
   },
   "restaurants": {
@@ -4644,7 +4699,8 @@
       "buying": "Achats",
       "fresh": "Frais",
       "customers": "Clients",
-      "promotions": "Promotions"
+      "promotions": "Promotions",
+      "prices": "Prix et étiquettes"
     },
     "breadcrumb": "Fil d’Ariane",
     "branch": "Magasin",
@@ -4662,10 +4718,10 @@
       "buyer": "Acheteur"
     },
     "unavailable": {
-      "disabled_title": "Ce n’est pas un supermarché",
-      "disabled_help": "Ces écrans sont destinés aux entreprises qui ont choisi l’activité Supermarché.",
+      "disabled_title": "Pas un magasin",
+      "disabled_help": "Ces écrans sont pour les entreprises qui vendent en caisse : supermarchés, boutiques, magasins de vêtements et parfumeries.",
       "forbidden_title": "Non disponible pour vous",
-      "forbidden_help": "Demandez au propriétaire de vous donner un rôle dans l’équipe du supermarché.",
+      "forbidden_help": "Demandez au propriétaire de vous donner un rôle dans l'équipe du magasin.",
       "no_branch_title": "Aucun magasin",
       "no_branch_help": "Le propriétaire doit ajouter un magasin, avec l’entrepôt d’où il vend, avant d’ouvrir la caisse."
     },
@@ -4702,7 +4758,7 @@
       "approval_required": "Un superviseur doit approuver cette action.",
       "approval_invalid": "Ce code PIN est incorrect, ou cette personne ne peut pas approuver ici.",
       "approval_locked": "Trop de codes erronés. Ce code PIN est bloqué pendant 15 minutes.",
-      "no_warehouse": "Ce magasin n’a pas d’entrepôt d’où vendre. Le propriétaire le choisit dans Supermarché → Magasins.",
+      "no_warehouse": "Ce magasin n’a pas d’entrepôt d’où vendre. Le propriétaire le choisit dans Configuration du magasin → Magasins.",
       "not_equal": "Les paiements doivent correspondre exactement au total.",
       "refund_not_equal": "Le montant rendu doit être égal aux articles retournés.",
       "note_required": "Écrivez une note.",
@@ -4896,7 +4952,7 @@
       "report": "Rapport"
     },
     "setup": {
-      "title": "Supermarché",
+      "title": "Configuration du magasin",
       "help": "Configurez vos magasins, votre équipe, les paiements et les codes-barres, puis ouvrez une caisse.",
       "checklist": "Avant la première vente",
       "step_branch": "Ajouter un magasin",
@@ -5324,6 +5380,12 @@
       "made": "Créé",
       "state": "État",
       "retry": "Renvoyer"
+    },
+    "kind": {
+      "supermarket": "Supermarché",
+      "retail": "Boutique",
+      "clothing": "Boutique de vêtements",
+      "perfume": "Parfumerie"
     }
   },
   "test_lab": {

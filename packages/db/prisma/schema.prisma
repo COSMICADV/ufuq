@@ -471,6 +471,9 @@ enum AuditAction {
   CAFE_PREP_RECIPE_CHANGED             @map("cafe.prep_recipe_changed")
   CAFE_BATCH_MADE                      @map("cafe.batch_made")
   CAFE_STOCK_COUNTED                   @map("cafe.stock_counted")
+  LOYALTY_PROGRAM_CHANGED              @map("loyalty.program_changed")
+  LOYALTY_STAMPS_ADJUSTED              @map("loyalty.stamps_adjusted")
+  LOYALTY_REWARD_GIVEN                 @map("loyalty.reward_given")
 
   @@map("audit_action")
 }
@@ -636,6 +639,10 @@ model Company {
   menuItemOptionGroups     MenuItemOptionGroup[]
   menuChoiceRecipeLines    MenuChoiceRecipeLine[]
   stockWasteEntries        StockWasteEntry[]
+  loyaltyProgram           LoyaltyProgram?
+  loyaltyProgramItems      LoyaltyProgramItem[]
+  loyaltyCards             LoyaltyCard[]
+  loyaltyEntries           LoyaltyEntry[]
   prepRecipes              PrepRecipe[]
   prepRecipeLines          PrepRecipeLine[]
   prepBatches              PrepBatch[]
@@ -3008,6 +3015,7 @@ model MenuItem {
   orderLines  RestaurantOrderItem[]
   recipeLines MenuRecipeLine[]
   groups      MenuItemOptionGroup[]
+  loyalty     LoyaltyProgramItem[]
 
   @@index([companyId, categoryId])
   @@map("menu_items")
@@ -3121,11 +3129,16 @@ model RestaurantOrder {
   /// Phase R3: when the payments first covered the total (a refund does not clear it).
   paidAt          DateTime?             @map("paid_at") @db.Timestamptz(3)
   stockRestoredAt DateTime?             @map("stock_restored_at") @db.Timestamptz(3)
+  /// The cafe, phase 3: the customer (one list per company) and the stamp card's free item.
+  customerId      String?               @map("customer_id") @db.Uuid
+  reward          Decimal               @default(0) @db.Decimal(15, 2)
   createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   company  Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
   branch   RestaurantBranch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  customer StoreCustomer?           @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  loyalty  LoyaltyEntry[]
   table    RestaurantTable?         @relation(fields: [tableId], references: [id], onDelete: Restrict)
   waiter   Employee?                @relation("order_waiter", fields: [waiterId], references: [id], onDelete: SetNull)
   items    RestaurantOrderItem[]
@@ -3138,6 +3151,7 @@ model RestaurantOrder {
   @@index([branchId, createdAt])
   @@index([tableId])
   @@index([waiterId])
+  @@index([customerId])
   @@map("restaurant_orders")
 }
 
@@ -3804,6 +3818,8 @@ model StoreCustomer {
 
   company Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
   sales   StoreSale[]
+  orders  RestaurantOrder[]
+  cards   LoyaltyCard[]
   entries StoreCustomerEntry[]
 
   @@unique([companyId, phone])
@@ -4193,4 +4209,76 @@ model StockCountLine {
 
   @@unique([countId, productId])
   @@map("stock_count_lines")
+}
+
+/// The cafe, phase 3: the stamp card (one per company).
+model LoyaltyProgram {
+  id           String   @id @db.Uuid
+  companyId    String   @unique @map("company_id") @db.Uuid
+  name         String   @db.VarChar(80)
+  /// Stamps for one free item (2–50).
+  stampsNeeded Int      @map("stamps_needed") @db.SmallInt
+  active       Boolean  @default(true)
+  createdBy    String   @map("created_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  company Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  items   LoyaltyProgramItem[]
+  cards   LoyaltyCard[]
+
+  @@map("loyalty_programs")
+}
+
+/// A menu item that earns a stamp, and that a full card gives free.
+model LoyaltyProgramItem {
+  companyId  String @map("company_id") @db.Uuid
+  programId  String @map("program_id") @db.Uuid
+  menuItemId String @map("menu_item_id") @db.Uuid
+
+  company  Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  program  LoyaltyProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+  menuItem MenuItem       @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+
+  @@id([programId, menuItemId])
+  @@map("loyalty_program_items")
+}
+
+/// A customer's stamps on the card.
+model LoyaltyCard {
+  id         String   @id @db.Uuid
+  companyId  String   @map("company_id") @db.Uuid
+  programId  String   @map("program_id") @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  stamps     Int      @default(0)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  company  Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  program  LoyaltyProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+  customer StoreCustomer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  entries  LoyaltyEntry[]
+
+  @@unique([programId, customerId])
+  @@map("loyalty_cards")
+}
+
+/// Each stamp earned (earn), used (redeem), given back (cancel) or corrected (adjust).
+model LoyaltyEntry {
+  id        String   @id @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  cardId    String   @map("card_id") @db.Uuid
+  orderId   String?  @map("order_id") @db.Uuid
+  kind      String   @db.VarChar(8)
+  stamps    Int
+  note      String?  @db.VarChar(300)
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  card    LoyaltyCard      @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  order   RestaurantOrder? @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([cardId, createdAt])
+  @@map("loyalty_entries")
 }

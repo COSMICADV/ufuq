@@ -54,6 +54,8 @@ import { resolveReason } from './reasons.js';
 import { recipeCost } from './recipe-rules.js';
 import { checkChoices, statusAfterMade, totalUse, unitRecipe } from './cafe-rules.js';
 import { choiceRecipesOf } from './cafe-stock.js';
+import { activeProgram, earnFor, giveBack, stampsOf, useCard } from './loyalty.js';
+import { rewardProblem } from './loyalty-rules.js';
 import {
   ACTIVE_STATUSES,
   cancellable,
@@ -106,6 +108,8 @@ export interface OrderPayload {
   readonly waiter: { readonly id: string; readonly name: string } | null;
   readonly customer_name: string | null;
   readonly customer_phone: string | null;
+  /** Cafe, phase 3: the customer from the company's list, if one was named. */
+  readonly customer: { readonly id: string; readonly name: string; readonly phone: string } | null;
   readonly delivery_address: string | null;
   readonly notes: string | null;
   readonly items: readonly OrderLinePayload[];
@@ -119,7 +123,10 @@ export interface OrderPayload {
   /** Absent for kitchen staff. */
   readonly totals?: {
     readonly subtotal: string;
+    /** Every discount, the stamp card's free item included. */
     readonly discount: string;
+    /** The part of the discount that is the stamp card's free item. */
+    readonly reward: string;
     readonly service: string;
     readonly tax: string;
     readonly total: string;
@@ -159,6 +166,7 @@ export interface OrderPayload {
 
 const ORDER_INCLUDE = {
   branch: { select: { id: true, name: true } },
+  customer: { select: { id: true, name: true, phone: true } },
   table: { select: { id: true, label: true } },
   waiter: { select: { id: true, firstName: true, lastName: true } },
   items: {
@@ -224,6 +232,7 @@ function orderPayload(
       : null,
     customer_name: row.customerName,
     customer_phone: row.customerPhone,
+    customer: row.customer,
     delivery_address: row.deliveryAddress,
     notes: row.notes,
     items: row.items.map((line) => {
@@ -273,6 +282,7 @@ function orderPayload(
           totals: {
             subtotal: money(row.subtotal).toString(),
             discount: money(row.discount).toString(),
+            reward: money(row.reward).toString(),
             service: money(row.service).toString(),
             tax: money(row.tax).toString(),
             total: money(row.total).toString(),
@@ -359,6 +369,15 @@ export class RestaurantOrdersService extends TenantScopedService {
         });
         // Paid at the counter: only someone who takes money may send payments with the order.
         if (dto.payments) requireAction(access, 'payments.take');
+
+        // Phase 3: the customer, from the company's one list.
+        const customer = dto.customer_id
+          ? await tx.storeCustomer.findFirst({
+              where: { id: dto.customer_id, archivedAt: null },
+              select: { id: true, name: true, phone: true },
+            })
+          : null;
+        if (dto.customer_id && !customer) throw fieldError({ customer_id: ['not_found'] });
 
         // The table and the waiter, for dine-in.
         let tableId: string | null = null;
@@ -499,9 +518,29 @@ export class RestaurantOrdersService extends TenantScopedService {
           };
         });
 
+        // A full stamp card gives one unit of a qualifying line free.
+        const program = dto.redeem_line !== undefined ? await activeProgram(tx) : null;
+        let reward = Decimal.zero(MONEY_SCALE);
+        if (dto.redeem_line !== undefined) {
+          const line = lines[dto.redeem_line];
+          const problem = rewardProblem({
+            hasCustomer: customer !== null,
+            programActive: program !== null,
+            lineExists: line !== undefined,
+            lineQualifies:
+              line !== undefined && program !== null && program.itemIds.has(line.item.id),
+            stamps: customer && program ? await stampsOf(tx, program.id, customer.id) : 0,
+            needed: program?.stampsNeeded ?? 0,
+          });
+          if (problem === 'required') throw fieldError({ customer_id: ['required'] });
+          if (problem) throw fieldError({ redeem_line: [problem] });
+          if (line) reward = line.unitPrice;
+        }
+        const manual = dto.discount ? money(dto.discount) : Decimal.zero(MONEY_SCALE);
+
         const totals = orderTotals({
           lines: lines.map((l) => l.lineTotal),
-          discount: dto.discount ? money(dto.discount) : Decimal.zero(MONEY_SCALE),
+          discount: manual.add(reward),
           type: dto.type,
           taxRate: money(branch.taxRate),
           serviceRate: money(branch.serviceRate),
@@ -558,8 +597,10 @@ export class RestaurantOrdersService extends TenantScopedService {
             type: dto.type,
             tableId,
             waiterId,
-            customerName: dto.customer_name ?? null,
-            customerPhone: dto.customer_phone ?? null,
+            customerName: dto.customer_name ?? customer?.name ?? null,
+            customerPhone: dto.customer_phone ?? customer?.phone ?? null,
+            customerId: customer?.id ?? null,
+            reward: reward.toString(),
             deliveryAddress: dto.type === 'delivery' ? (dto.delivery_address ?? null) : null,
             notes: dto.notes ?? null,
             subtotal: totals.subtotal.toString(),
@@ -573,7 +614,8 @@ export class RestaurantOrdersService extends TenantScopedService {
             createdBy: ctx.userId,
             cost: orderCost === null ? null : orderCost.toString(),
             stockDeductedAt: stock === null ? null : new Date(),
-            ...(paying ? { paidAt: new Date() } : {}),
+            // Nothing to pay (a free item alone) is paid as it is taken.
+            ...(paying || totals.total.isZero() ? { paidAt: new Date() } : {}),
           },
         });
         await tx.restaurantOrderItem.createMany({
@@ -612,6 +654,17 @@ export class RestaurantOrdersService extends TenantScopedService {
             })),
           });
         }
+        // The stamp card: use a full card now; earn once the order is paid.
+        if (program && customer && dto.redeem_line !== undefined) {
+          await useCard(tx, ctx, this.audit, {
+            program,
+            customerId: customer.id,
+            orderId: id,
+            item: lines[dto.redeem_line]?.item.name ?? '',
+            reward: reward.toString(),
+          });
+        }
+        if ((paying || totals.total.isZero()) && customer) await earnFor(tx, ctx, id);
         await tx.restaurantOrderEvent.create({
           data: {
             id: generateId(),
@@ -908,6 +961,8 @@ export class RestaurantOrdersService extends TenantScopedService {
       const restore =
         row.status === 'new' && row.stockDeductedAt !== null && row.stockRestoredAt === null;
       const restored = restore ? await this.restore(tx, ctx, id) : 0;
+      // Phase 3: stamps earned come off, and stamps used come back.
+      const stampsBack = await giveBack(tx, ctx, id);
       await tx.restaurantOrder.update({
         where: { id },
         data: {
@@ -935,7 +990,11 @@ export class RestaurantOrdersService extends TenantScopedService {
         entityType: 'restaurant_order',
         entityId: id,
         oldValues: { status: row.status },
-        newValues: { status: 'cancelled', ...(restore ? { stock_restored: restored } : {}) },
+        newValues: {
+          status: 'cancelled',
+          ...(restore ? { stock_restored: restored } : {}),
+          ...(stampsBack !== 0 ? { stamps_back: stampsBack } : {}),
+        },
         ipAddress: origin.ipAddress,
         userAgent: origin.userAgent,
       });

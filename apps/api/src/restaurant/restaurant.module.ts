@@ -6,6 +6,8 @@ import { WarehouseModule } from '../warehouse/warehouse.module.js';
 
 import { CafeController } from './cafe.controller.js';
 import { CafeService } from './cafe.service.js';
+import { LoyaltyController } from './loyalty.controller.js';
+import { LoyaltyService } from './loyalty.service.js';
 import { RestaurantMenuService, MAX_MENU_IMAGE_BYTES } from './menu.service.js';
 import { RestaurantOrdersService } from './orders.service.js';
 import { RestaurantPaymentsService } from './payments.service.js';
@@ -27,7 +29,7 @@ import { RestaurantSetupService } from './setup.service.js';
       limits: { fileSize: MAX_MENU_IMAGE_BYTES + 1, files: 1, fields: 2, parts: 3, fieldSize: 64 },
     }),
   ],
-  controllers: [RestaurantController, CafeController],
+  controllers: [RestaurantController, CafeController, LoyaltyController],
   providers: [
     RestaurantSetupService,
     RestaurantMenuService,
@@ -35,6 +37,7 @@ import { RestaurantSetupService } from './setup.service.js';
     RestaurantEvents,
     RestaurantPaymentsService,
     CafeService,
+    LoyaltyService,
   ],
 })
 export class RestaurantModule {}

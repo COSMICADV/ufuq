@@ -19,7 +19,12 @@ import {
   saveStaff,
 } from '../../lib/restaurant';
 import type { Branch, PaymentKind, StaffMember, StaffRole } from '../../lib/restaurant';
-import { loadStoreProducts, saveStoreProduct } from '../../lib/supermarket';
+import {
+  loadStoreProducts,
+  saveStoreProduct,
+  sellsFood,
+  storeKindKey,
+} from '../../lib/supermarket';
 import type { CatalogueProduct, SupermarketMe } from '../../lib/supermarket';
 import type { Warehouse } from '../../lib/warehouse';
 import {
@@ -127,8 +132,8 @@ function Setup({
           </Button>
         </div>
       </section>
-      <div className="store-tabs" role="tablist" aria-label={t('supermarket.setup.title')}>
-        {TABS.map((key) => (
+      <div className="store-tabs" role="tablist" aria-label={t(storeKindKey(me))}>
+        {TABS.filter((key) => key !== 'scales' || sellsFood(me)).map((key) => (
           <button
             key={key}
             type="button"

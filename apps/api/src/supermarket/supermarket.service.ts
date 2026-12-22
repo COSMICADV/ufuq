@@ -110,6 +110,8 @@ export interface TillBranch {
 
 export interface SupermarketMePayload {
   readonly enabled: boolean;
+  /** supermarket, retail, clothing or perfume; null when the company is not a store. */
+  readonly activity: string | null;
   readonly owner: boolean;
   readonly role: SupermarketRole | null;
   readonly user_id: string;
@@ -437,6 +439,7 @@ export class SupermarketService extends TenantScopedService {
       });
       const base = {
         enabled: access.enabled,
+        activity: access.activity,
         owner: access.owner,
         role: access.role,
         user_id: ctx.userId,
