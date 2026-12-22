@@ -522,7 +522,16 @@ export class CreateOrderDto {
   redeem_line?: number;
 }
 
-export const ORDER_VIEWS = ['active', 'kitchen', 'waiter', 'pickup', 'history'] as const;
+export const ORDER_VIEWS = [
+  'active',
+  'kitchen',
+  'waiter',
+  'pickup',
+  'history',
+  // The delivery screen, and a rider's own run.
+  'delivery',
+  'rides',
+] as const;
 export type OrderView = (typeof ORDER_VIEWS)[number];
 
 export class OrdersQueryDto {
@@ -999,4 +1008,98 @@ export class StampAdjustDto {
   @Text(300)
   @MinLength(1)
   note!: string;
+}
+
+// ---------------------------------------------------------------------------
+// Delivery: riders and their cash
+// ---------------------------------------------------------------------------
+
+export class RiderDto {
+  @IsUUID()
+  rider_id!: string;
+}
+
+export class DoorPaymentDto {
+  @IsIn(['cash', 'card'])
+  paid_by!: 'cash' | 'card';
+}
+
+export class RiderQueryDto {
+  @IsUUID()
+  rider_id!: string;
+}
+
+export class RiderSettleDto {
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{8,64}$/)
+  client_key!: string;
+
+  @IsUUID()
+  rider_id!: string;
+
+  @DecimalString()
+  @IsAmount('non_negative')
+  counted_cash!: string;
+
+  @IsOptional()
+  @Text(300)
+  note?: string | null;
+}
+
+/** The public order page of a restaurant or cafe: no session, checked here and again in the service. */
+export class PlaceMenuOrderDto {
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{8,64}$/)
+  client_key!: string;
+
+  @Text(120)
+  @MinLength(2)
+  name!: string;
+
+  @Text(30)
+  @MinLength(5)
+  phone!: string;
+
+  @IsIn(['delivery', 'pickup'])
+  mode!: 'delivery' | 'pickup';
+
+  @ValidateIf((dto: PlaceMenuOrderDto) => dto.mode === 'delivery')
+  @Text(400)
+  @MinLength(5)
+  address?: string | null;
+
+  @OptionalText(500)
+  note?: string | null;
+
+  @IsIn(['cash', 'card'])
+  payment!: 'cash' | 'card';
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(40)
+  @ValidateNested({ each: true })
+  @Type(() => OrderLineDto)
+  items!: OrderLineDto[];
+}
+
+export class MenuOnlineSettingsDto {
+  @IsBoolean()
+  enabled!: boolean;
+
+  @IsBoolean()
+  delivery!: boolean;
+
+  @IsBoolean()
+  pickup!: boolean;
+
+  @DecimalString()
+  @IsAmount('non_negative')
+  delivery_fee!: string;
+
+  @DecimalString()
+  @IsAmount('non_negative')
+  min_order!: string;
+
+  @OptionalText(300)
+  note?: string | null;
 }

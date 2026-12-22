@@ -188,6 +188,19 @@ const RESTAURANT_NAV = [
     (me: RestaurantMe) => !me.owner && me.actions.includes('pickup'),
   ],
   [
+    'restaurant-delivery',
+    'delivery',
+    'M3 7h11v9H3ZM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
+    (me: RestaurantMe) => me.owner || me.actions.includes('delivery.manage'),
+  ],
+  [
+    'rides',
+    'rides',
+    'M5 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4M19 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4M5 15l4-6h5l3 6M9 9l-1-3H6',
+    // The rider's own run: the delivery screen shows everyone's.
+    (me: RestaurantMe) => !me.owner && me.actions.includes('delivery.ride'),
+  ],
+  [
     'orders',
     'orders',
     'M7 3h10v18l-2-1.5L12 21l-3-1.5L7 21ZM10 8h4M10 12h4M10 16h2',

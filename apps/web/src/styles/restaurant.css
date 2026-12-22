@@ -1969,3 +1969,94 @@ p.shift-diff {
   align-items: center;
   gap: 12px;
 }
+
+/* Cafe phase 4: the delivery screen, the rider's run, the order page settings. */
+.delivery__columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.delivery__columns > section {
+  display: grid;
+  gap: 10px;
+}
+.delivery__rider {
+  display: grid;
+  gap: 4px;
+  font-size: var(--font-body-sm);
+}
+.delivery__due {
+  margin: 0;
+}
+.delivery__due small {
+  color: var(--text-secondary);
+}
+.delivery__cash {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.delivery__cash li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+.delivery__cash li > span {
+  display: grid;
+  gap: 2px;
+}
+.delivery__cash small {
+  color: var(--text-secondary);
+}
+.delivery__handin {
+  display: grid;
+  gap: 12px;
+}
+.delivery__pages {
+  display: grid;
+  gap: 16px;
+}
+.delivery__page {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+.delivery__page h3 {
+  margin: 0;
+}
+.delivery__modes,
+.delivery__fields,
+.delivery__save,
+.delivery__link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.delivery__fields > * {
+  flex: 1 1 180px;
+}
+.delivery__link code {
+  overflow-wrap: anywhere;
+}
+.rides__list {
+  display: grid;
+  gap: 12px;
+  max-inline-size: 560px;
+}
+.rides__cash {
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  background: rgba(var(--rgb-accent), 0.08);
+}

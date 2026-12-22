@@ -117,11 +117,14 @@ function Handover({
   };
 
   const allowed = (order: Order): boolean =>
-    order.type === 'dine_in'
-      ? canDo(me, 'serve')
-      : order.type === 'takeaway'
-        ? canDo(me, 'pickup')
-        : canDo(me, 'deliver');
+    // An online delivery goes out with a rider, from the delivery screen.
+    order.type === 'delivery' && (order as Order & { channel?: string }).channel === 'online'
+      ? false
+      : order.type === 'dine_in'
+        ? canDo(me, 'serve')
+        : order.type === 'takeaway'
+          ? canDo(me, 'pickup')
+          : canDo(me, 'deliver');
 
   return (
     <div className="handover">

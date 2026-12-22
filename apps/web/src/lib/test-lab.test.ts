@@ -55,3 +55,15 @@ describe('test lab', () => {
     expect(currentOf(lab)?.company.id).toBe('c2');
   });
 });
+
+describe('test lab role names', () => {
+  it('has a name for every staff role, so the switcher never fails on a new one', async () => {
+    const { createTranslator } = await import('@ufuq/i18n');
+    const { RESTAURANT_ROLES } = await import('./restaurant');
+    const roles = [...RESTAURANT_ROLES, 'supervisor', 'branch_manager', 'buyer', 'picker'];
+    for (const locale of ['en', 'ar', 'fr', 'de', 'it'] as const) {
+      const t = createTranslator(locale);
+      for (const role of roles) expect(t(`test_lab.role.${role}`)).not.toBe('');
+    }
+  });
+});

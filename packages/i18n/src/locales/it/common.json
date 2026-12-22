@@ -3762,7 +3762,9 @@
       "team": "Staff del ristorante",
       "stock": "Scorte del bar",
       "cafe": "Impostazioni caffè",
-      "customers": "Clienti"
+      "customers": "Clienti",
+      "delivery": "Consegne",
+      "rides": "Le mie consegne"
     },
     "live": {
       "live": "In diretta",
@@ -3788,7 +3790,7 @@
       "cashier": "Prende gli ordini in cassa, consegna asporto e delivery e può annullare gli ordini non completati.",
       "waiter": "Viene avvisato appena un ordine al tavolo è pronto, vede tavolo e piatti e lo segna come servito.",
       "kitchen": "Vede subito ogni nuovo ordine sullo schermo cucina, senza prezzi, e lo segna in preparazione e pronto.",
-      "delivery": "Fattorino del ristorante. La sua bacheca consegne arriva nella prossima fase.",
+      "delivery": "Consegna gli ordini e porta i contanti alla cassa.",
       "barista": "Vede gli scontrini delle bevande al bar, li segna pronti e registra scarti e preparazioni."
     },
     "type": {
@@ -3839,15 +3841,16 @@
       "now": "In questo momento",
       "screens": "Schermate",
       "you_are": "Lavori come {role} presso {branch}.",
-      "delivery_soon": "La tua bacheca consegne arriva con il prossimo aggiornamento.",
       "screen_help": {
         "pos": "Prendi gli ordini con il menù illustrato",
         "kitchen": "Comande in diretta: nuove, in preparazione, pronte",
         "waiter": "Ordini al tavolo pronti da servire",
         "pickup": "Ordini da asporto e delivery pronti da consegnare",
         "orders": "Ordini aperti e storico di oggi",
-        "stock": "Scarti, preparazioni e inventari"
-      }
+        "stock": "Scarti, preparazioni e inventari",
+        "delivery": "Rider, percorsi e pagina ordini"
+      },
+      "delivery_rides": "Apri le tue consegne."
     },
     "branches": {
       "title": "Filiali",
@@ -4480,6 +4483,78 @@
       "note": "Perché",
       "adjust_save": "Correggi la carta",
       "adjust_invalid": "La carta non può scendere sotto zero."
+    },
+    "delivery": {
+      "title": "Consegne",
+      "help": "Le consegne dalla pagina ordini e dalla cassa: assegna ciascuna a un rider, segui il percorso e incassa i contanti dei rider.",
+      "tab_board": "Ordini",
+      "tab_page": "Pagina ordini",
+      "column": {
+        "kitchen": "In cucina",
+        "waiting": "Pronti a partire",
+        "road": "In viaggio",
+        "cash": "Contanti da consegnare"
+      },
+      "none": "Niente qui.",
+      "empty_title": "Nessuna consegna ora",
+      "empty_help": "Le consegne compaiono qui appena vengono create.",
+      "no_riders": "Nessun rider in questa sede: assegna a qualcuno del team il ruolo Consegna.",
+      "online": "Online",
+      "pay_on_cash": "paga in contanti",
+      "pay_on_card": "paga con carta",
+      "paid_cash": "contanti",
+      "paid_card": "carta",
+      "rider": "Rider",
+      "choose_rider": "Scegli un rider",
+      "rider_busy": "{name} · {count} in viaggio",
+      "send_out": "Fai partire",
+      "out_for": "{name} · in viaggio da {count} min",
+      "delivered_cash": "Consegnato · contanti",
+      "delivered_card": "Consegnato · carta",
+      "back": "Non consegnato — rientro",
+      "no_cash": "Nessun rider deve denaro.",
+      "hand_in": "Incassa",
+      "hand_in_title": "Contanti da {name}",
+      "hand_in_confirm": "Metti nella mia cassa",
+      "expected_cash": "Contanti attesi",
+      "card_total": "Pagato con carta",
+      "counted": "Contanti contati",
+      "short_by": "Mancano {amount}",
+      "over_by": "In più di {amount}",
+      "note": "Nota",
+      "note_needed": "Indica perché l’importo è diverso.",
+      "nothing_left": "Niente da consegnare.",
+      "open_shift_first": "Apri prima il tuo turno di cassa: i contanti vanno nel tuo cassetto.",
+      "bad_amount": "Inserisci un importo come 120.50.",
+      "changed": "è cambiato nel frattempo; lo schermo è aggiornato.",
+      "not_yours": "questo ordine è di un altro rider.",
+      "failed": "impossibile salvare. Riprova.",
+      "loading": "Caricamento…",
+      "page_help": "Ogni sede ha il suo link. I clienti ordinano dal menu, a domicilio o da ritirare, e pagano alla porta o alla cassa.",
+      "page_on": "Accetta ordini dalla pagina",
+      "take_delivery": "Consegna",
+      "take_pickup": "Ritiro",
+      "one_mode": "Attiva consegna, ritiro o entrambi.",
+      "fee": "Costo di consegna",
+      "min_order": "Ordine minimo",
+      "page_note": "Nota sulla pagina",
+      "page_note_hint": "Zone servite, orari…",
+      "copy": "Copia link",
+      "copied": "Copiato",
+      "open_page": "Apri la pagina",
+      "save": "Salva",
+      "saved": "Salvato."
+    },
+    "rides": {
+      "title": "Le mie consegne",
+      "help": "Gli ordini assegnati a te: parti, consegna e porta i contanti alla cassa.",
+      "empty_title": "Niente da consegnare",
+      "empty_help": "Gli ordini compaiono qui quando il ristorante te li assegna.",
+      "cooking": "Ancora in cucina.",
+      "take_out": "Parto",
+      "out_since": "In viaggio da {count} min",
+      "cash_title": "Contanti che hai",
+      "cash_help": "{count} ordini consegnati · consegna {amount} in contanti alla cassa."
     }
   },
   "restaurants": {
@@ -5551,7 +5626,8 @@
       "reception": "Accettazione",
       "finance": "Amministrazione contabile",
       "administration": "Amministrazione",
-      "barista": "Barista"
+      "barista": "Barista",
+      "picker": "Addetto al picking"
     },
     "one_login": "Un solo accesso apre tutto il laboratorio: {email}",
     "added": "Nuove attività aggiunte al laboratorio: {count}"
@@ -5610,5 +5686,41 @@
     "pay_on_delivery_card": "Paga il fattorino con carta.",
     "order_again": "Ordina di nuovo",
     "track_missing": "Ordine non trovato su questa pagina."
+  },
+  "menu_shop": {
+    "terms_delivery": "Consegna {fee} · ordine minimo {min}",
+    "terms_pickup": "Ritiro in sede",
+    "mode_legend": "Come lo vuoi?",
+    "mode_delivery": "Consegna",
+    "mode_pickup": "Ritiro",
+    "mode_closed": "Questa sede non accetta questo tipo di ordine ora.",
+    "categories": "Sezioni del menu",
+    "all": "Tutto",
+    "from": "da {price}",
+    "choose": "Scegli",
+    "choose_more": "Nell’ordine: {count} · aggiungi",
+    "size": "Formato",
+    "extras": "Extra",
+    "rule_one": "scegline uno",
+    "rule_up_to": "fino a {max}",
+    "rule_range": "da {min} a {max}",
+    "item_note": "Qualcosa da sapere? (facoltativo)",
+    "add_to_order": "Aggiungi · {price}",
+    "back_to_menu": "← Torna al menu",
+    "subtotal": "Ordine",
+    "tax": "IVA",
+    "tax_inside": "IVA inclusa",
+    "note_hint": "Piano, riferimento, senza cipolla…",
+    "final_note": "I prezzi vengono ricontrollati all’ordine.",
+    "pay_delivery_cash": "Contanti al rider",
+    "pay_delivery_card": "Carta al rider",
+    "pay_pickup_cash": "Contanti alla cassa",
+    "pay_pickup_card": "Carta alla cassa",
+    "step_received": "Ricevuto",
+    "step_preparing": "In preparazione",
+    "step_ready": "Pronto da ritirare",
+    "step_on_the_way": "In arrivo",
+    "step_done_delivery": "Consegnato",
+    "step_done_pickup": "Ritirato"
   }
 }

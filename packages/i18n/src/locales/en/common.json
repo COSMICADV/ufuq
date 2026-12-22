@@ -3762,7 +3762,9 @@
       "team": "Restaurant team",
       "stock": "Bar stock",
       "cafe": "Cafe setup",
-      "customers": "Customers"
+      "customers": "Customers",
+      "delivery": "Delivery",
+      "rides": "My deliveries"
     },
     "live": {
       "live": "Live",
@@ -3788,7 +3790,7 @@
       "cashier": "Takes orders on the POS, hands over take-away and delivery orders, and can cancel unfinished orders.",
       "waiter": "Is told the moment a dine-in order is ready, sees its table and items, and marks it served.",
       "kitchen": "Sees every new order on the kitchen screen at once, without any prices, and marks it preparing and done.",
-      "delivery": "Restaurant delivery staff. Their delivery dashboard arrives in the next phase.",
+      "delivery": "Takes delivery orders out and hands the cash in at the till.",
       "barista": "Sees drink tickets on the bar screen, marks them made, and logs waste and batch prep."
     },
     "type": {
@@ -3839,15 +3841,16 @@
       "now": "Right now",
       "screens": "Screens",
       "you_are": "You work as {role} at {branch}.",
-      "delivery_soon": "Your delivery dashboard arrives in the next update.",
       "screen_help": {
         "pos": "Take orders with the visual menu",
         "kitchen": "Live tickets: new, preparing, done",
         "waiter": "Dine-in orders ready to serve",
         "pickup": "Take-away and delivery orders ready to hand over",
         "orders": "Open orders and today's history",
-        "stock": "Waste, batch prep and stock counts"
-      }
+        "stock": "Waste, batch prep and stock counts",
+        "delivery": "Riders, the road, and the order page"
+      },
+      "delivery_rides": "Open your deliveries."
     },
     "branches": {
       "title": "Branches",
@@ -4480,6 +4483,78 @@
       "note": "Why",
       "adjust_save": "Correct the card",
       "adjust_invalid": "The card cannot go below zero."
+    },
+    "delivery": {
+      "title": "Delivery",
+      "help": "Delivery orders from the order page and the POS: give each to a rider, follow the road, and take the riders’ cash at the till.",
+      "tab_board": "Orders",
+      "tab_page": "Order page",
+      "column": {
+        "kitchen": "In the kitchen",
+        "waiting": "Ready to go",
+        "road": "On the road",
+        "cash": "Cash to hand in"
+      },
+      "none": "Nothing here.",
+      "empty_title": "No deliveries now",
+      "empty_help": "Delivery orders appear here as soon as they are placed.",
+      "no_riders": "No rider at this branch yet: give someone the Delivery role in the restaurant team.",
+      "online": "Online",
+      "pay_on_cash": "pays cash",
+      "pay_on_card": "pays by card",
+      "paid_cash": "cash",
+      "paid_card": "card",
+      "rider": "Rider",
+      "choose_rider": "Choose a rider",
+      "rider_busy": "{name} · {count} out",
+      "send_out": "Send out",
+      "out_for": "{name} · out for {count} min",
+      "delivered_cash": "Delivered · cash",
+      "delivered_card": "Delivered · card",
+      "back": "Not delivered — back",
+      "no_cash": "No rider owes money.",
+      "hand_in": "Take the cash",
+      "hand_in_title": "Cash from {name}",
+      "hand_in_confirm": "Put it in my till",
+      "expected_cash": "Cash expected",
+      "card_total": "Paid by card",
+      "counted": "Cash counted",
+      "short_by": "Short by {amount}",
+      "over_by": "Over by {amount}",
+      "note": "Note",
+      "note_needed": "Say why the cash is different.",
+      "nothing_left": "Nothing left to hand in.",
+      "open_shift_first": "Open your till shift first: the cash goes into your drawer.",
+      "bad_amount": "Enter an amount like 120.50.",
+      "changed": "it changed meanwhile; the screen is up to date now.",
+      "not_yours": "this order is with another rider.",
+      "failed": "could not save. Try again.",
+      "loading": "Loading…",
+      "page_help": "Each branch has its own link. Customers order from the menu, for delivery or pickup, and pay at the door or the counter.",
+      "page_on": "Take orders on the page",
+      "take_delivery": "Delivery",
+      "take_pickup": "Pickup",
+      "one_mode": "Turn on delivery, pickup or both.",
+      "fee": "Delivery fee",
+      "min_order": "Smallest order",
+      "page_note": "Note on the page",
+      "page_note_hint": "Areas you deliver to, hours…",
+      "copy": "Copy link",
+      "copied": "Copied",
+      "open_page": "Open the page",
+      "save": "Save",
+      "saved": "Saved."
+    },
+    "rides": {
+      "title": "My deliveries",
+      "help": "Orders given to you: take them out, deliver them, and hand the cash in at the till.",
+      "empty_title": "Nothing to deliver",
+      "empty_help": "Orders appear here when the restaurant gives them to you.",
+      "cooking": "Still in the kitchen.",
+      "take_out": "Take it out",
+      "out_since": "On the road for {count} min",
+      "cash_title": "Cash you hold",
+      "cash_help": "{count} delivered orders · hand {amount} in cash at the till."
     }
   },
   "restaurants": {
@@ -5551,7 +5626,8 @@
       "reception": "Reception",
       "finance": "Finance",
       "administration": "Administration",
-      "barista": "Barista"
+      "barista": "Barista",
+      "picker": "Picker"
     },
     "one_login": "One login opens the whole lab: {email}",
     "added": "New businesses added to your lab: {count}"
@@ -5610,5 +5686,41 @@
     "pay_on_delivery_card": "Pay the rider by card.",
     "order_again": "Order again",
     "track_missing": "This order could not be found on this page."
+  },
+  "menu_shop": {
+    "terms_delivery": "Delivery {fee} · smallest order {min}",
+    "terms_pickup": "Pickup at the branch",
+    "mode_legend": "How do you want it?",
+    "mode_delivery": "Delivery",
+    "mode_pickup": "Pickup",
+    "mode_closed": "This branch is not taking that kind of order now.",
+    "categories": "Menu sections",
+    "all": "All",
+    "from": "from {price}",
+    "choose": "Choose",
+    "choose_more": "In order: {count} · add",
+    "size": "Size",
+    "extras": "Extras",
+    "rule_one": "pick one",
+    "rule_up_to": "up to {max}",
+    "rule_range": "pick {min} to {max}",
+    "item_note": "Anything we should know? (optional)",
+    "add_to_order": "Add · {price}",
+    "back_to_menu": "← Back to the menu",
+    "subtotal": "Food",
+    "tax": "VAT",
+    "tax_inside": "Includes VAT",
+    "note_hint": "Floor, landmark, no onions…",
+    "final_note": "Prices are checked again when you order.",
+    "pay_delivery_cash": "Cash to the rider",
+    "pay_delivery_card": "Card to the rider",
+    "pay_pickup_cash": "Cash at the counter",
+    "pay_pickup_card": "Card at the counter",
+    "step_received": "Received",
+    "step_preparing": "Being made",
+    "step_ready": "Ready to collect",
+    "step_on_the_way": "On the way",
+    "step_done_delivery": "Delivered",
+    "step_done_pickup": "Collected"
   }
 }
