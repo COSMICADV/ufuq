@@ -251,7 +251,7 @@ const owner = (path: string, key: string | null = OWNER_KEY) => {
 };
 
 let group = '';
-let labs: { company_id: string; activity: string; email: string }[] = [];
+let labs: { company_id: string; kind: string; activity: string; email: string }[] = [];
 
 describe('test lab — building', () => {
   it('needs the owner key', async () => {
@@ -264,10 +264,10 @@ describe('test lab — building', () => {
     expect(r.status).toBe(201);
     group = r.body.data.group as string;
     labs = r.body.data.companies;
-    expect(labs.map((c) => c.activity)).toEqual([
+    expect(labs.map((c) => c.kind)).toEqual([
       'supermarket',
       'food',
-      'food',
+      'cafe',
       'medical',
       'retail',
       'clothing',
@@ -277,10 +277,10 @@ describe('test lab — building', () => {
       'other',
       'personal',
     ]);
-    expect(labs[0]!.email).toBe(TESTER.email);
-    expect(labs[1]!.email).toBe('tester+lab-food@lab.test');
-    // The second restaurant is the cafe: counter first, VAT inside prices, tips.
-    expect(labs[2]!.email).toBe('tester+lab-cafe@lab.test');
+    // One login: every owner account has the tester's own email.
+    expect(new Set(labs.map((c) => c.email))).toEqual(new Set([TESTER.email]));
+    // The cafe is a restaurant run counter first, VAT inside prices, tips.
+    expect(labs[2]!.activity).toBe('food');
     const cafe = await withTenant(prisma, labs[2]!.company_id, (tx) =>
       tx.restaurantSettings.findUnique({ where: { companyId: labs[2]!.company_id } }),
     );
@@ -289,10 +289,11 @@ describe('test lab — building', () => {
     expect((await owner('').send({ ...TESTER, name: 'Tess' })).status).toBe(409);
   });
 
-  it('gives an alias when the email is already in use', async () => {
+  it('uses name+lab@ for the whole lab when the email is already in use', async () => {
     const r = await owner('').send({ ...TAKEN, name: 'Taken' });
     expect(r.status).toBe(201);
-    expect(r.body.data.companies[0].email).toBe('taken+lab-supermarket@lab.test');
+    const emails = new Set(r.body.data.companies.map((c: { email: string }) => c.email));
+    expect(emails).toEqual(new Set(['taken+lab@lab.test']));
   });
 });
 
@@ -305,10 +306,50 @@ describe('test lab — switching', () => {
     expect(lab.lab).toBe(true);
     expect(lab.companies).toHaveLength(11);
     expect(lab.companies[0].people[0]).toMatchObject({ role_key: 'admin', email: TESTER.email });
-    // Adding the cafe to a lab that has one gives back the same cafe.
-    const again = await tester.post('/test-lab/cafe');
-    expect(again.status).toBe(201);
-    expect(again.body.data.email).toBe('tester+lab-cafe@lab.test');
+    expect(lab).toMatchObject({ login_email: TESTER.email, added: [] });
+  });
+
+  it('adds a kind of business the lab is missing when its login opens the switcher', async () => {
+    // A lab from before the cafe existed: its cafe is just another company.
+    const old = labs[2]!.company_id;
+    await withTenant(prisma, old, (tx) =>
+      tx.company.update({ where: { id: old }, data: { testLabKind: null, name: 'Old cafe' } }),
+    );
+    const tester = await api(TESTER);
+    const lab = (await tester.get('/test-lab')).body.data;
+    expect(lab.added).toEqual(['cafe']);
+    expect(lab.companies).toHaveLength(12);
+    const fresh = lab.companies.find((c: { lab_kind: string | null }) => c.lab_kind === 'cafe');
+    expect(fresh.people[0]).toMatchObject({ role_key: 'admin', email: TESTER.email });
+    const settings = await withTenant(prisma, fresh.id, (tx) =>
+      tx.restaurantSettings.findUnique({ where: { companyId: fresh.id } }),
+    );
+    expect(settings).toMatchObject({ counterFirst: true });
+    // Opening it again adds nothing; a cashier or another tester never adds.
+    expect((await tester.get('/test-lab')).body.data.added).toEqual([]);
+  });
+
+  it("gives an old lab one login: every owner account takes the caller's email", async () => {
+    const taken = await api({ email: 'taken+lab@lab.test', password: TAKEN.password });
+    const lab = (await taken.get('/test-lab')).body.data;
+    const food = lab.companies.find((c: { lab_kind: string }) => c.lab_kind === 'food');
+    // As labs were built before: the restaurant had an email of its own.
+    await withTenant(prisma, food.id, (tx) =>
+      tx.user.update({
+        where: { id: food.people[0].user_id },
+        data: { email: 'taken+lab-food@lab.test' },
+      }),
+    );
+    const r = await taken.post('/test-lab/one-login');
+    expect(r.status).toBe(200);
+    expect(r.body.data).toMatchObject({ email: 'taken+lab@lab.test', moved: 1, skipped: [] });
+    const after = (await taken.get('/test-lab')).body.data;
+    const owners = after.companies.map((c: { people: { email: string }[] }) => c.people[0]!.email);
+    expect(new Set(owners)).toEqual(new Set(['taken+lab@lab.test']));
+    // Signing in with the one email still lands on the supermarket, the oldest.
+    tokens.delete('taken+lab@lab.test');
+    const again = await api({ email: 'taken+lab@lab.test', password: TAKEN.password });
+    expect((await again.get('/supermarket/me')).body.data).toMatchObject({ owner: true });
   });
 
   it('switches to the restaurant owner and ends the old session', async () => {
@@ -350,7 +391,7 @@ describe('test lab — switching', () => {
     );
     expect((await tester.post('/test-lab/switch').send({ user_id: realUser.id })).status).toBe(404);
     // Another tester's lab is out of reach too.
-    const other = await api({ email: 'taken+lab-food@lab.test', password: TAKEN.password });
+    const other = await api({ email: 'taken+lab@lab.test', password: TAKEN.password });
     const otherId = (await other.get('/test-lab')).body.data.current_user_id as string;
     expect((await tester.post('/test-lab/switch').send({ user_id: otherId })).status).toBe(404);
   });
@@ -364,7 +405,10 @@ describe('test lab — switching', () => {
     expect(r.status).toBe(201);
     const coworker = await api({ email: 'coworker@lab.test', password: 'coworker-password-2026' });
     const lab = (await coworker.get('/test-lab')).body.data;
-    expect(lab.companies).toHaveLength(11);
+    expect(lab.companies).toHaveLength(12);
+    expect(lab).toMatchObject({ login_email: null, added: [] });
+    // Only the lab's own login can change the lab's owner accounts.
+    expect((await coworker.post('/test-lab/one-login')).status).toBe(403);
   });
 
   it('every switch is recorded', async () => {

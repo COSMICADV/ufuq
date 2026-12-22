@@ -5354,6 +5354,8 @@
       "finance": "Finanzen",
       "administration": "Verwaltung",
       "barista": "Barista"
-    }
+    },
+    "one_login": "Ein Login öffnet das ganze Labor: {email}",
+    "added": "Neue Unternehmen in Ihrem Labor: {count}"
   }
 }

@@ -4,7 +4,9 @@
  * A lab is a group of companies, one for each kind of business (and one
  * Personal workspace), that the team uses to see the product exactly as
  * customers do. Only the platform owner (owner key) creates a lab or adds a
- * tester to one. Anyone signed in to a lab company may switch to any active
+ * tester to one. Every company's owner account shares one email and
+ * password, so one login opens the lab, and a kind of business added to the
+ * platform later joins the lab when that login next opens the switcher. Anyone signed in to a lab company may switch to any active
  * account of a company in the same lab — an owner, a cashier, a waiter — and
  * to nothing else: real companies belong to no lab.
  */
@@ -20,26 +22,25 @@ import type { ClientType, CreatedSession } from '../auth/session.service.js';
 import { AppException } from '../common/app-exception.js';
 import { PRISMA_CLIENT } from '../common/db.tokens.js';
 import { ERROR_CODES } from '../common/errors.js';
-import type { BusinessActivity } from '../public-site/public.dto.js';
+import { BUSINESS_ACTIVITIES } from '../public-site/public.dto.js';
 
 import type { AddTesterDto, CreateTestLabDto } from './test-lab.dto.js';
 
-/** The businesses of a lab, in the order the switcher shows them, then Personal. */
-export const LAB_ACTIVITIES = [
-  'supermarket',
-  'food',
-  'medical',
-  'retail',
-  'clothing',
-  'perfume',
-  'fitness',
-  'beauty',
-  'other',
-] as const satisfies readonly BusinessActivity[];
+/** One kind of business a lab holds: a company of its own in every lab. */
+export interface LabKind {
+  /** Stored on the company (`test_lab_kind`); one company per kind per lab. */
+  readonly key: string;
+  /** The company's business activity; 'personal' for the Personal workspace. */
+  readonly activity: string;
+  readonly name: string;
+  /** A restaurant run as a cafe (counter first, VAT in prices, tips). */
+  readonly cafe?: boolean;
+}
 
-const LAB_NAMES: Readonly<Record<string, string>> = {
+const NAMES: Readonly<Record<string, string>> = {
   supermarket: 'Test lab · Supermarket',
   food: 'Test lab · Restaurant',
+  cafe: 'Test lab · Cafe',
   medical: 'Test lab · Clinic',
   retail: 'Test lab · Retail shop',
   clothing: 'Test lab · Clothing store',
@@ -48,11 +49,49 @@ const LAB_NAMES: Readonly<Record<string, string>> = {
   beauty: 'Test lab · Beauty salon',
   other: 'Test lab · Other business',
   personal: 'Test lab · Personal',
-  cafe: 'Test lab · Cafe',
 };
+
+/** The switcher's order; an activity not listed here goes after these. */
+const ORDER = [
+  'supermarket',
+  'food',
+  'medical',
+  'retail',
+  'clothing',
+  'perfume',
+  'fitness',
+  'beauty',
+];
+
+function nameOf(key: string): string {
+  return NAMES[key] ?? `Test lab · ${key.charAt(0).toUpperCase()}${key.slice(1)}`;
+}
+
+/**
+ * Every kind of business a lab holds, built from the platform's own list of
+ * business activities: an activity added there joins every lab by itself
+ * (the next time the lab's owner opens the switcher). A variant of an
+ * activity, such as the cafe, is listed here; the Personal workspace is last.
+ */
+export const LAB_KINDS: readonly LabKind[] = (() => {
+  const rank = (a: string): number => {
+    const i = ORDER.indexOf(a);
+    return i === -1 ? ORDER.length + (a === 'other' ? 1 : 0) : i;
+  };
+  const activities = [...BUSINESS_ACTIVITIES].sort((a, b) => rank(a) - rank(b));
+  const kinds: LabKind[] = [];
+  for (const activity of activities) {
+    kinds.push({ key: activity, activity, name: nameOf(activity) });
+    if (activity === 'food')
+      kinds.push({ key: 'cafe', activity, name: nameOf('cafe'), cafe: true });
+  }
+  kinds.push({ key: 'personal', activity: 'personal', name: nameOf('personal') });
+  return kinds;
+})();
 
 export interface LabCompany {
   readonly company_id: string;
+  readonly kind: string;
   readonly activity: string;
   readonly email: string;
 }
@@ -60,10 +99,15 @@ export interface LabCompany {
 export interface LabPayload {
   readonly lab: boolean;
   readonly current_user_id: string;
+  /** The lab's one login: the email of the caller's owner account, if it is one. */
+  readonly login_email: string | null;
+  /** Companies added to the lab by this request (new kinds of business). */
+  readonly added: readonly string[];
   readonly companies: readonly {
     readonly id: string;
     readonly name: string;
     readonly kind: string;
+    readonly lab_kind: string | null;
     readonly activity: string | null;
     readonly people: readonly {
       readonly user_id: string;
@@ -80,6 +124,16 @@ export function aliasOf(email: string, tag: string): string {
   const at = email.lastIndexOf('@');
   const local = email.slice(0, at).split('+')[0] ?? '';
   return `${local}+${tag}@${email.slice(at + 1)}`;
+}
+
+/** Prisma's unique-constraint failure (P2002), whatever wraps it. */
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code: unknown }).code === 'P2002'
+  );
 }
 
 function notFound(): AppException {
@@ -108,78 +162,152 @@ export class TestLabService {
     return found.length === 0;
   }
 
+  /** Some account with this email belongs to a lab company. */
+  private async inLab(email: string): Promise<boolean> {
+    const found = await withPlatformContext(this.prisma, (tx) => lookupUsersByEmail(tx, email));
+    for (const account of found) {
+      const company = await this.audit.withTenant(account.companyId, (tx) =>
+        tx.company.findUnique({
+          where: { id: account.companyId },
+          select: { testLabGroup: true },
+        }),
+      );
+      if (company?.testLabGroup) return true;
+    }
+    return false;
+  }
+
   /**
    * The owner builds a lab for one tester: a company for each kind of
    * business and a Personal workspace, each with the tester as its owner.
-   * The tester signs in with their own email (the supermarket) when it is
-   * free, and every other company with `name+lab-<kind>@domain`.
+   * Every one of those owner accounts has the same email and password (an
+   * email is unique per company), so the tester signs in once and switches.
+   * The email is the tester's own when no account uses it, otherwise
+   * `name+lab@domain`, so a real account never shares a password check
+   * with the lab.
    */
   async create(dto: CreateTestLabDto): Promise<{ group: string; companies: LabCompany[] }> {
     this.policy(dto.password);
+    // The same tester's lab exists already: their email opens it.
+    if (await this.inLab(dto.email))
+      throw new AppException(ERROR_CODES.CONFLICT, 409, { fields: { email: [dto.email] } });
+    const email = (await this.emailFree(dto.email)) ? dto.email : aliasOf(dto.email, 'lab');
+    if (!(await this.emailFree(email)))
+      throw new AppException(ERROR_CODES.CONFLICT, 409, { fields: { email: [email] } });
     const passwordHash = await this.passwords.hash(dto.password);
     const group = generateId();
-    const plan: { activity: string; email: string; cafe?: boolean }[] = [
-      ...LAB_ACTIVITIES,
-      'personal' as const,
-    ].map((activity) => ({ activity, email: aliasOf(dto.email, `lab-${activity}`) }));
-    // The cafe: a restaurant run counter first, beside the restaurant.
-    plan.splice(2, 0, { activity: 'food', email: aliasOf(dto.email, 'lab-cafe'), cafe: true });
-    // The tester's own email opens the supermarket, unless it is already in use.
-    if (await this.emailFree(dto.email)) plan[0] = { activity: 'supermarket', email: dto.email };
-    for (const p of plan) {
-      if (!(await this.emailFree(p.email)))
-        throw new AppException(ERROR_CODES.CONFLICT, 409, { fields: { email: [p.email] } });
-    }
     const out: LabCompany[] = [];
-    for (const p of plan) {
-      out.push(
-        await this.makeCompany(group, p.activity, p.email, dto.name, passwordHash, p.cafe === true),
-      );
+    for (const kind of LAB_KINDS) {
+      out.push(await this.makeCompany(group, kind, email, dto.name, passwordHash));
     }
     return { group, companies: out };
   }
 
   /**
-   * A lab built before the cafe existed gets one: its owner adds it from
-   * inside the lab, signing in to it with the same password.
+   * The caller's own owner account in the lab, with what a new company of
+   * the lab copies from it; null for anyone else (a cashier, a tester).
    */
-  async addCafe(ctx: AuthContext): Promise<LabCompany> {
-    const group = await this.labOf(ctx);
-    if (!group) throw notFound();
-    if (!['admin', 'super_admin'].includes(ctx.roleKey))
-      throw new AppException(ERROR_CODES.FORBIDDEN, 403);
-    const people = await this.people(group);
-    const existing = people.find((p) => p.companyName === LAB_NAMES.cafe);
-    if (existing)
-      return { company_id: existing.companyId, activity: 'food', email: existing.email };
-    const me = await this.audit.withTenant(ctx.companyId, (tx) =>
+  private async ownerLogin(
+    ctx: AuthContext,
+    rows: readonly TestLabPersonRow[],
+  ): Promise<{ email: string; displayName: string; passwordHash: string } | null> {
+    const me = rows.find((r) => r.userId === ctx.userId);
+    if (!me?.companyOwner) return null;
+    const user = await this.audit.withTenant(ctx.companyId, (tx) =>
       tx.user.findUniqueOrThrow({
         where: { id: ctx.userId },
         select: { email: true, displayName: true, passwordHash: true },
       }),
     );
-    if (!me.passwordHash) throw new AppException(ERROR_CODES.FORBIDDEN, 403);
-    const email = aliasOf(me.email, 'lab-cafe');
-    if (!(await this.emailFree(email)))
-      throw new AppException(ERROR_CODES.CONFLICT, 409, { fields: { email: [email] } });
-    return this.makeCompany(
-      group,
-      'food',
-      email,
-      me.displayName ?? 'Tester',
-      me.passwordHash,
-      true,
-    );
+    if (!user.passwordHash) return null;
+    return {
+      email: user.email,
+      displayName: user.displayName ?? 'Tester',
+      passwordHash: user.passwordHash,
+    };
+  }
+
+  /**
+   * Add every kind of business the lab does not have yet, owned by the
+   * caller's login. Two requests at once cannot add a kind twice: the
+   * second meets the one-company-per-kind index and is skipped.
+   */
+  private async fill(
+    group: string,
+    rows: readonly TestLabPersonRow[],
+    login: { email: string; displayName: string; passwordHash: string },
+  ): Promise<string[]> {
+    const have = new Set(rows.map((r) => r.labKind).filter((k): k is string => k !== null));
+    const added: string[] = [];
+    for (const kind of LAB_KINDS) {
+      if (have.has(kind.key)) continue;
+      try {
+        await this.makeCompany(group, kind, login.email, login.displayName, login.passwordHash);
+        added.push(kind.key);
+      } catch (error) {
+        if (isUniqueViolation(error)) continue;
+        throw error;
+      }
+    }
+    return added;
+  }
+
+  /**
+   * Give every company's owner account in the lab the caller's email and
+   * password, so one login opens the whole lab. Staff and other testers
+   * keep their own. A company where someone else already uses that email
+   * is left as it is and reported.
+   */
+  async oneLogin(ctx: AuthContext): Promise<{ email: string; moved: number; skipped: string[] }> {
+    const group = await this.labOf(ctx);
+    if (!group) throw notFound();
+    const rows = await this.people(group);
+    const login = await this.ownerLogin(ctx, rows);
+    if (!login) throw new AppException(ERROR_CODES.FORBIDDEN, 403);
+    let moved = 0;
+    const skipped: string[] = [];
+    for (const owner of rows.filter((r) => r.companyOwner && r.userId !== ctx.userId)) {
+      const done = await this.audit.withTenant(owner.companyId, async (tx) => {
+        const user = await tx.user.findUniqueOrThrow({
+          where: { id: owner.userId },
+          select: { email: true, passwordHash: true },
+        });
+        if (user.email === login.email && user.passwordHash === login.passwordHash) return 'same';
+        const clash = await tx.user.findFirst({
+          where: { companyId: owner.companyId, email: login.email, id: { not: owner.userId } },
+          select: { id: true },
+        });
+        if (clash) return 'clash';
+        await tx.user.update({
+          where: { id: owner.userId },
+          data: { email: login.email, passwordHash: login.passwordHash },
+        });
+        await this.audit.record(tx, {
+          companyId: owner.companyId,
+          userId: owner.userId,
+          action: 'TEST_LAB_CREATED',
+          entityType: 'user',
+          entityId: owner.userId,
+          oldValues: { email: user.email },
+          newValues: { group, one_login: login.email, by: ctx.userId },
+        });
+        return 'moved';
+      });
+      if (done === 'moved') moved += 1;
+      if (done === 'clash') skipped.push(owner.companyName);
+    }
+    return { email: login.email, moved, skipped };
   }
 
   private async makeCompany(
     group: string,
-    activity: string,
+    kind: LabKind,
     email: string,
     name: string,
     passwordHash: string,
-    cafe: boolean,
   ): Promise<LabCompany> {
+    const { activity } = kind;
+    const cafe = kind.cafe === true;
     const companyId = generateId();
     const userId = generateId();
     const personal = activity === 'personal';
@@ -190,7 +318,7 @@ export class TestLabService {
       await tx.company.create({
         data: {
           id: companyId,
-          name: (cafe ? LAB_NAMES.cafe : LAB_NAMES[activity]) ?? 'Test lab',
+          name: kind.name,
           slug: `lab-${companyId}`,
           timezone: 'Africa/Cairo',
           defaultLocale: 'en',
@@ -200,6 +328,7 @@ export class TestLabService {
           employeeCountRange: personal ? null : '11-50',
           status: 'active',
           testLabGroup: group,
+          testLabKind: kind.key,
         },
       });
       await tx.user.create({
@@ -227,10 +356,10 @@ export class TestLabService {
         action: 'TEST_LAB_CREATED',
         entityType: 'company',
         entityId: companyId,
-        newValues: { group, activity, ...(cafe ? { cafe: true } : {}) },
+        newValues: { group, kind: kind.key, activity },
       });
     });
-    return { company_id: companyId, activity, email };
+    return { company_id: companyId, kind: kind.key, activity, email };
   }
 
   /** Another tester for an existing lab: an owner account of its supermarket. */
@@ -271,7 +400,12 @@ export class TestLabService {
         newValues: { group, tester: dto.email },
       });
     });
-    return { company_id: home.companyId, activity: home.businessActivity ?? '', email: dto.email };
+    return {
+      company_id: home.companyId,
+      kind: home.labKind ?? '',
+      activity: home.businessActivity ?? '',
+      email: dto.email,
+    };
   }
 
   /** The caller's lab, or null for a real company. */
@@ -286,16 +420,31 @@ export class TestLabService {
     return withPlatformContext(this.prisma, (tx) => listTestLabPeople(tx, group));
   }
 
+  /**
+   * The switcher's list. When the lab's own login opens it, any kind of
+   * business the lab does not have yet is added first.
+   */
   async show(ctx: AuthContext): Promise<LabPayload> {
     const group = await this.labOf(ctx);
-    if (!group) return { lab: false, current_user_id: ctx.userId, companies: [] };
-    const rows = await this.people(group);
+    if (!group)
+      return {
+        lab: false,
+        current_user_id: ctx.userId,
+        login_email: null,
+        added: [],
+        companies: [],
+      };
+    let rows = await this.people(group);
+    const login = await this.ownerLogin(ctx, rows);
+    const added = login ? await this.fill(group, rows, login) : [];
+    if (added.length) rows = await this.people(group);
     const companies = new Map<string, LabPayload['companies'][number]>();
     for (const r of rows) {
       const company = companies.get(r.companyId) ?? {
         id: r.companyId,
         name: r.companyName,
         kind: r.companyKind,
+        lab_kind: r.labKind,
         activity: r.businessActivity,
         people: [],
       };
@@ -313,7 +462,13 @@ export class TestLabService {
         ],
       });
     }
-    return { lab: true, current_user_id: ctx.userId, companies: [...companies.values()] };
+    return {
+      lab: true,
+      current_user_id: ctx.userId,
+      login_email: login?.email ?? null,
+      added,
+      companies: [...companies.values()],
+    };
   }
 
   /**

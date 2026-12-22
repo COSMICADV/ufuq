@@ -20,6 +20,8 @@ export interface LabCompany {
   readonly id: string;
   readonly name: string;
   readonly kind: string;
+  /** The kind of business it stands for in the lab (e.g. 'cafe'). */
+  readonly lab_kind: string | null;
   readonly activity: string | null;
   readonly people: readonly LabPerson[];
 }
@@ -27,6 +29,10 @@ export interface LabCompany {
 export interface Lab {
   readonly lab: boolean;
   readonly current_user_id: string;
+  /** The one email that opens the whole lab, when the caller signed in with it. */
+  readonly login_email: string | null;
+  /** Kinds of business added to the lab by this request. */
+  readonly added: readonly string[];
   readonly companies: readonly LabCompany[];
 }
 

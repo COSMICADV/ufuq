@@ -5354,6 +5354,8 @@
       "finance": "Amministrazione contabile",
       "administration": "Amministrazione",
       "barista": "Barista"
-    }
+    },
+    "one_login": "Un solo accesso apre tutto il laboratorio: {email}",
+    "added": "Nuove attività aggiunte al laboratorio: {count}"
   }
 }
