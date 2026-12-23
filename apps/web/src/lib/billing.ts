@@ -102,6 +102,9 @@ export const INDUSTRY_SECTIONS = [
   'queue',
   'patients',
   'medical-team',
+  'gym-desk',
+  'gym-classes',
+  'gym',
   'qr',
 ] as const;
 

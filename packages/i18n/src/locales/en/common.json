@@ -5664,7 +5664,8 @@
       "finance": "Finance",
       "administration": "Administration",
       "barista": "Barista",
-      "picker": "Picker"
+      "picker": "Picker",
+      "coach": "Coach"
     },
     "one_login": "One login opens the whole lab: {email}",
     "added": "New businesses added to your lab: {count}"
@@ -5759,5 +5760,181 @@
     "step_on_the_way": "On the way",
     "step_done_delivery": "Delivered",
     "step_done_pickup": "Collected"
+  },
+  "gym": {
+    "nav": {
+      "desk": "Front desk",
+      "classes": "Classes",
+      "setup": "Gym setup"
+    },
+    "loading": "Loading…",
+    "failed": "Something went wrong. Try again.",
+    "not_allowed": "You cannot do this.",
+    "unavailable": {
+      "disabled_title": "Not a gym",
+      "disabled_help": "These screens are for fitness centers.",
+      "forbidden_title": "Not for your role",
+      "forbidden_help": "Ask the owner to give you the front desk or coach role."
+    },
+    "role": {
+      "reception": "Front desk",
+      "coach": "Coach"
+    },
+    "standing": {
+      "active": "Active",
+      "not_started": "Starts later",
+      "expired": "Expired",
+      "used_up": "No visits left",
+      "cancelled": "Cancelled"
+    },
+    "membership": {
+      "until": "until {date}",
+      "visits_left": "{count} visits left"
+    },
+    "plan": {
+      "days": "{days} days",
+      "visits_in_days": "{visits} visits within {days} days"
+    },
+    "day": {
+      "checkins": "Check-ins",
+      "today": "today",
+      "active": "Active members",
+      "members": "with a membership today",
+      "sales": "Memberships sold",
+      "sales_split": "{count} today · cash {cash} · card {card}",
+      "expiring": "Ending this week"
+    },
+    "desk": {
+      "title": "Front desk",
+      "help": "Find a member by name or phone, check them in, or sell a membership.",
+      "find": "Find a member",
+      "search": "Name or phone",
+      "search_failed": "Could not search. Try again.",
+      "new_member": "New member",
+      "no_match": "No one matches. Add them as a new member.",
+      "no_members": "No members yet. Add the first one.",
+      "no_membership": "No membership",
+      "member": "Member",
+      "pick_title": "Choose a member",
+      "pick_help": "Their membership, visits and classes show here.",
+      "in_today": "In today",
+      "nobody_yet": "Nobody has checked in yet today."
+    },
+    "checkin": {
+      "button": "Check in",
+      "ok": "{name} is in. Enjoy the workout!",
+      "ok_visits": "{name} is in · {count} visits left",
+      "again": "{name} already checked in today — no visit used.",
+      "problem": {
+        "none": "No membership. Sell one first.",
+        "expired": "The membership has expired. Renew it.",
+        "used_up": "All visits are used. Sell a new pack.",
+        "not_started": "The membership has not started yet.",
+        "cancelled": "The membership was cancelled.",
+        "active": "Something went wrong. Try again."
+      }
+    },
+    "sell": {
+      "button": "Sell a membership",
+      "title": "Membership for {name}",
+      "plan": "Plan",
+      "starts_on": "Starts on",
+      "paid_by": "Paid by",
+      "paid_cash": "Cash",
+      "paid_card": "Card",
+      "confirm": "Sell · {price}",
+      "done": "Membership sold to {name}.",
+      "no_plans": "No plans on sale. The owner adds them in Gym setup.",
+      "bad_start": "Start today, up to a week back, or up to two months ahead."
+    },
+    "member": {
+      "name": "Name",
+      "phone": "Mobile",
+      "add": "Add member",
+      "same_phone": "A phone the business already knows (from the shop or cafe) is the same person.",
+      "bad_phone": "Enter a valid mobile number.",
+      "memberships": "Memberships",
+      "no_memberships": "No memberships yet.",
+      "bookings": "Booked classes",
+      "visits": "Last visits",
+      "cancel": "Cancel membership",
+      "cancel_title": "Cancel this membership?",
+      "reason": "Why?",
+      "reason_needed": "Write a short reason."
+    },
+    "classes": {
+      "title": "Classes",
+      "help": "The week’s classes. Open one to see who is booked, book a member, or mark who came.",
+      "earlier": "← Earlier",
+      "later": "Later →",
+      "today": "Today",
+      "places": "{booked} of {capacity} booked",
+      "none_title": "No classes this week",
+      "none_owner": "Add weekly classes in Gym setup → Classes.",
+      "none_help": "The owner has not added classes yet.",
+      "nobody": "Nobody booked yet."
+    },
+    "booking": {
+      "add": "Book a member",
+      "book": "Book",
+      "cancel": "Cancel",
+      "attend": "Came",
+      "unattend": "Undo",
+      "attended": "Came",
+      "problem": {
+        "full": "The class is full.",
+        "no_membership": "This member has no membership on that day.",
+        "past": "This class has already happened.",
+        "too_far": "Classes can be booked up to two weeks ahead.",
+        "wrong_day": "This class is not on that day."
+      }
+    },
+    "setup": {
+      "title": "Gym setup",
+      "help": "Your plans and prices, the weekly classes, and who works the front desk or coaches.",
+      "tab_plans": "Plans",
+      "tab_classes": "Classes",
+      "tab_team": "Team",
+      "plans_help": "A plan is a period (one month: 30 days) or a pack of visits valid for some days.",
+      "add_plan": "Add a plan",
+      "edit_plan": "Edit plan",
+      "no_plans": "No plans yet.",
+      "plan_name": "Name",
+      "plan_name_hint": "1 month, 3 months, 12 visits…",
+      "kind": "Kind",
+      "kind_period": "A period",
+      "kind_visits": "A pack of visits",
+      "days": "Days",
+      "valid_days": "Valid for (days)",
+      "visits": "Visits",
+      "price": "Price",
+      "on_sale": "On sale",
+      "off": "Off",
+      "edit": "Edit",
+      "save": "Save",
+      "bad_number": "Enter a whole number in range.",
+      "bad_price": "Enter a price like 900.00.",
+      "bad_time": "Enter a time like 18:30.",
+      "classes_help": "Each class repeats every week on its day and time.",
+      "add_class": "Add a class",
+      "edit_class": "Edit class",
+      "no_classes": "No classes yet.",
+      "class_name": "Name",
+      "class_name_hint": "Yoga, Spinning, Boxing…",
+      "weekday": "Day",
+      "starts_at": "Starts at",
+      "minutes": "{count} min",
+      "minutes_label": "Minutes",
+      "capacity": "Places",
+      "capacity_n": "{count} places",
+      "coach": "Coach",
+      "no_coach": "No coach",
+      "no_coaches": "Give someone the Coach role in the Team tab to choose them here.",
+      "on_timetable": "On the timetable",
+      "team_help": "Front desk: members, check-ins, selling and booking. Coach: the class lists and attendance.",
+      "no_employees": "Add employees first.",
+      "role_for": "Gym role for {name}",
+      "role_none": "Not on the gym team"
+    }
   }
 }

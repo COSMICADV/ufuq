@@ -165,6 +165,7 @@ export function reminderDue(
  */
 const FEATURE_BY_AREA: Readonly<Record<string, PlanFeature>> = {
   medical: 'industry',
+  gym: 'industry',
   // The supermarket sells from stock, so it needs what stock needs.
   supermarket: 'industry',
   warehouses: 'industry',

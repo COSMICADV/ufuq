@@ -1,0 +1,224 @@
+/* 1to1OS Business — fitness centers: the front desk, the week's classes, setup. */
+.gym {
+  display: grid;
+  gap: 16px;
+}
+.gym-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.gym-desk {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(320px, 1.2fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .gym-desk {
+    grid-template-columns: 1fr;
+  }
+}
+.gym-desk__search,
+.gym-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.gym-desk__search > :first-child {
+  flex: 1 1 200px;
+}
+.gym-list,
+.gym-today,
+.gym-plain,
+.gym-sessions {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gym-list button,
+.gym-today button,
+.gym-sessions button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  inline-size: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.gym-list button.is-on,
+.gym-list button:hover,
+.gym-today button:hover,
+.gym-sessions button:hover {
+  border-color: var(--os-accent);
+}
+.gym-list__who {
+  display: grid;
+}
+.gym-list__who small,
+.gym-today small,
+.gym-sessions small {
+  color: var(--text-secondary);
+}
+.gym-membership {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-body-sm);
+}
+.gym-member {
+  display: grid;
+  gap: 14px;
+}
+.gym-member h2,
+.gym-member h3 {
+  margin: 0;
+}
+.gym-member__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.gym-member__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.gym-ok {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--success-bg);
+  color: var(--success-text);
+  font-weight: 600;
+}
+.gym-plain li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.gym-plain li > small {
+  flex-basis: 100%;
+}
+.gym-count {
+  display: inline-block;
+  min-inline-size: 1.6em;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--success-bg);
+  text-align: center;
+  font-size: var(--font-body-sm);
+}
+.gym-form {
+  display: grid;
+  gap: 12px;
+}
+.gym-form__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+.gym-plans {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.gym-plans--row {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+.gym-plans legend {
+  margin-block-end: 6px;
+  font-weight: 600;
+}
+.gym-plans label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.gym-plans label.is-on {
+  border-color: var(--os-accent);
+  background: rgba(var(--rgb-accent), 0.06);
+}
+.gym-plans label > span {
+  display: grid;
+  flex: 1;
+}
+.gym-plans small {
+  color: var(--text-secondary);
+}
+.gym-rows li {
+  justify-content: space-between;
+  padding: 10px 0;
+  border-block-end: 1px solid var(--border-subtle);
+}
+.gym-rows li > span:first-child {
+  display: grid;
+  flex: 1 1 200px;
+}
+.gym-rows li.is-off {
+  opacity: 0.6;
+}
+.gym-rows small {
+  color: var(--text-secondary);
+}
+.gym-week__nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.gym-week {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.gym-week h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: var(--font-body-lg, 1.05rem);
+}
+.gym-sessions button > span {
+  display: grid;
+  flex: 1;
+}
+.gym-roster {
+  display: grid;
+  gap: 12px;
+}
+.gym-roster__row {
+  justify-content: space-between;
+  padding: 6px 0;
+  border-block-end: 1px solid var(--border-subtle);
+}
+.gym-roster__acts {
+  display: inline-flex;
+  gap: 6px;
+}
+.gym-roster__add h3 {
+  margin: 0 0 6px;
+}

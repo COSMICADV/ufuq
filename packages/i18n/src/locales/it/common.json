@@ -5664,7 +5664,8 @@
       "finance": "Amministrazione contabile",
       "administration": "Amministrazione",
       "barista": "Barista",
-      "picker": "Addetto al picking"
+      "picker": "Addetto al picking",
+      "coach": "Allenatore"
     },
     "one_login": "Un solo accesso apre tutto il laboratorio: {email}",
     "added": "Nuove attività aggiunte al laboratorio: {count}"
@@ -5759,5 +5760,181 @@
     "step_on_the_way": "In arrivo",
     "step_done_delivery": "Consegnato",
     "step_done_pickup": "Ritirato"
+  },
+  "gym": {
+    "nav": {
+      "desk": "Reception",
+      "classes": "Corsi",
+      "setup": "Impostazioni palestra"
+    },
+    "loading": "Caricamento…",
+    "failed": "Qualcosa è andato storto. Riprova.",
+    "not_allowed": "Non puoi farlo.",
+    "unavailable": {
+      "disabled_title": "Non è una palestra",
+      "disabled_help": "Queste schermate sono per le palestre.",
+      "forbidden_title": "Non per il tuo ruolo",
+      "forbidden_help": "Chiedi al titolare il ruolo reception o allenatore."
+    },
+    "role": {
+      "reception": "Reception",
+      "coach": "Allenatore"
+    },
+    "standing": {
+      "active": "Attivo",
+      "not_started": "Inizia dopo",
+      "expired": "Scaduto",
+      "used_up": "Nessun ingresso rimasto",
+      "cancelled": "Annullato"
+    },
+    "membership": {
+      "until": "fino al {date}",
+      "visits_left": "{count} ingressi rimasti"
+    },
+    "plan": {
+      "days": "{days} giorni",
+      "visits_in_days": "{visits} ingressi in {days} giorni"
+    },
+    "day": {
+      "checkins": "Ingressi",
+      "today": "oggi",
+      "active": "Iscritti attivi",
+      "members": "con abbonamento oggi",
+      "sales": "Abbonamenti venduti",
+      "sales_split": "{count} oggi · contanti {cash} · carta {card}",
+      "expiring": "Scadono questa settimana"
+    },
+    "desk": {
+      "title": "Reception",
+      "help": "Trova un iscritto per nome o telefono, registra l’ingresso o vendi un abbonamento.",
+      "find": "Trova un iscritto",
+      "search": "Nome o telefono",
+      "search_failed": "Ricerca non riuscita. Riprova.",
+      "new_member": "Nuovo iscritto",
+      "no_match": "Nessun risultato. Aggiungilo come nuovo iscritto.",
+      "no_members": "Ancora nessun iscritto. Aggiungi il primo.",
+      "no_membership": "Nessun abbonamento",
+      "member": "Iscritto",
+      "pick_title": "Scegli un iscritto",
+      "pick_help": "Qui compaiono abbonamento, ingressi e corsi.",
+      "in_today": "Entrati oggi",
+      "nobody_yet": "Oggi non è ancora entrato nessuno."
+    },
+    "checkin": {
+      "button": "Registra ingresso",
+      "ok": "{name} è entrato. Buon allenamento!",
+      "ok_visits": "{name} è entrato · {count} ingressi rimasti",
+      "again": "{name} è già entrato oggi — nessun ingresso usato.",
+      "problem": {
+        "none": "Nessun abbonamento. Vendine uno prima.",
+        "expired": "L’abbonamento è scaduto. Rinnovalo.",
+        "used_up": "Ingressi esauriti. Vendi un nuovo pacchetto.",
+        "not_started": "L’abbonamento non è ancora iniziato.",
+        "cancelled": "L’abbonamento è stato annullato.",
+        "active": "Qualcosa è andato storto."
+      }
+    },
+    "sell": {
+      "button": "Vendi abbonamento",
+      "title": "Abbonamento per {name}",
+      "plan": "Piano",
+      "starts_on": "Inizia il",
+      "paid_by": "Pagato con",
+      "paid_cash": "Contanti",
+      "paid_card": "Carta",
+      "confirm": "Vendi · {price}",
+      "done": "Abbonamento venduto a {name}.",
+      "no_plans": "Nessun piano in vendita. Il titolare li aggiunge nelle impostazioni.",
+      "bad_start": "Inizio oggi, fino a una settimana prima o due mesi dopo."
+    },
+    "member": {
+      "name": "Nome",
+      "phone": "Cellulare",
+      "add": "Aggiungi iscritto",
+      "same_phone": "Un numero già noto (negozio o bar) è la stessa persona.",
+      "bad_phone": "Inserisci un numero valido.",
+      "memberships": "Abbonamenti",
+      "no_memberships": "Ancora nessun abbonamento.",
+      "bookings": "Corsi prenotati",
+      "visits": "Ultimi ingressi",
+      "cancel": "Annulla abbonamento",
+      "cancel_title": "Annullare questo abbonamento?",
+      "reason": "Perché?",
+      "reason_needed": "Scrivi un breve motivo."
+    },
+    "classes": {
+      "title": "Corsi",
+      "help": "I corsi della settimana. Aprine uno per vedere i prenotati, prenotare o segnare le presenze.",
+      "earlier": "← Prima",
+      "later": "Dopo →",
+      "today": "Oggi",
+      "places": "{booked} su {capacity} prenotati",
+      "none_title": "Nessun corso questa settimana",
+      "none_owner": "Aggiungi corsi in Impostazioni → Corsi.",
+      "none_help": "Il titolare non ha ancora aggiunto corsi.",
+      "nobody": "Nessuna prenotazione."
+    },
+    "booking": {
+      "add": "Prenota un iscritto",
+      "book": "Prenota",
+      "cancel": "Annulla",
+      "attend": "Presente",
+      "unattend": "Annulla",
+      "attended": "Presente",
+      "problem": {
+        "full": "Il corso è pieno.",
+        "no_membership": "Questo iscritto non ha abbonamento quel giorno.",
+        "past": "Questo corso è già passato.",
+        "too_far": "Si può prenotare fino a due settimane prima.",
+        "wrong_day": "Questo corso non è in quel giorno."
+      }
+    },
+    "setup": {
+      "title": "Impostazioni palestra",
+      "help": "Piani e prezzi, i corsi settimanali e chi lavora alla reception o allena.",
+      "tab_plans": "Piani",
+      "tab_classes": "Corsi",
+      "tab_team": "Team",
+      "plans_help": "Un piano è un periodo (un mese: 30 giorni) o un pacchetto di ingressi valido per alcuni giorni.",
+      "add_plan": "Aggiungi piano",
+      "edit_plan": "Modifica piano",
+      "no_plans": "Ancora nessun piano.",
+      "plan_name": "Nome",
+      "plan_name_hint": "1 mese, 3 mesi, 12 ingressi…",
+      "kind": "Tipo",
+      "kind_period": "Un periodo",
+      "kind_visits": "Un pacchetto di ingressi",
+      "days": "Giorni",
+      "valid_days": "Valido (giorni)",
+      "visits": "Ingressi",
+      "price": "Prezzo",
+      "on_sale": "In vendita",
+      "off": "Disattivato",
+      "edit": "Modifica",
+      "save": "Salva",
+      "bad_number": "Inserisci un numero intero valido.",
+      "bad_price": "Inserisci un prezzo come 900.00.",
+      "bad_time": "Inserisci un orario come 18:30.",
+      "classes_help": "Ogni corso si ripete ogni settimana nel suo giorno e orario.",
+      "add_class": "Aggiungi corso",
+      "edit_class": "Modifica corso",
+      "no_classes": "Ancora nessun corso.",
+      "class_name": "Nome",
+      "class_name_hint": "Yoga, Spinning, Boxe…",
+      "weekday": "Giorno",
+      "starts_at": "Inizia alle",
+      "minutes": "{count} min",
+      "minutes_label": "Minuti",
+      "capacity": "Posti",
+      "capacity_n": "{count} posti",
+      "coach": "Allenatore",
+      "no_coach": "Nessun allenatore",
+      "no_coaches": "Assegna il ruolo Allenatore nella scheda Team per sceglierlo qui.",
+      "on_timetable": "Nel calendario",
+      "team_help": "Reception: iscritti, ingressi, vendite e prenotazioni. Allenatore: elenchi dei corsi e presenze.",
+      "no_employees": "Aggiungi prima i dipendenti.",
+      "role_for": "Ruolo di {name}",
+      "role_none": "Non nel team"
+    }
   }
 }
