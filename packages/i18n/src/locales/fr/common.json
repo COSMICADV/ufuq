@@ -5664,7 +5664,8 @@
       "finance": "Finance",
       "administration": "Administration",
       "barista": "Barista",
-      "picker": "Préparateur"
+      "picker": "Préparateur",
+      "coach": "Coach"
     },
     "one_login": "Une seule connexion ouvre tout le labo : {email}",
     "added": "Nouvelles activités ajoutées à votre labo : {count}"
@@ -5759,5 +5760,181 @@
     "step_on_the_way": "En route",
     "step_done_delivery": "Livrée",
     "step_done_pickup": "Retirée"
+  },
+  "gym": {
+    "nav": {
+      "desk": "Accueil",
+      "classes": "Cours",
+      "setup": "Réglages de la salle"
+    },
+    "loading": "Chargement…",
+    "failed": "Un problème est survenu. Réessayez.",
+    "not_allowed": "Vous ne pouvez pas faire cela.",
+    "unavailable": {
+      "disabled_title": "Pas une salle de sport",
+      "disabled_help": "Ces écrans sont pour les salles de sport.",
+      "forbidden_title": "Pas pour votre rôle",
+      "forbidden_help": "Demandez au propriétaire le rôle accueil ou coach."
+    },
+    "role": {
+      "reception": "Accueil",
+      "coach": "Coach"
+    },
+    "standing": {
+      "active": "Actif",
+      "not_started": "Commence plus tard",
+      "expired": "Expiré",
+      "used_up": "Plus de séances",
+      "cancelled": "Annulé"
+    },
+    "membership": {
+      "until": "jusqu’au {date}",
+      "visits_left": "{count} séances restantes"
+    },
+    "plan": {
+      "days": "{days} jours",
+      "visits_in_days": "{visits} séances en {days} jours"
+    },
+    "day": {
+      "checkins": "Entrées",
+      "today": "aujourd’hui",
+      "active": "Membres actifs",
+      "members": "avec un abonnement aujourd’hui",
+      "sales": "Abonnements vendus",
+      "sales_split": "{count} aujourd’hui · espèces {cash} · carte {card}",
+      "expiring": "Se terminent cette semaine"
+    },
+    "desk": {
+      "title": "Accueil",
+      "help": "Trouvez un membre par nom ou téléphone, enregistrez son entrée ou vendez un abonnement.",
+      "find": "Trouver un membre",
+      "search": "Nom ou téléphone",
+      "search_failed": "Recherche impossible. Réessayez.",
+      "new_member": "Nouveau membre",
+      "no_match": "Aucun résultat. Ajoutez un nouveau membre.",
+      "no_members": "Pas encore de membres. Ajoutez le premier.",
+      "no_membership": "Sans abonnement",
+      "member": "Membre",
+      "pick_title": "Choisissez un membre",
+      "pick_help": "Son abonnement, ses séances et cours s’affichent ici.",
+      "in_today": "Venus aujourd’hui",
+      "nobody_yet": "Personne n’est encore venu aujourd’hui."
+    },
+    "checkin": {
+      "button": "Enregistrer l’entrée",
+      "ok": "{name} est entré(e). Bon entraînement !",
+      "ok_visits": "{name} est entré(e) · {count} séances restantes",
+      "again": "{name} est déjà venu(e) aujourd’hui — aucune séance utilisée.",
+      "problem": {
+        "none": "Pas d’abonnement. Vendez-en un d’abord.",
+        "expired": "L’abonnement a expiré. Renouvelez-le.",
+        "used_up": "Toutes les séances sont utilisées. Vendez un nouveau pack.",
+        "not_started": "L’abonnement n’a pas encore commencé.",
+        "cancelled": "L’abonnement a été annulé.",
+        "active": "Un problème est survenu. Réessayez."
+      }
+    },
+    "sell": {
+      "button": "Vendre un abonnement",
+      "title": "Abonnement pour {name}",
+      "plan": "Formule",
+      "starts_on": "Commence le",
+      "paid_by": "Payé par",
+      "paid_cash": "Espèces",
+      "paid_card": "Carte",
+      "confirm": "Vendre · {price}",
+      "done": "Abonnement vendu à {name}.",
+      "no_plans": "Aucune formule en vente. Le propriétaire les ajoute dans les réglages.",
+      "bad_start": "Début aujourd’hui, jusqu’à une semaine avant ou deux mois après."
+    },
+    "member": {
+      "name": "Nom",
+      "phone": "Mobile",
+      "add": "Ajouter le membre",
+      "same_phone": "Un numéro déjà connu (boutique ou café) est la même personne.",
+      "bad_phone": "Saisissez un numéro valide.",
+      "memberships": "Abonnements",
+      "no_memberships": "Pas encore d’abonnement.",
+      "bookings": "Cours réservés",
+      "visits": "Dernières séances",
+      "cancel": "Annuler l’abonnement",
+      "cancel_title": "Annuler cet abonnement ?",
+      "reason": "Pourquoi ?",
+      "reason_needed": "Indiquez une courte raison."
+    },
+    "classes": {
+      "title": "Cours",
+      "help": "Les cours de la semaine. Ouvrez-en un pour voir les inscrits, réserver ou noter les présents.",
+      "earlier": "← Avant",
+      "later": "Après →",
+      "today": "Aujourd’hui",
+      "places": "{booked} sur {capacity} réservés",
+      "none_title": "Pas de cours cette semaine",
+      "none_owner": "Ajoutez des cours dans Réglages → Cours.",
+      "none_help": "Le propriétaire n’a pas encore ajouté de cours.",
+      "nobody": "Personne n’est inscrit."
+    },
+    "booking": {
+      "add": "Inscrire un membre",
+      "book": "Inscrire",
+      "cancel": "Annuler",
+      "attend": "Présent",
+      "unattend": "Annuler",
+      "attended": "Présent",
+      "problem": {
+        "full": "Le cours est complet.",
+        "no_membership": "Ce membre n’a pas d’abonnement ce jour-là.",
+        "past": "Ce cours a déjà eu lieu.",
+        "too_far": "Réservation possible jusqu’à deux semaines à l’avance.",
+        "wrong_day": "Ce cours n’a pas lieu ce jour-là."
+      }
+    },
+    "setup": {
+      "title": "Réglages de la salle",
+      "help": "Vos formules et prix, les cours de la semaine, et qui tient l’accueil ou coache.",
+      "tab_plans": "Formules",
+      "tab_classes": "Cours",
+      "tab_team": "Équipe",
+      "plans_help": "Une formule est une durée (un mois : 30 jours) ou un pack de séances valable quelques jours.",
+      "add_plan": "Ajouter une formule",
+      "edit_plan": "Modifier la formule",
+      "no_plans": "Pas encore de formule.",
+      "plan_name": "Nom",
+      "plan_name_hint": "1 mois, 3 mois, 12 séances…",
+      "kind": "Type",
+      "kind_period": "Une durée",
+      "kind_visits": "Un pack de séances",
+      "days": "Jours",
+      "valid_days": "Valable (jours)",
+      "visits": "Séances",
+      "price": "Prix",
+      "on_sale": "En vente",
+      "off": "Désactivé",
+      "edit": "Modifier",
+      "save": "Enregistrer",
+      "bad_number": "Saisissez un nombre entier valide.",
+      "bad_price": "Saisissez un prix comme 900.00.",
+      "bad_time": "Saisissez une heure comme 18:30.",
+      "classes_help": "Chaque cours se répète chaque semaine à son jour et son heure.",
+      "add_class": "Ajouter un cours",
+      "edit_class": "Modifier le cours",
+      "no_classes": "Pas encore de cours.",
+      "class_name": "Nom",
+      "class_name_hint": "Yoga, Spinning, Boxe…",
+      "weekday": "Jour",
+      "starts_at": "Commence à",
+      "minutes": "{count} min",
+      "minutes_label": "Minutes",
+      "capacity": "Places",
+      "capacity_n": "{count} places",
+      "coach": "Coach",
+      "no_coach": "Sans coach",
+      "no_coaches": "Donnez le rôle Coach dans l’onglet Équipe pour le choisir ici.",
+      "on_timetable": "Au planning",
+      "team_help": "Accueil : membres, entrées, ventes et réservations. Coach : listes des cours et présences.",
+      "no_employees": "Ajoutez d’abord des employés.",
+      "role_for": "Rôle de {name}",
+      "role_none": "Pas dans l’équipe"
+    }
   }
 }

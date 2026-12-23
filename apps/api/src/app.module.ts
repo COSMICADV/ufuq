@@ -33,6 +33,7 @@ import { NotificationsModule } from './notifications/notifications.module.js';
 import { QrModule } from './qr/qr.module.js';
 import { PersonalFinanceModule } from './personal-finance/finance.module.js';
 import { PersonalCarModule } from './personal-car/car.module.js';
+import { GymModule } from './gym/gym.module.js';
 import { MedicalModule } from './medical/medical.module.js';
 import { RestaurantModule } from './restaurant/restaurant.module.js';
 import { SupermarketModule } from './supermarket/supermarket.module.js';
@@ -122,6 +123,7 @@ export class AppModule {
         PersonalHealthModule.register({ scheduler: options.backgroundJobs }),
         PersonalCarModule,
         MedicalModule,
+        GymModule,
         IdentityModule,
         BillingModule.register({ scheduler: options.backgroundJobs }),
         RestaurantModule,

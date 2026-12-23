@@ -21,6 +21,8 @@ import { loadSession } from './employees/use-session';
 import { useResource } from './settings/use-resource';
 import { publicPath } from '../lib/public-content';
 import { personalBase } from '../lib/personal';
+import { loadGymMe } from '../lib/gym';
+import type { GymMe } from '../lib/gym';
 import { loadMedicalMe } from '../lib/medical';
 import { loadRestaurantMe } from '../lib/restaurant';
 import { loadSupermarketMe, sellsFood, storeKindKey } from '../lib/supermarket';
@@ -133,6 +135,26 @@ const MEDICAL_NAV = [
     'medical-team',
     'M6 3v5a4 4 0 0 0 8 0V3M10 12v3a5 5 0 0 0 10 0v-2M20 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
   ],
+] as const;
+
+/**
+ * Gym sections — shown only to a company whose activity is fitness
+ * (GET /gym/me), each to whoever may open it. [path, `gym.nav.*` key, icon, who].
+ */
+const GYM_NAV = [
+  [
+    'gym-desk',
+    'desk',
+    'M4 20V10l8-6 8 6v10M9 20v-6h6v6M8 11h.01M16 11h.01',
+    (me: GymMe) => me.actions.includes('checkin'),
+  ],
+  [
+    'gym-classes',
+    'classes',
+    'M4 5h16v15H4ZM4 10h16M9 3v4M15 3v4M8 14h3M8 17h6',
+    (me: GymMe) => me.actions.includes('book') || me.actions.includes('roster'),
+  ],
+  ['gym', 'setup', 'M6 9v6M18 9v6M3 11v2M21 11v2M6 12h12', (me: GymMe) => me.owner],
 ] as const;
 
 /**
@@ -383,6 +405,7 @@ export function ProductShell({
   const [medical, setMedical] = useState<MedicalMe | null>(null);
   const [restaurant, setRestaurant] = useState<RestaurantMe | null>(null);
   const [supermarket, setSupermarket] = useState<SupermarketMe | null>(null);
+  const [gym, setGym] = useState<GymMe | null>(null);
   const companyUser = ready !== null && ready.roleKey !== 'personal';
   useEffect(() => {
     if (!companyUser) return;
@@ -395,6 +418,9 @@ export function ProductShell({
     });
     loadSupermarketMe(locale, controller.signal).then(setSupermarket, () => {
       // No supermarket section is a safe answer to any failure.
+    });
+    loadGymMe(locale, controller.signal).then(setGym, () => {
+      // No gym section is a safe answer to any failure.
     });
     return () => {
       controller.abort();
@@ -508,6 +534,25 @@ export function ProductShell({
         );
       })
     : [];
+  const gymLinks = gym?.enabled
+    ? GYM_NAV.filter(([path, , , show]) => sectionAllowed(billing, path) && show(gym)).map(
+        ([path, key, icon]) => {
+          const href = `${base}/${path}`;
+          const current = pathname === href || pathname.startsWith(`${href}/`);
+          return (
+            <Link
+              key={path}
+              href={href}
+              onClick={close}
+              aria-current={current ? 'page' : undefined}
+            >
+              <NavIcon path={icon} />
+              <span>{t(`gym.nav.${key}`)}</span>
+            </Link>
+          );
+        },
+      )
+    : [];
   const supermarketLinks = supermarket?.enabled
     ? SUPERMARKET_NAV.filter(
         ([path, , , show]) => sectionAllowed(billing, path) && show(supermarket),
@@ -557,6 +602,7 @@ export function ProductShell({
           {links.slice(0, 1)}
           {restaurantLinks}
           {supermarketLinks}
+          {gymLinks}
           {medicalLinks}
           {links.slice(1)}
           {salary}
@@ -617,6 +663,7 @@ export function ProductShell({
             {links.slice(0, 1)}
             {restaurantLinks}
             {supermarketLinks}
+            {gymLinks}
             {medicalLinks}
             {links.slice(1)}
             {salary}

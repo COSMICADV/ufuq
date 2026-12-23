@@ -60,7 +60,15 @@ describe('test lab role names', () => {
   it('has a name for every staff role, so the switcher never fails on a new one', async () => {
     const { createTranslator } = await import('@ufuq/i18n');
     const { RESTAURANT_ROLES } = await import('./restaurant');
-    const roles = [...RESTAURANT_ROLES, 'supervisor', 'branch_manager', 'buyer', 'picker'];
+    const roles = [
+      ...RESTAURANT_ROLES,
+      'supervisor',
+      'branch_manager',
+      'buyer',
+      'picker',
+      'reception',
+      'coach',
+    ];
     for (const locale of ['en', 'ar', 'fr', 'de', 'it'] as const) {
       const t = createTranslator(locale);
       for (const role of roles) expect(t(`test_lab.role.${role}`)).not.toBe('');

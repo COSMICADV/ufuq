@@ -5664,7 +5664,8 @@
       "finance": "Finanzen",
       "administration": "Verwaltung",
       "barista": "Barista",
-      "picker": "Kommissionierer"
+      "picker": "Kommissionierer",
+      "coach": "Trainer"
     },
     "one_login": "Ein Login öffnet das ganze Labor: {email}",
     "added": "Neue Unternehmen in Ihrem Labor: {count}"
@@ -5759,5 +5760,181 @@
     "step_on_the_way": "Unterwegs",
     "step_done_delivery": "Geliefert",
     "step_done_pickup": "Abgeholt"
+  },
+  "gym": {
+    "nav": {
+      "desk": "Empfang",
+      "classes": "Kurse",
+      "setup": "Studio einrichten"
+    },
+    "loading": "Wird geladen…",
+    "failed": "Etwas ist schiefgelaufen. Erneut versuchen.",
+    "not_allowed": "Das dürfen Sie nicht.",
+    "unavailable": {
+      "disabled_title": "Kein Fitnessstudio",
+      "disabled_help": "Diese Seiten sind für Fitnessstudios.",
+      "forbidden_title": "Nicht für Ihre Rolle",
+      "forbidden_help": "Bitten Sie den Inhaber um die Rolle Empfang oder Trainer."
+    },
+    "role": {
+      "reception": "Empfang",
+      "coach": "Trainer"
+    },
+    "standing": {
+      "active": "Aktiv",
+      "not_started": "Beginnt später",
+      "expired": "Abgelaufen",
+      "used_up": "Keine Besuche mehr",
+      "cancelled": "Storniert"
+    },
+    "membership": {
+      "until": "bis {date}",
+      "visits_left": "noch {count} Besuche"
+    },
+    "plan": {
+      "days": "{days} Tage",
+      "visits_in_days": "{visits} Besuche in {days} Tagen"
+    },
+    "day": {
+      "checkins": "Check-ins",
+      "today": "heute",
+      "active": "Aktive Mitglieder",
+      "members": "mit Mitgliedschaft heute",
+      "sales": "Verkaufte Mitgliedschaften",
+      "sales_split": "{count} heute · bar {cash} · Karte {card}",
+      "expiring": "Enden diese Woche"
+    },
+    "desk": {
+      "title": "Empfang",
+      "help": "Mitglied nach Name oder Telefon finden, einchecken oder Mitgliedschaft verkaufen.",
+      "find": "Mitglied finden",
+      "search": "Name oder Telefon",
+      "search_failed": "Suche fehlgeschlagen. Erneut versuchen.",
+      "new_member": "Neues Mitglied",
+      "no_match": "Niemand gefunden. Als neues Mitglied anlegen.",
+      "no_members": "Noch keine Mitglieder. Legen Sie das erste an.",
+      "no_membership": "Keine Mitgliedschaft",
+      "member": "Mitglied",
+      "pick_title": "Mitglied wählen",
+      "pick_help": "Mitgliedschaft, Besuche und Kurse erscheinen hier.",
+      "in_today": "Heute da",
+      "nobody_yet": "Heute hat noch niemand eingecheckt."
+    },
+    "checkin": {
+      "button": "Einchecken",
+      "ok": "{name} ist eingecheckt. Viel Spaß!",
+      "ok_visits": "{name} ist eingecheckt · noch {count} Besuche",
+      "again": "{name} war heute schon da — kein Besuch verbraucht.",
+      "problem": {
+        "none": "Keine Mitgliedschaft. Zuerst eine verkaufen.",
+        "expired": "Die Mitgliedschaft ist abgelaufen. Verlängern.",
+        "used_up": "Alle Besuche sind verbraucht. Neues Paket verkaufen.",
+        "not_started": "Die Mitgliedschaft hat noch nicht begonnen.",
+        "cancelled": "Die Mitgliedschaft wurde storniert.",
+        "active": "Etwas ist schiefgelaufen."
+      }
+    },
+    "sell": {
+      "button": "Mitgliedschaft verkaufen",
+      "title": "Mitgliedschaft für {name}",
+      "plan": "Tarif",
+      "starts_on": "Beginnt am",
+      "paid_by": "Bezahlt mit",
+      "paid_cash": "Bar",
+      "paid_card": "Karte",
+      "confirm": "Verkaufen · {price}",
+      "done": "Mitgliedschaft an {name} verkauft.",
+      "no_plans": "Keine Tarife im Verkauf. Der Inhaber legt sie in der Einrichtung an.",
+      "bad_start": "Beginn heute, bis eine Woche zurück oder zwei Monate voraus."
+    },
+    "member": {
+      "name": "Name",
+      "phone": "Handy",
+      "add": "Mitglied anlegen",
+      "same_phone": "Eine bereits bekannte Nummer (Shop oder Café) ist dieselbe Person.",
+      "bad_phone": "Gültige Handynummer eingeben.",
+      "memberships": "Mitgliedschaften",
+      "no_memberships": "Noch keine Mitgliedschaft.",
+      "bookings": "Gebuchte Kurse",
+      "visits": "Letzte Besuche",
+      "cancel": "Mitgliedschaft stornieren",
+      "cancel_title": "Diese Mitgliedschaft stornieren?",
+      "reason": "Warum?",
+      "reason_needed": "Kurzen Grund angeben."
+    },
+    "classes": {
+      "title": "Kurse",
+      "help": "Die Kurse der Woche. Öffnen, um Buchungen zu sehen, zu buchen oder Anwesenheit zu markieren.",
+      "earlier": "← Früher",
+      "later": "Später →",
+      "today": "Heute",
+      "places": "{booked} von {capacity} gebucht",
+      "none_title": "Keine Kurse diese Woche",
+      "none_owner": "Wöchentliche Kurse unter Einrichtung → Kurse anlegen.",
+      "none_help": "Der Inhaber hat noch keine Kurse angelegt.",
+      "nobody": "Noch keine Buchungen."
+    },
+    "booking": {
+      "add": "Mitglied buchen",
+      "book": "Buchen",
+      "cancel": "Stornieren",
+      "attend": "War da",
+      "unattend": "Rückgängig",
+      "attended": "War da",
+      "problem": {
+        "full": "Der Kurs ist voll.",
+        "no_membership": "Dieses Mitglied hat an dem Tag keine Mitgliedschaft.",
+        "past": "Dieser Kurs ist schon vorbei.",
+        "too_far": "Kurse können bis zwei Wochen im Voraus gebucht werden.",
+        "wrong_day": "Dieser Kurs findet an dem Tag nicht statt."
+      }
+    },
+    "setup": {
+      "title": "Studio einrichten",
+      "help": "Ihre Tarife und Preise, die Wochenkurse und wer am Empfang arbeitet oder trainiert.",
+      "tab_plans": "Tarife",
+      "tab_classes": "Kurse",
+      "tab_team": "Team",
+      "plans_help": "Ein Tarif ist ein Zeitraum (ein Monat: 30 Tage) oder ein Besuchspaket mit Gültigkeit.",
+      "add_plan": "Tarif hinzufügen",
+      "edit_plan": "Tarif bearbeiten",
+      "no_plans": "Noch keine Tarife.",
+      "plan_name": "Name",
+      "plan_name_hint": "1 Monat, 3 Monate, 12 Besuche…",
+      "kind": "Art",
+      "kind_period": "Ein Zeitraum",
+      "kind_visits": "Ein Besuchspaket",
+      "days": "Tage",
+      "valid_days": "Gültig (Tage)",
+      "visits": "Besuche",
+      "price": "Preis",
+      "on_sale": "Im Verkauf",
+      "off": "Aus",
+      "edit": "Bearbeiten",
+      "save": "Speichern",
+      "bad_number": "Ganze Zahl im Bereich eingeben.",
+      "bad_price": "Preis wie 900.00 eingeben.",
+      "bad_time": "Uhrzeit wie 18:30 eingeben.",
+      "classes_help": "Jeder Kurs wiederholt sich wöchentlich an seinem Tag und seiner Uhrzeit.",
+      "add_class": "Kurs hinzufügen",
+      "edit_class": "Kurs bearbeiten",
+      "no_classes": "Noch keine Kurse.",
+      "class_name": "Name",
+      "class_name_hint": "Yoga, Spinning, Boxen…",
+      "weekday": "Tag",
+      "starts_at": "Beginnt um",
+      "minutes": "{count} Min.",
+      "minutes_label": "Minuten",
+      "capacity": "Plätze",
+      "capacity_n": "{count} Plätze",
+      "coach": "Trainer",
+      "no_coach": "Kein Trainer",
+      "no_coaches": "Vergeben Sie die Rolle Trainer im Reiter Team, um sie hier zu wählen.",
+      "on_timetable": "Im Stundenplan",
+      "team_help": "Empfang: Mitglieder, Check-ins, Verkauf und Buchung. Trainer: Kurslisten und Anwesenheit.",
+      "no_employees": "Zuerst Mitarbeitende anlegen.",
+      "role_for": "Rolle von {name}",
+      "role_none": "Nicht im Team"
+    }
   }
 }
