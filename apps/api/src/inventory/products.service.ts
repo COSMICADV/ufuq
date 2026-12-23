@@ -35,6 +35,7 @@ import {
   notFound,
   TenantScopedService,
 } from '../company-structure/tenant-scoped.service.js';
+import { variantName } from '../supermarket/style-rules.js';
 import { MOVEMENT_INCLUDE, movementPayload } from '../warehouse/warehouse.service.js';
 import type { MovementPayload } from '../warehouse/warehouse.service.js';
 import { money, parseQuantity, quantity, stockValue } from '../warehouse/warehouse-rules.js';
@@ -615,6 +616,21 @@ export class ProductsService extends TenantScopedService {
             status: next.status as 'active' | 'discontinued',
           },
         });
+        // A style's sizes and colours carry its name ("Linen shirt · M · Navy").
+        if (before.isStyle && (changed.includes('name_ar') || changed.includes('name_en'))) {
+          const variants = await tx.product.findMany({
+            where: { styleId: id },
+            select: { id: true, size: true, colour: true },
+          });
+          for (const v of variants)
+            await tx.product.update({
+              where: { id: v.id },
+              data: {
+                nameAr: variantName(next.name_ar, v.size, v.colour),
+                nameEn: variantName(next.name_en, v.size, v.colour),
+              },
+            });
+        }
         const deactivating = previous.status === 'active' && next.status === 'discontinued';
         await this.audit.record(tx, {
           companyId: ctx.companyId,

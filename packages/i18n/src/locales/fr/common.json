@@ -5597,7 +5597,44 @@
       "copied": "Copié",
       "warehouse_first": "Donnez d’abord un entrepôt à la succursale (onglet Magasins)."
     },
-    "save_failed": "Échec de l’enregistrement. Réessayez."
+    "save_failed": "Échec de l’enregistrement. Réessayez.",
+    "styles": {
+      "open": "Tailles et couleurs",
+      "title": "Tailles et couleurs — {name}",
+      "loading": "Chargement…",
+      "help_new": "Donnez à ce produit ses tailles et couleurs. Chaque taille et couleur devient un article avec son code-barres, son prix et son stock ; le produit lui-même n’est plus vendu.",
+      "help": "Chaque taille et couleur a son code-barres, son prix et son stock. En retirer une arrête sa vente et garde son historique.",
+      "sizes": "Tailles",
+      "sizes_hint": "Dans l’ordre, séparées par des virgules : S, M, L, XL",
+      "colours": "Couleurs",
+      "colours_hint": "Séparées par des virgules : Marine, Blanc. Vide pour une seule couleur.",
+      "make": "Créer les tailles et couleurs",
+      "save": "Enregistrer la liste",
+      "size": "Taille",
+      "colour": "Couleur",
+      "barcode": "Code-barres",
+      "price": "Prix",
+      "stock": "Stock",
+      "on_sale": "En vente",
+      "save_row": "Enregistrer",
+      "none_left": "Épuisé",
+      "count": "{count} tailles et couleurs",
+      "choose_size": "{count} tailles et couleurs — choisir",
+      "add": "Ajouter",
+      "problem": {
+        "has_stock": "Ce produit a encore du stock. Ramenez-le à zéro d’abord : chaque taille et couleur a son propre stock.",
+        "has_barcodes": "Retirez d’abord les codes-barres de ce produit : chaque taille et couleur a le sien.",
+        "weighed": "Un produit vendu au poids ne peut pas avoir de tailles.",
+        "is_variant": "C’est déjà une taille d’un autre produit.",
+        "duplicate": "Une taille ou couleur apparaît deux fois.",
+        "too_long": "Chaque taille et couleur : moins de 40 caractères.",
+        "too_many": "Trop nombreux : 30 tailles, 30 couleurs et 300 au total au plus.",
+        "required": "Saisissez au moins une taille ou une couleur.",
+        "barcode_taken": "Un autre produit a déjà ce code-barres.",
+        "price": "Saisissez un prix comme 350.00.",
+        "failed": "Enregistrement impossible. Réessayez."
+      }
+    }
   },
   "test_lab": {
     "tag": "Labo de test",

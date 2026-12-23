@@ -918,3 +918,216 @@ describe('a shop sells from the same till', () => {
 function staffUser(): string {
   return '00000000-0000-4000-8000-000000000001';
 }
+
+describe('clothing — one product in sizes and colours', () => {
+  let shirt = '';
+  let variants: {
+    id: string;
+    size: string | null;
+    colour: string | null;
+    sku: string;
+    barcode: string | null;
+    price: string;
+    active: boolean;
+    stock: string;
+  }[] = [];
+  const find = (size: string, colour: string) =>
+    variants.find((v) => v.size === size && v.colour === colour)!;
+
+  it('the owner turns a product into a style with a grid of sizes and colours', async () => {
+    const owner = await api(OWNER);
+    const made = await owner.post('/products').send({
+      name_ar: 'قميص كتان',
+      name_en: 'Linen shirt',
+      sku: 'LS-01',
+      unit: 'piece',
+      cost_price: '180.00',
+      selling_price: '350.00',
+    });
+    expect(made.status).toBe(201);
+    shirt = made.body.data.id as string;
+    // Staff do not set sizes.
+    expect(
+      (
+        await (await api(CASHIER))
+          .put(`/supermarket/styles/${shirt}`)
+          .send({ sizes: ['M'], colours: [] })
+      ).status,
+    ).toBe(403);
+    const dup = await owner
+      .put(`/supermarket/styles/${shirt}`)
+      .send({ sizes: ['M', ' m'], colours: [] });
+    expect(dup.body.error.fields.sizes).toEqual(['duplicate']);
+    const none = await owner.put(`/supermarket/styles/${shirt}`).send({ sizes: [], colours: [] });
+    expect(none.body.error.fields.sizes).toEqual(['required']);
+
+    const saved = await owner
+      .put(`/supermarket/styles/${shirt}`)
+      .send({ sizes: ['S', 'M', 'L'], colours: ['Navy', 'White'] });
+    expect(saved.status).toBe(200);
+    expect(saved.body.data).toMatchObject({
+      is_style: true,
+      sizes: ['S', 'M', 'L'],
+      colours: ['Navy', 'White'],
+    });
+    variants = saved.body.data.variants;
+    expect(variants).toHaveLength(6);
+    expect(variants.map((v) => `${v.size}/${v.colour}`)).toEqual([
+      'S/Navy',
+      'S/White',
+      'M/Navy',
+      'M/White',
+      'L/Navy',
+      'L/White',
+    ]);
+    expect(find('M', 'Navy')).toMatchObject({
+      sku: 'LS-01-M-NAVY',
+      price: '350.00',
+      stock: '0.000',
+      active: true,
+    });
+    expect(find('M', 'Navy').barcode).toMatch(/^2[09]\d{11}$/);
+    expect(new Set(variants.map((v) => v.barcode)).size).toBe(6);
+
+    // Each size and colour is its own product, named for the receipt.
+    const one = await owner.get(`/products/${find('M', 'Navy').id}`);
+    expect(one.body.data).toMatchObject({
+      name_en: 'Linen shirt · M · Navy',
+      name_ar: 'قميص كتان · M · Navy',
+    });
+  });
+
+  it('a product with stock or barcodes cannot become a style; a size cannot be one', async () => {
+    const owner = await api(OWNER);
+    expect(
+      (await owner.put(`/supermarket/styles/${product.rice}`).send({ sizes: ['1kg'], colours: [] }))
+        .body.error.fields.product,
+    ).toEqual(['has_stock']);
+    expect(
+      (
+        await owner
+          .put(`/supermarket/styles/${find('S', 'Navy').id}`)
+          .send({ sizes: ['A'], colours: [] })
+      ).body.error.fields.product,
+    ).toEqual(['is_variant']);
+  });
+
+  it('the style holds no stock; each size and colour does', async () => {
+    const owner = await api(OWNER);
+    const onStyle = await owner
+      .post('/stock-movements')
+      .set('Idempotency-Key', key())
+      .send({ product_id: shirt, warehouse_id: storeA, type: 'manual_addition', quantity: '5' });
+    expect(onStyle.status).toBe(422);
+    for (const [size, colour, qty] of [
+      ['M', 'Navy', '4'],
+      ['L', 'White', '2'],
+    ] as const) {
+      const r = await owner
+        .post('/stock-movements')
+        .set('Idempotency-Key', key())
+        .send({
+          product_id: find(size, colour).id,
+          warehouse_id: storeA,
+          type: 'manual_addition',
+          quantity: qty,
+          unit_cost: '180.00',
+        });
+      expect(r.status).toBe(201);
+    }
+    const grid = await owner.get(`/supermarket/styles/${shirt}`);
+    variants = grid.body.data.variants;
+    expect(find('M', 'Navy').stock).toBe('4.000');
+    expect(find('L', 'White').stock).toBe('2.000');
+  });
+
+  it('one size gets its own price and barcode; the till sells it by scanning', async () => {
+    const owner = await api(OWNER);
+    const priced = await owner
+      .patch(`/supermarket/styles/${shirt}/variants/${find('L', 'White').id}`)
+      .send({ selling_price: '380.00', barcode: '6221999000017' });
+    expect(priced.status).toBe(200);
+    variants = priced.body.data.variants;
+    expect(find('L', 'White')).toMatchObject({ price: '380.00', barcode: '6221999000017' });
+    const clash = await owner
+      .patch(`/supermarket/styles/${shirt}/variants/${find('M', 'Navy').id}`)
+      .send({ barcode: '6221000000011' });
+    expect(clash.body.error.fields).toMatchObject({
+      barcode: ['already_taken'],
+      product_name_en: ['rice'],
+    });
+
+    const cashier = await api(CASHIER);
+    const catalogue = (await cashier.get('/supermarket/catalogue')).body.data as {
+      id: string;
+      price: string;
+      barcodes: { code: string }[];
+      style: { id: string; size: string | null; colour: string | null } | null;
+    }[];
+    // The style itself is not on sale; its sizes are, grouped under it.
+    expect(catalogue.some((p) => p.id === shirt)).toBe(false);
+    const white = catalogue.find((p) => p.barcodes.some((b) => b.code === '6221999000017'))!;
+    expect(white).toMatchObject({
+      id: find('L', 'White').id,
+      price: '380.00',
+      style: { id: shirt, size: 'L', colour: 'White' },
+    });
+
+    if (!(await cashier.get('/supermarket/shifts/current')).body.data)
+      await cashier.post('/supermarket/shifts').send({ opening_cash: '0.00' });
+    const sold = await cashier.post('/supermarket/sales').send({
+      client_key: key(),
+      lines: [{ product_id: white.id, quantity: '1', barcode: '6221999000017' }],
+      payments: [{ method_id: cash, amount: '380.00' }],
+    });
+    expect(sold.status).toBe(201);
+    expect(sold.body.data.lines[0]).toMatchObject({ name_en: 'Linen shirt · L · White' });
+    expect(await stockOf(white.id, storeA)).toBe('1');
+    const style = await cashier.post('/supermarket/sales').send({
+      client_key: key(),
+      lines: [{ product_id: shirt, quantity: '1' }],
+      payments: [{ method_id: cash, amount: '350.00' }],
+    });
+    expect(style.status).toBe(422);
+  });
+
+  it('taking a size off keeps its history; putting it back brings it back', async () => {
+    const owner = await api(OWNER);
+    const smaller = await owner
+      .put(`/supermarket/styles/${shirt}`)
+      .send({ sizes: ['M', 'L', 'XL'], colours: ['Navy', 'White'] });
+    expect(smaller.status).toBe(200);
+    variants = smaller.body.data.variants;
+    expect(variants).toHaveLength(8);
+    expect(variants.filter((v) => v.active).map((v) => `${v.size}/${v.colour}`)).toEqual([
+      'M/Navy',
+      'M/White',
+      'L/Navy',
+      'L/White',
+      'XL/Navy',
+      'XL/White',
+    ]);
+    expect(find('S', 'Navy').active).toBe(false);
+    const back = await owner
+      .put(`/supermarket/styles/${shirt}`)
+      .send({ sizes: ['S', 'M', 'L', 'XL'], colours: ['Navy', 'White'] });
+    variants = back.body.data.variants;
+    expect(variants).toHaveLength(8);
+    expect(variants.every((v) => v.active)).toBe(true);
+    // Renaming the style renames its sizes.
+    expect(
+      (await owner.patch(`/products/${shirt}`).send({ name_en: 'Linen shirt slim' })).status,
+    ).toBe(200);
+    expect((await owner.get(`/products/${find('M', 'Navy').id}`)).body.data.name_en).toBe(
+      'Linen shirt slim · M · Navy',
+    );
+  });
+
+  it('another company cannot see or change the style', async () => {
+    const other = await api(OWNER_OTHER);
+    expect((await other.get(`/supermarket/styles/${shirt}`)).status).toBe(404);
+    expect(
+      (await other.put(`/supermarket/styles/${shirt}`).send({ sizes: ['S'], colours: [] })).status,
+    ).toBe(404);
+  });
+});

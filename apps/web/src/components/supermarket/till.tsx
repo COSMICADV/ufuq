@@ -24,11 +24,13 @@ import {
   moveCash,
   newKey,
   openTill,
-  searchCatalogue,
+  sizeGrid,
+  tillHits,
   setPin,
   unitPrice,
 } from '../../lib/supermarket';
 import type {
+  TillHit,
   BasketLine,
   CatalogueProduct,
   Sale,
@@ -318,8 +320,15 @@ function Counter({
   const totals = basketTotals(priced, taxRate);
   const results =
     scan.trim().length >= 2 && !findScanned(index, scan, me.scale_prefix)
-      ? searchCatalogue(products, scan)
+      ? tillHits(products, scan)
       : [];
+  // A style found by name: the cashier picks its size and colour next.
+  const [choosing, setChoosing] = useState<Extract<TillHit, { kind: 'style' }> | null>(null);
+  const pick = (hit: TillHit): void => {
+    if (hit.kind === 'style') setChoosing(hit);
+    else add(hit.product);
+    setScan('');
+  };
 
   const focusScan = useCallback(() => {
     window.setTimeout(() => scanRef.current?.focus(), 0);
@@ -356,8 +365,7 @@ function Counter({
       return;
     }
     if (results.length === 1 && results[0]) {
-      add(results[0]);
-      setScan('');
+      pick(results[0]);
       return;
     }
     if (results.length === 0 && scan.trim())
@@ -473,24 +481,48 @@ function Counter({
           ) : null}
           {results.length > 0 ? (
             <ul className="store-results">
-              {results.map((p) => (
-                <li key={p.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      add(p);
-                      setScan('');
-                    }}
-                  >
-                    <span>{productName(p, locale)}</span>
-                    <small dir="ltr">{p.sku}</small>
-                    <strong>{moneyText(p.price, me, locale)}</strong>
-                  </button>
-                </li>
-              ))}
+              {results.map((hit) =>
+                hit.kind === 'product' ? (
+                  <li key={hit.product.id}>
+                    <button type="button" onClick={() => pick(hit)}>
+                      <span>{productName(hit.product, locale)}</span>
+                      <small dir="ltr">{hit.product.sku}</small>
+                      <strong>{moneyText(hit.product.price, me, locale)}</strong>
+                    </button>
+                  </li>
+                ) : (
+                  <li key={hit.id}>
+                    <button type="button" onClick={() => pick(hit)}>
+                      <span>{productName(hit, locale)}</span>
+                      <small>
+                        {t('supermarket.styles.choose_size', {
+                          count: String(hit.variants.length),
+                        })}
+                      </small>
+                      <strong>{moneyText(lowestPrice(hit.variants), me, locale)}</strong>
+                    </button>
+                  </li>
+                ),
+              )}
             </ul>
           ) : null}
 
+          {choosing ? (
+            <SizePicker
+              t={t}
+              me={me}
+              locale={locale}
+              hit={choosing}
+              onClose={() => {
+                setChoosing(null);
+                focusScan();
+              }}
+              onPick={(product) => {
+                add(product);
+                setChoosing(null);
+              }}
+            />
+          ) : null}
           {lines.length === 0 ? (
             <div className="store-basket store-basket--empty">
               <p>{t('supermarket.till.empty')}</p>
@@ -1678,6 +1710,84 @@ export function PinDialog({
           </p>
         ) : null}
       </div>
+    </Modal>
+  );
+}
+
+function lowestPrice(variants: readonly CatalogueProduct[]): string {
+  return variants.reduce(
+    (low, v) => (minor(v.price) < minor(low) ? v.price : low),
+    variants[0]?.price ?? '0',
+  );
+}
+
+/** A style's sizes down and colours across: one tap puts that one in the basket. */
+function SizePicker({
+  t,
+  me,
+  locale,
+  hit,
+  onClose,
+  onPick,
+}: {
+  readonly t: Translator;
+  readonly me: SupermarketMe;
+  readonly locale: Locale;
+  readonly hit: Extract<TillHit, { kind: 'style' }>;
+  readonly onClose: () => void;
+  readonly onPick: (product: CatalogueProduct) => void;
+}): React.JSX.Element {
+  const grid = sizeGrid(hit.variants);
+  const prices = new Set(hit.variants.map((v) => v.price));
+  return (
+    <Modal open title={productName(hit, locale)} closeLabel={t('action.close')} onClose={onClose}>
+      <table className="store-sizes">
+        {grid.colours.some(Boolean) ? (
+          <thead>
+            <tr>
+              <th scope="col">
+                <span className="visually-hidden">{t('supermarket.styles.size')}</span>
+              </th>
+              {grid.colours.map((c) => (
+                <th key={c ?? '-'} scope="col">
+                  {c}
+                </th>
+              ))}
+            </tr>
+          </thead>
+        ) : null}
+        <tbody>
+          {grid.sizes.map((size) => (
+            <tr key={size ?? '-'}>
+              <th scope="row">{size}</th>
+              {grid.colours.map((colour) => {
+                const v = grid.at(size, colour);
+                return (
+                  <td key={colour ?? '-'}>
+                    {v ? (
+                      <button
+                        type="button"
+                        className="store-sizes__pick"
+                        aria-label={productName(v, locale)}
+                        onClick={() => onPick(v)}
+                      >
+                        {prices.size > 1
+                          ? moneyText(v.price, me, locale)
+                          : t('supermarket.styles.add')}
+                      </button>
+                    ) : (
+                      <span className="store-muted">—</span>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {prices.size === 1 ? (
+        <p className="store-muted">{moneyText(hit.variants[0]?.price ?? '0', me, locale)}</p>
+      ) : null}
     </Modal>
   );
 }

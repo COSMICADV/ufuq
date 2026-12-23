@@ -1175,3 +1175,81 @@ button.store-qty {
     grid-template-columns: repeat(5, minmax(220px, 80vw));
   }
 }
+
+/* Clothing: sizes and colours of a style (owner) and the till's size picker. */
+.modal:has(.store-style) {
+  inline-size: min(100%, 900px);
+}
+.store-style {
+  display: grid;
+  gap: 14px;
+}
+.store-style__axes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+.store-style__grid {
+  min-inline-size: 0;
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-body-sm);
+}
+.store-style__grid th,
+.store-style__grid td {
+  padding: 8px 6px;
+  border-block-end: 1px solid var(--border-subtle);
+  text-align: start;
+  vertical-align: middle;
+}
+.store-style__grid td {
+  white-space: nowrap;
+}
+.store-style__grid td > small {
+  display: block;
+}
+.store-style__grid tr.is-off {
+  opacity: 0.55;
+}
+.store-row-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.store-sizes {
+  min-inline-size: 0;
+  inline-size: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.store-sizes th,
+.store-sizes td {
+  padding: 4px;
+  background: none;
+}
+.store-sizes th {
+  font-weight: 600;
+  text-align: center;
+}
+.store-sizes th[scope='row'] {
+  text-align: start;
+}
+.store-sizes td {
+  text-align: center;
+}
+.store-sizes__pick {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 48px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.store-sizes__pick:hover,
+.store-sizes__pick:focus-visible {
+  border-color: var(--os-accent);
+}

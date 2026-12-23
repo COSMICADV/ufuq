@@ -339,3 +339,45 @@ export class DayQueryDto {
   @Matches(DATE)
   date!: string;
 }
+
+// ---------------------------------------------------------------------------
+// Styles: one product in sizes and colours
+// ---------------------------------------------------------------------------
+
+export class StyleGridDto {
+  /** In the owner's order: S, M, L. Empty for colours only. */
+  @IsArray()
+  @ArrayMaxSize(30)
+  @IsString({ each: true })
+  @MaxLength(60, { each: true })
+  sizes!: string[];
+
+  @IsArray()
+  @ArrayMaxSize(30)
+  @IsString({ each: true })
+  @MaxLength(60, { each: true })
+  colours!: string[];
+}
+
+export class UpdateVariantDto {
+  @IsOptional()
+  @DecimalString()
+  @IsAmount('non_negative')
+  selling_price?: string;
+
+  @IsOptional()
+  @DecimalString()
+  @IsAmount('non_negative')
+  cost_price?: string;
+
+  /** The variant's one barcode; null clears it. */
+  @IsOptional()
+  @ValidateIf((_: unknown, v: unknown) => v !== null)
+  @IsString()
+  @Matches(/^[0-9A-Za-z-]{4,64}$/)
+  barcode?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+}

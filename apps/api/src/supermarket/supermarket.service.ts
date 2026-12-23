@@ -156,6 +156,19 @@ export interface CatalogueProduct {
   readonly order_direct: boolean;
   readonly scale_code: string | null;
   readonly barcodes: readonly { readonly code: string; readonly pack_quantity: string }[];
+  /** A size and colour of a style: the till groups them under it. */
+  readonly style: {
+    readonly id: string;
+    readonly name_ar: string;
+    readonly name_en: string;
+    readonly size: string | null;
+    readonly colour: string | null;
+    /** The style's sizes and colours, in the owner's order (S, M, L). */
+    readonly sizes: readonly string[];
+    readonly colours: readonly string[];
+  } | null;
+  /** The owner's list: a style is not sold itself. */
+  readonly is_style: boolean;
 }
 
 export interface SaleLinePayload {
@@ -683,7 +696,8 @@ export class SupermarketService extends TenantScopedService {
     branchId: string | null,
   ): Promise<CatalogueProduct[]> {
     const rows = await tx.product.findMany({
-      where: { deletedAt: null, ...(all ? {} : { status: 'active' }) },
+      // A style is not sold itself: the till sees its sizes and colours.
+      where: { deletedAt: null, ...(all ? {} : { status: 'active', isStyle: false }) },
       orderBy: [{ nameEn: 'asc' }],
       select: {
         id: true,
@@ -696,6 +710,12 @@ export class SupermarketService extends TenantScopedService {
         orderDirect: true,
         scaleCode: true,
         barcodes: { select: { code: true, packQuantity: true }, orderBy: { createdAt: 'asc' } },
+        isStyle: true,
+        size: true,
+        colour: true,
+        style: {
+          select: { id: true, nameAr: true, nameEn: true, styleSizes: true, styleColours: true },
+        },
       },
     });
     const now = new Date();
@@ -723,6 +743,18 @@ export class SupermarketService extends TenantScopedService {
         code: b.code,
         pack_quantity: quantity(b.packQuantity).toString(),
       })),
+      style: r.style
+        ? {
+            id: r.style.id,
+            name_ar: r.style.nameAr,
+            name_en: r.style.nameEn,
+            size: r.size,
+            colour: r.colour,
+            sizes: r.style.styleSizes,
+            colours: r.style.styleColours,
+          }
+        : null,
+      is_style: r.isStyle,
     }));
   }
 
@@ -1148,7 +1180,7 @@ export class SupermarketService extends TenantScopedService {
         // Products, priced on the server.
         const ids = [...new Set(dto.lines.map((l) => l.product_id))];
         const products = await tx.product.findMany({
-          where: { id: { in: ids }, deletedAt: null, status: 'active' },
+          where: { id: { in: ids }, deletedAt: null, status: 'active', isStyle: false },
           select: {
             id: true,
             nameAr: true,

@@ -54,6 +54,7 @@ import { useResource } from '../settings/use-resource';
 import { moneyText, problemText, productName, storeBase, StoreGate } from './supermarket-parts';
 import type { Surface } from './supermarket-parts';
 import { EtaSetup } from './eta-setup';
+import { StyleDialog } from './styles';
 import { PinDialog } from './till';
 
 const TABS = [
@@ -970,20 +971,23 @@ function Products({
   const products = useResource(load);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<CatalogueProduct | null>(null);
+  const [styling, setStyling] = useState<CatalogueProduct | null>(null);
   if (products.state.status === 'loading') return <LoadingState t={t} rows={6} />;
   if (products.state.status === 'error')
     return <ErrorState t={t} error={products.state.error} onRetry={products.reload} />;
   const all = products.state.value;
   const words = query.trim().toLowerCase();
-  const list = (
-    words
-      ? all.filter((p) =>
-          `${p.name_ar} ${p.name_en} ${p.sku} ${p.barcodes.map((b) => b.code).join(' ')}`
-            .toLowerCase()
-            .includes(words),
-        )
-      : all
-  ).slice(0, 100);
+  // A style's sizes and colours are found through it, not listed one by one.
+  const variantsOf = (id: string): CatalogueProduct[] => all.filter((v) => v.style?.id === id);
+  const hay = (p: CatalogueProduct): string =>
+    [p, ...variantsOf(p.id)]
+      .map((x) => `${x.name_ar} ${x.name_en} ${x.sku} ${x.barcodes.map((b) => b.code).join(' ')}`)
+      .join(' ')
+      .toLowerCase();
+  const list = all
+    .filter((p) => !p.style)
+    .filter((p) => !words || hay(p).includes(words))
+    .slice(0, 100);
   return (
     <section className="store-card">
       <p className="store-muted">{t('supermarket.products.help')}</p>
@@ -1024,7 +1028,11 @@ function Products({
               <span className="store-num">{moneyText(p.price, me, locale)}</span>
             </Cell>,
             <Cell key="b" label={t('supermarket.products.barcodes')}>
-              {p.barcodes.length === 0 ? (
+              {p.is_style ? (
+                <Badge tone="info">
+                  {t('supermarket.styles.count', { count: String(variantsOf(p.id).length) })}
+                </Badge>
+              ) : p.barcodes.length === 0 ? (
                 <Badge tone="warning">{t('supermarket.products.no_barcode')}</Badge>
               ) : (
                 <span dir="ltr">
@@ -1036,12 +1044,33 @@ function Products({
                 </span>
               )}
             </Cell>,
-            <Button key="e" variant="secondary" size="sm" onClick={() => setEditing(p)}>
-              {t('supermarket.edit')}
-            </Button>,
+            <span key="e" className="store-row-actions">
+              {p.is_style ? null : (
+                <Button variant="secondary" size="sm" onClick={() => setEditing(p)}>
+                  {t('supermarket.edit')}
+                </Button>
+              )}
+              {p.sold_by_weight ? null : (
+                <Button variant="ghost" size="sm" onClick={() => setStyling(p)}>
+                  {t('supermarket.styles.open')}
+                </Button>
+              )}
+            </span>,
           ])}
         />
       )}
+      {styling ? (
+        <StyleDialog
+          t={t}
+          me={me}
+          locale={locale}
+          product={styling}
+          onClose={() => {
+            setStyling(null);
+            products.reload();
+          }}
+        />
+      ) : null}
       {editing ? (
         <ProductDialog
           t={t}

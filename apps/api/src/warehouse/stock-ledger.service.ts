@@ -122,15 +122,17 @@ export class StockLedgerService {
           id: string;
           status: string;
           deleted_at: Date | null;
+          is_style: boolean;
           min_stock: { toString(): string };
           cost_price: { toString(): string };
         }[]
-      >`SELECT id, status, deleted_at, min_stock, cost_price FROM products WHERE id = ${id}::uuid FOR UPDATE`;
+      >`SELECT id, status, deleted_at, is_style, min_stock, cost_price FROM products WHERE id = ${id}::uuid FOR UPDATE`;
       const row = rows[0];
       if (row === undefined) continue;
       out.set(row.id, {
         id: row.id,
-        active: row.status === 'active' && row.deleted_at === null,
+        // A style holds no stock: its sizes and colours do.
+        active: row.status === 'active' && row.deleted_at === null && !row.is_style,
         minStock: quantity(row.min_stock),
         costPrice: money(row.cost_price),
       });

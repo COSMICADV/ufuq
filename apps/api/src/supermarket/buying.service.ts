@@ -405,7 +405,7 @@ export class BuyingService extends TenantScopedService {
         },
       });
       const products = await tx.product.findMany({
-        where: { deletedAt: null, status: 'active' },
+        where: { deletedAt: null, status: 'active', isStyle: false },
         orderBy: { nameEn: 'asc' },
         select: {
           id: true,
@@ -452,7 +452,7 @@ export class BuyingService extends TenantScopedService {
       requireAction(access, 'buy.create');
       if (!inScope(await scopeOf(tx, access), warehouseId)) throw notFound();
       const products = await tx.product.findMany({
-        where: { deletedAt: null, status: 'active', minStock: { gt: 0 } },
+        where: { deletedAt: null, status: 'active', isStyle: false, minStock: { gt: 0 } },
         select: {
           id: true,
           nameAr: true,
@@ -596,7 +596,7 @@ export class BuyingService extends TenantScopedService {
       const ids = dto.lines.map((l) => l.product_id);
       if (new Set(ids).size !== ids.length) throw fieldError({ lines: ['duplicate'] });
       const products = await tx.product.findMany({
-        where: { id: { in: ids }, deletedAt: null, status: 'active' },
+        where: { id: { in: ids }, deletedAt: null, status: 'active', isStyle: false },
         select: { id: true, costPrice: true, soldByWeight: true, orderDirect: true },
       });
       const byId = new Map(products.map((p) => [p.id, p]));

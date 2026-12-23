@@ -100,6 +100,18 @@ export interface CatalogueProduct {
   readonly order_direct: boolean;
   readonly scale_code: string | null;
   readonly barcodes: readonly { readonly code: string; readonly pack_quantity: string }[];
+  /** A size and colour of a style (older API: absent). */
+  readonly style?: {
+    readonly id: string;
+    readonly name_ar: string;
+    readonly name_en: string;
+    readonly size: string | null;
+    readonly colour: string | null;
+    readonly sizes: readonly string[];
+    readonly colours: readonly string[];
+  } | null;
+  /** The owner's list: a style is not sold itself. */
+  readonly is_style?: boolean;
 }
 
 export interface SaleLine {
@@ -743,4 +755,149 @@ export function storeKindKey(me: Pick<SupermarketMe, 'activity'>): string {
 /** Lots, expiry and markdowns are for food: the supermarket alone. */
 export function sellsFood(me: Pick<SupermarketMe, 'activity'>): boolean {
   return me.activity === null || me.activity === 'supermarket';
+}
+
+// --- Clothing: one product in sizes and colours --------------------------------------
+
+/** What the till's search shows: a product, or a style whose size and colour is chosen next. */
+export type TillHit =
+  | { readonly kind: 'product'; readonly product: CatalogueProduct }
+  | {
+      readonly kind: 'style';
+      readonly id: string;
+      readonly name_ar: string;
+      readonly name_en: string;
+      readonly variants: readonly CatalogueProduct[];
+    };
+
+/** The till's search, with the sizes and colours of a style folded into one hit. */
+export function tillHits(
+  products: readonly CatalogueProduct[],
+  text: string,
+  limit = 12,
+): TillHit[] {
+  const words = text.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  const out: TillHit[] = [];
+  const styles = new Map<string, CatalogueProduct[]>();
+  for (const p of products) {
+    const hay = `${p.name_ar} ${p.name_en} ${p.sku}`.toLowerCase();
+    if (!words.every((w) => hay.includes(w))) continue;
+    if (p.style) {
+      const found = styles.get(p.style.id);
+      if (found) {
+        found.push(p);
+        continue;
+      }
+      if (out.length >= limit) continue;
+      styles.set(p.style.id, [p]);
+      out.push({
+        kind: 'style',
+        id: p.style.id,
+        name_ar: p.style.name_ar,
+        name_en: p.style.name_en,
+        variants: [],
+      });
+      continue;
+    }
+    if (out.length < limit) out.push({ kind: 'product', product: p });
+  }
+  // A search that names one size ("LS-01-M-NAVY") is that product; else every size of the style.
+  return out.map((hit) => {
+    if (hit.kind !== 'style') return hit;
+    const matched = styles.get(hit.id) ?? [];
+    if (matched.length === 1 && matched[0]) return { kind: 'product', product: matched[0] };
+    return { ...hit, variants: products.filter((p) => p.style?.id === hit.id) };
+  });
+}
+
+export interface SizeGrid {
+  readonly sizes: readonly (string | null)[];
+  readonly colours: readonly (string | null)[];
+  /** The variant at a size and colour, if the style sells it. */
+  readonly at: (size: string | null, colour: string | null) => CatalogueProduct | undefined;
+}
+
+/** A style's variants as a grid: sizes down, colours across, in the owner's order. */
+export function sizeGrid(variants: readonly CatalogueProduct[]): SizeGrid {
+  const first = variants[0]?.style;
+  const order = (wanted: readonly string[], seen: (string | null)[]): (string | null)[] => {
+    const known = wanted.filter((v) => seen.includes(v));
+    const extra = seen.filter((v): v is string => v !== null && !wanted.includes(v));
+    const all = [...known, ...extra];
+    return all.length ? all : [null];
+  };
+  const sizes = order(first?.sizes ?? [], [...new Set(variants.map((v) => v.style?.size ?? null))]);
+  const colours = order(first?.colours ?? [], [
+    ...new Set(variants.map((v) => v.style?.colour ?? null)),
+  ]);
+  return {
+    sizes,
+    colours,
+    at: (size, colour) =>
+      variants.find(
+        (v) => (v.style?.size ?? null) === size && (v.style?.colour ?? null) === colour,
+      ),
+  };
+}
+
+export interface StyleVariant {
+  readonly id: string;
+  readonly size: string | null;
+  readonly colour: string | null;
+  readonly sku: string;
+  readonly barcode: string | null;
+  readonly price: string;
+  readonly cost: string;
+  readonly active: boolean;
+  readonly stock: string;
+}
+
+export interface Style {
+  readonly id: string;
+  readonly name_ar: string;
+  readonly name_en: string;
+  readonly sku: string;
+  readonly price: string;
+  readonly is_style: boolean;
+  readonly sizes: readonly string[];
+  readonly colours: readonly string[];
+  readonly variants: readonly StyleVariant[];
+}
+
+export function loadStyle(locale: Locale, id: string, signal?: AbortSignal): Promise<Style> {
+  return fetchOne<Style>(`/supermarket/styles/${id}`, opts(locale, signal));
+}
+
+export function saveStyleGrid(
+  locale: Locale,
+  id: string,
+  body: { readonly sizes: readonly string[]; readonly colours: readonly string[] },
+): Promise<Style> {
+  return fetchOne<Style>(`/supermarket/styles/${id}`, { locale, method: 'PUT', body });
+}
+
+export function saveStyleVariant(
+  locale: Locale,
+  styleId: string,
+  variantId: string,
+  body: {
+    readonly selling_price?: string;
+    readonly barcode?: string | null;
+    readonly active?: boolean;
+  },
+): Promise<Style> {
+  return fetchOne<Style>(`/supermarket/styles/${styleId}/variants/${variantId}`, {
+    locale,
+    method: 'PATCH',
+    body,
+  });
+}
+
+/** "S, M, L" → ["S", "M", "L"]; commas in Arabic too. */
+export function splitLabels(text: string): string[] {
+  return text
+    .split(/[,،\n]/)
+    .map((v) => v.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
 }
