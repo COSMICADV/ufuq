@@ -434,6 +434,7 @@ enum AuditAction {
   SUPERMARKET_SALE_VOIDED              @map("supermarket_sale.voided")
   SUPERMARKET_SALE_RETURNED            @map("supermarket_sale.returned")
   SUPERMARKET_PRODUCT_CHANGED          @map("supermarket_product.changed")
+  SUPERMARKET_STYLE_CHANGED            @map("supermarket_product.style_changed")
   POS_CASH_MOVED                       @map("pos_cash.moved")
   POS_PIN_CHANGED                      @map("pos_pin.changed")
   PURCHASE_ORDER_CREATED               @map("purchase_order.created")
@@ -1917,11 +1918,21 @@ model Product {
   prepRecipeLines    PrepRecipeLine[]
   prepBatches        PrepBatch[]
   stockCountLines    StockCountLine[]
+  /// A style (a "Linen shirt") is not sold itself; its variants are.
+  isStyle            Boolean                 @default(false) @map("is_style")
+  styleId            String?                 @map("style_id") @db.Uuid
+  size               String?                 @db.VarChar(40)
+  colour             String?                 @db.VarChar(40)
+  styleSizes         String[]                @default([]) @map("style_sizes") @db.VarChar(40)
+  styleColours       String[]                @default([]) @map("style_colours") @db.VarChar(40)
+  style              Product?                @relation("product_style", fields: [styleId], references: [id], onDelete: Restrict)
+  variants           Product[]               @relation("product_style")
 
   @@unique([companyId, sku])
   @@unique([companyId, scaleCode])
   @@index([categoryId])
   @@index([supplierId])
+  @@index([styleId])
   @@map("products")
 }
 

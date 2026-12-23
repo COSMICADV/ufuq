@@ -5597,7 +5597,44 @@
       "copied": "Copiato",
       "warehouse_first": "Assegna prima un magazzino al punto vendita (scheda Punti vendita)."
     },
-    "save_failed": "Salvataggio non riuscito. Riprova."
+    "save_failed": "Salvataggio non riuscito. Riprova.",
+    "styles": {
+      "open": "Taglie e colori",
+      "title": "Taglie e colori — {name}",
+      "loading": "Caricamento…",
+      "help_new": "Dai a questo prodotto taglie e colori. Ogni taglia e colore diventa un articolo con codice a barre, prezzo e scorte; il prodotto in sé non si vende più.",
+      "help": "Ogni taglia e colore ha il suo codice, prezzo e scorte. Toglierne una ne ferma la vendita e ne conserva lo storico.",
+      "sizes": "Taglie",
+      "sizes_hint": "In ordine, separate da virgole: S, M, L, XL",
+      "colours": "Colori",
+      "colours_hint": "Separati da virgole: Blu, Bianco. Vuoto per un solo colore.",
+      "make": "Crea taglie e colori",
+      "save": "Salva l’elenco",
+      "size": "Taglia",
+      "colour": "Colore",
+      "barcode": "Codice a barre",
+      "price": "Prezzo",
+      "stock": "Scorte",
+      "on_sale": "In vendita",
+      "save_row": "Salva",
+      "none_left": "Esaurito",
+      "count": "{count} taglie e colori",
+      "choose_size": "{count} taglie e colori — scegli",
+      "add": "Aggiungi",
+      "problem": {
+        "has_stock": "Questo prodotto ha ancora scorte. Portale a zero prima: ogni taglia e colore ha le sue.",
+        "has_barcodes": "Rimuovi prima i codici di questo prodotto: ogni taglia e colore avrà il suo.",
+        "weighed": "Un prodotto venduto a peso non può avere taglie.",
+        "is_variant": "Questa è già una taglia di un altro prodotto.",
+        "duplicate": "Una taglia o colore è ripetuto.",
+        "too_long": "Ogni taglia e colore sotto i 40 caratteri.",
+        "too_many": "Troppi: al massimo 30 taglie, 30 colori e 300 in tutto.",
+        "required": "Inserisci almeno una taglia o un colore.",
+        "barcode_taken": "Un altro prodotto ha già questo codice.",
+        "price": "Inserisci un prezzo come 350.00.",
+        "failed": "Impossibile salvare. Riprova."
+      }
+    }
   },
   "test_lab": {
     "tag": "Laboratorio di test",

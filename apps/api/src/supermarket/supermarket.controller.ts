@@ -31,9 +31,13 @@ import {
   SalesQueryDto,
   SetPinDto,
   ShiftsQueryDto,
+  StyleGridDto,
   UpdateProductDto,
+  UpdateVariantDto,
   VoidSaleDto,
 } from './supermarket.dto.js';
+import { StylesService } from './styles.service.js';
+import type { StylePayload } from './styles.service.js';
 import { SupermarketService } from './supermarket.service.js';
 import type {
   CatalogueProduct,
@@ -54,7 +58,10 @@ const uuid = new ParseUUIDPipe();
  */
 @Controller('supermarket')
 export class SupermarketController {
-  constructor(@Inject(SupermarketService) private readonly service: SupermarketService) {}
+  constructor(
+    @Inject(SupermarketService) private readonly service: SupermarketService,
+    @Inject(StylesService) private readonly styles: StylesService,
+  ) {}
 
   @Get('me')
   async me(
@@ -101,6 +108,40 @@ export class SupermarketController {
     @RequestLocale() locale: Locale,
   ): Promise<SingleResponse<CatalogueProduct>> {
     return single(await this.service.updateProduct(ctx, id, dto, origin), { locale });
+  }
+
+  // --- Styles: sizes and colours ----------------------------------------------
+
+  @Get('styles/:id')
+  async style(
+    @CurrentUser() ctx: AuthContext,
+    @Param('id', uuid) id: string,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<StylePayload>> {
+    return single(await this.styles.get(ctx, id), { locale });
+  }
+
+  @Put('styles/:id')
+  async saveStyle(
+    @CurrentUser() ctx: AuthContext,
+    @Param('id', uuid) id: string,
+    @Body() dto: StyleGridDto,
+    @RequestContext() origin: RequestOrigin,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<StylePayload>> {
+    return single(await this.styles.saveGrid(ctx, id, dto, origin), { locale });
+  }
+
+  @Patch('styles/:id/variants/:variantId')
+  async updateVariant(
+    @CurrentUser() ctx: AuthContext,
+    @Param('id', uuid) id: string,
+    @Param('variantId', uuid) variantId: string,
+    @Body() dto: UpdateVariantDto,
+    @RequestContext() origin: RequestOrigin,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<StylePayload>> {
+    return single(await this.styles.updateVariant(ctx, id, variantId, dto, origin), { locale });
   }
 
   // --- Tills ------------------------------------------------------------------

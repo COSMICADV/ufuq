@@ -5597,7 +5597,44 @@
       "copied": "Kopiert",
       "warehouse_first": "Geben Sie der Filiale zuerst ein Lager (Reiter Filialen)."
     },
-    "save_failed": "Speichern fehlgeschlagen. Erneut versuchen."
+    "save_failed": "Speichern fehlgeschlagen. Erneut versuchen.",
+    "styles": {
+      "open": "Größen & Farben",
+      "title": "Größen und Farben — {name}",
+      "loading": "Wird geladen…",
+      "help_new": "Geben Sie diesem Produkt Größen und Farben. Jede Kombination wird ein eigener Artikel mit Barcode, Preis und Bestand; das Produkt selbst wird nicht mehr verkauft.",
+      "help": "Jede Größe und Farbe hat eigenen Barcode, Preis und Bestand. Entfernen stoppt den Verkauf und behält den Verlauf.",
+      "sizes": "Größen",
+      "sizes_hint": "In Reihenfolge, durch Kommas getrennt: S, M, L, XL",
+      "colours": "Farben",
+      "colours_hint": "Durch Kommas getrennt: Navy, Weiß. Leer lassen für eine Farbe.",
+      "make": "Größen und Farben anlegen",
+      "save": "Liste speichern",
+      "size": "Größe",
+      "colour": "Farbe",
+      "barcode": "Barcode",
+      "price": "Preis",
+      "stock": "Bestand",
+      "on_sale": "Im Verkauf",
+      "save_row": "Speichern",
+      "none_left": "Keiner",
+      "count": "{count} Größen & Farben",
+      "choose_size": "{count} Größen & Farben — wählen",
+      "add": "Hinzufügen",
+      "problem": {
+        "has_stock": "Dieses Produkt hat noch Bestand. Bringen Sie ihn zuerst auf null: Jede Größe und Farbe hat eigenen Bestand.",
+        "has_barcodes": "Entfernen Sie zuerst die Barcodes dieses Produkts: Jede Größe und Farbe bekommt einen eigenen.",
+        "weighed": "Ein nach Gewicht verkauftes Produkt kann keine Größen haben.",
+        "is_variant": "Das ist bereits eine Größe eines anderen Produkts.",
+        "duplicate": "Eine Größe oder Farbe steht doppelt in der Liste.",
+        "too_long": "Jede Größe und Farbe unter 40 Zeichen halten.",
+        "too_many": "Zu viele: höchstens 30 Größen, 30 Farben und 300 insgesamt.",
+        "required": "Geben Sie mindestens eine Größe oder Farbe ein.",
+        "barcode_taken": "Ein anderes Produkt hat diesen Barcode bereits.",
+        "price": "Geben Sie einen Preis wie 350.00 ein.",
+        "failed": "Speichern fehlgeschlagen. Erneut versuchen."
+      }
+    }
   },
   "test_lab": {
     "tag": "Testlabor",

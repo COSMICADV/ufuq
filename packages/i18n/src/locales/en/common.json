@@ -5597,7 +5597,44 @@
       "copied": "Copied",
       "warehouse_first": "Give the branch a warehouse first (Branches tab)."
     },
-    "save_failed": "Could not save. Try again."
+    "save_failed": "Could not save. Try again.",
+    "styles": {
+      "open": "Sizes & colours",
+      "title": "Sizes and colours — {name}",
+      "loading": "Loading…",
+      "help_new": "Give this product its sizes and colours. Each size and colour becomes its own item with a barcode, price and stock; the product itself is then not sold.",
+      "help": "Each size and colour has its own barcode, price and stock. Taking one off the list stops its sale and keeps its history.",
+      "sizes": "Sizes",
+      "sizes_hint": "In order, separated by commas: S, M, L, XL",
+      "colours": "Colours",
+      "colours_hint": "Separated by commas: Navy, White. Leave empty for one colour.",
+      "make": "Make sizes and colours",
+      "save": "Save the list",
+      "size": "Size",
+      "colour": "Colour",
+      "barcode": "Barcode",
+      "price": "Price",
+      "stock": "Stock",
+      "on_sale": "On sale",
+      "save_row": "Save",
+      "none_left": "None",
+      "count": "{count} sizes & colours",
+      "choose_size": "{count} sizes & colours — choose",
+      "add": "Add",
+      "problem": {
+        "has_stock": "This product still has stock. Move its stock to zero first: sizes and colours keep their own stock.",
+        "has_barcodes": "Remove this product’s barcodes first: each size and colour gets its own.",
+        "weighed": "A product sold by weight cannot have sizes.",
+        "is_variant": "This is already a size of another product.",
+        "duplicate": "A size or colour is listed twice.",
+        "too_long": "Keep each size and colour under 40 characters.",
+        "too_many": "Too many: at most 30 sizes, 30 colours and 300 in all.",
+        "required": "Enter at least one size or colour.",
+        "barcode_taken": "Another product already has this barcode.",
+        "price": "Enter a price like 350.00.",
+        "failed": "Could not save. Try again."
+      }
+    }
   },
   "test_lab": {
     "tag": "Test lab",

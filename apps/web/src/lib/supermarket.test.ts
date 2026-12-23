@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  sizeGrid,
+  splitLabels,
+  tillHits,
   addToBasket,
   basketTotals,
   findScanned,
@@ -114,5 +117,67 @@ describe('scale labels', () => {
     const basket = addToBasket(addToBasket([], found!), found!);
     expect(basket).toHaveLength(2);
     expect(basketTotals(basket, '0.00').total).toBe(2500n);
+  });
+});
+
+describe('clothing at the till', () => {
+  const base = {
+    sku: 'x',
+    unit: 'piece',
+    base_price: '350.00',
+    price_source: 'base' as const,
+    sold_by_weight: false,
+    order_direct: false,
+    scale_code: null,
+    barcodes: [],
+  };
+  const style = (size: string, colour: string | null) => ({
+    id: 'ls',
+    name_ar: 'قميص',
+    name_en: 'Linen shirt',
+    size,
+    colour,
+    sizes: ['S', 'M', 'L'],
+    colours: ['Navy', 'White'],
+  });
+  const v = (size: string, colour: string, price = '350.00') => ({
+    ...base,
+    id: `${size}-${colour}`,
+    name_ar: `قميص · ${size} · ${colour}`,
+    name_en: `Linen shirt · ${size} · ${colour}`,
+    sku: `LS-${size}-${colour}`.toUpperCase(),
+    price,
+    style: style(size, colour),
+  });
+  const rice = {
+    ...base,
+    id: 'rice',
+    name_ar: 'أرز',
+    name_en: 'Rice',
+    price: '45.00',
+    style: null,
+  };
+  const all = [v('L', 'White', '380.00'), v('M', 'Navy'), v('S', 'Navy'), v('M', 'White'), rice];
+
+  it('folds the sizes of a style into one hit, and keeps a named size whole', () => {
+    const hits = tillHits(all, 'linen');
+    expect(hits).toHaveLength(1);
+    expect(hits[0]).toMatchObject({ kind: 'style', id: 'ls' });
+    expect(hits[0]?.kind === 'style' ? hits[0].variants : []).toHaveLength(4);
+    expect(tillHits(all, 'LS-M-NAVY')).toEqual([{ kind: 'product', product: all[1] }]);
+    expect(tillHits(all, 'rice')).toEqual([{ kind: 'product', product: rice }]);
+  });
+
+  it('lays the sizes out in the owner’s order', () => {
+    const grid = sizeGrid(all.slice(0, 4));
+    expect(grid.sizes).toEqual(['S', 'M', 'L']);
+    expect(grid.colours).toEqual(['Navy', 'White']);
+    expect(grid.at('L', 'White')?.price).toBe('380.00');
+    expect(grid.at('S', 'White')).toBeUndefined();
+  });
+
+  it('reads sizes typed with commas, Arabic commas or lines', () => {
+    expect(splitLabels('S, M ,L')).toEqual(['S', 'M', 'L']);
+    expect(splitLabels('أحمر، أزرق\nأسود')).toEqual(['أحمر', 'أزرق', 'أسود']);
   });
 });

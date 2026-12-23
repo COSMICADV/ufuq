@@ -104,7 +104,13 @@ export type FieldIssue =
   | 'same_product'
   // Supermarket phase 4: an online order with lines still to pick, or nothing packed.
   | 'not_picked'
-  | 'empty';
+  | 'empty'
+  // Clothing: sizes and colours of a style.
+  | 'too_long'
+  | 'is_variant'
+  | 'weighed'
+  | 'has_stock'
+  | 'has_barcodes';
 
 @Injectable()
 export abstract class TenantScopedService {

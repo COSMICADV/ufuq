@@ -19,6 +19,7 @@ import { OnlineService } from './online.service.js';
 import { PromotionsController } from './promotions.controller.js';
 import { PromotionsService } from './promotions.service.js';
 import { SupermarketController } from './supermarket.controller.js';
+import { StylesService } from './styles.service.js';
 import { SupermarketService } from './supermarket.service.js';
 
 export interface SupermarketModuleOptions {
@@ -50,6 +51,7 @@ export class SupermarketModule {
       ],
       providers: [
         SupermarketService,
+        StylesService,
         BuyingService,
         FreshService,
         CustomersService,
