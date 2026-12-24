@@ -801,6 +801,72 @@ describe('cafe — stock behind the bar', () => {
     ).toBe(403);
   });
 
+  it('the sales report: net of VAT, by hour, product, category and method; owner only', async () => {
+    const owner = await api(OWNER);
+    const r = await owner.get(`/restaurant/sales?from=${today()}&to=${today()}`);
+    expect(r.status).toBe(200);
+    const data = r.body.data;
+    // 145.00 with VAT inside: 127.19 before VAT, shared 87.72 + 39.47 over the lines.
+    expect(data.totals).toMatchObject({
+      orders: 1,
+      net_sales: '127.19',
+      tax: '17.81',
+      total: '145.00',
+      average_order: '127.19',
+      cost: null,
+      cancelled_orders: 0,
+    });
+    const hour = Number(
+      new Intl.DateTimeFormat('en-GB', {
+        timeZone: CAIRO,
+        hour: '2-digit',
+        hourCycle: 'h23',
+      }).format(new Date()),
+    );
+    // A test that crosses the hour may see the next one; the order is in one of them.
+    const busy = (data.by_hour as { key: string; orders: number }[]).filter((h) => h.orders > 0);
+    expect(busy).toHaveLength(1);
+    expect([hour, (hour + 23) % 24]).toContain(Number(busy[0]!.key));
+    expect(data.by_type.find((t: { key: string }) => t.key === 'takeaway')).toMatchObject({
+      orders: 1,
+      net_sales: '127.19',
+    });
+    const products = data.products as { name: string; net_sales: string; units: number }[];
+    expect(products.map((p) => [p.name, p.net_sales, p.units])).toEqual([
+      ['Latte', '87.72', 1],
+      ['Croissant', '39.47', 1],
+    ]);
+    expect(data.categories).toHaveLength(2);
+    const names = new Map(
+      (data.names.categories as { id: string; name: string }[]).map((c) => [c.id, c.name]),
+    );
+    expect(names.size).toBeGreaterThan(0);
+    expect(data.methods[0]).toMatchObject({
+      kind: 'cash',
+      payments: '145.00',
+      refunds: '0.00',
+      net: '145.00',
+      tips: '5.00',
+      count: 1,
+    });
+    expect(data.previous).toMatchObject({ orders: 0, net_sales: '0.00' });
+    expect(data.change).toEqual({ orders: null, net_sales: null });
+    // Today when no day is named; a range the wrong way round, or too long, is refused.
+    expect((await owner.get('/restaurant/sales')).body.data.totals.orders).toBe(1);
+    expect(
+      (await owner.get(`/restaurant/sales?from=2026-12-10&to=2026-12-01`)).body.error.fields.to,
+    ).toEqual(['invalid']);
+    expect(
+      (await owner.get(`/restaurant/sales?from=2024-01-01&to=2026-01-01`)).body.error.fields.to,
+    ).toEqual(['too_long']);
+    expect((await (await api(CASHIER)).get('/restaurant/sales')).status).toBe(403);
+    // Another company sees nothing of this cafe's sales; a shop has no such report.
+    expect((await (await api(OWNER_OTHER)).get('/restaurant/sales')).body.data.totals.orders).toBe(
+      0,
+    );
+    expect((await (await api(OWNER_SHOP)).get('/restaurant/sales')).status).toBe(404);
+  });
+
   it('another company sees none of it', async () => {
     const other = await api(OWNER_OTHER);
     expect((await other.get('/restaurant/stations')).body.data).toEqual([]);

@@ -15,6 +15,8 @@ import { RestaurantOnlineService } from './online.service.js';
 import { RestaurantController, RestaurantOnlinePublicController } from './restaurant.controller.js';
 import { SystemActorService } from '../attendance/system-actor.service.js';
 import { RestaurantEvents } from './restaurant-events.js';
+import { RestaurantSalesController } from './sales.controller.js';
+import { RestaurantSalesService } from './sales.service.js';
 import { RestaurantSetupService } from './setup.service.js';
 
 /**
@@ -36,6 +38,7 @@ import { RestaurantSetupService } from './setup.service.js';
     RestaurantOnlinePublicController,
     CafeController,
     LoyaltyController,
+    RestaurantSalesController,
   ],
   providers: [
     RestaurantSetupService,
@@ -47,6 +50,7 @@ import { RestaurantSetupService } from './setup.service.js';
     LoyaltyService,
     RestaurantOnlineService,
     SystemActorService,
+    RestaurantSalesService,
   ],
 })
 export class RestaurantModule {}
