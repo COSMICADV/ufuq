@@ -26,7 +26,7 @@ import { RequestLocale } from '../common/request-locale.js';
 import { OwnerKeyGuard } from '../owner/owner-key.guard.js';
 
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- NestJS reads DTO classes via emitDecoratorMetadata at runtime; `import type` would erase them from `design:paramtypes`.
-import { AddTesterDto, CreateTestLabDto, SwitchDto } from './test-lab.dto.js';
+import { AddTesterDto, CreateTestLabDto, OneLoginDto, SwitchDto } from './test-lab.dto.js';
 import { TestLabService } from './test-lab.service.js';
 import type { LabCompany, LabPayload } from './test-lab.service.js';
 
@@ -57,9 +57,10 @@ export class TestLabController {
   @HttpCode(200)
   async oneLogin(
     @CurrentUser() ctx: AuthContext,
+    @Body() dto: OneLoginDto,
     @RequestLocale() locale: Locale,
   ): Promise<SingleResponse<{ email: string; moved: number; skipped: string[] }>> {
-    return single(await this.service.oneLogin(ctx), { locale });
+    return single(await this.service.oneLogin(ctx, dto.email), { locale });
   }
 
   @Post('switch')

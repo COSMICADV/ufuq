@@ -5669,7 +5669,7 @@
       "picker": "Addetto al picking",
       "coach": "Allenatore"
     },
-    "one_login": "Un solo accesso apre tutto il laboratorio: {email}",
+    "one_login": "Chiave master: {email}. Questo unico accesso apre tutti gli account qui sotto.",
     "added": "Nuove attività aggiunte al laboratorio: {count}"
   },
   "shop": {

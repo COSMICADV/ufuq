@@ -352,6 +352,39 @@ describe('test lab — switching', () => {
     expect((await again.get('/supermarket/me')).body.data).toMatchObject({ owner: true });
   });
 
+  it('renames the one login (the master key) on every owner account, never onto a real account', async () => {
+    const taken = await api({ email: 'taken+lab@lab.test', password: TAKEN.password });
+    expect(
+      (await taken.post('/test-lab/one-login').send({ email: OWNER.email })).body.error.fields
+        .email,
+    ).toEqual([OWNER.email]);
+    const r = await taken.post('/test-lab/one-login').send({ email: 'Taken+MasterKey@lab.test' });
+    expect(r.status).toBe(200);
+    expect(r.body.data).toMatchObject({
+      email: 'taken+masterkey@lab.test',
+      moved: 11,
+      skipped: [],
+    });
+    tokens.delete('taken+lab@lab.test');
+    const key = await api({ email: 'taken+masterkey@lab.test', password: TAKEN.password });
+    const lab = (await key.get('/test-lab')).body.data;
+    expect(lab.login_email).toBe('taken+masterkey@lab.test');
+    const owners = lab.companies.map((c: { people: { email: string }[] }) => c.people[0]!.email);
+    expect(new Set(owners)).toEqual(new Set(['taken+masterkey@lab.test']));
+    // The old name opens nothing now.
+    expect(
+      (
+        await request(server())
+          .post(`/${API_PREFIX}/auth/login`)
+          .set('X-Client-Type', 'mobile')
+          .send({ email: 'taken+lab@lab.test', password: TAKEN.password })
+      ).status,
+    ).toBe(401);
+    // Back as it was, for the tests after this one.
+    await key.post('/test-lab/one-login').send({ email: 'taken+lab@lab.test' });
+    tokens.delete('taken+masterkey@lab.test');
+  });
+
   it('switches to the restaurant owner and ends the old session', async () => {
     const tester = await api(TESTER);
     const lab = (await tester.get('/test-lab')).body.data;

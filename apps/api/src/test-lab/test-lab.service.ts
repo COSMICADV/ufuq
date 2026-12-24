@@ -258,15 +258,28 @@ export class TestLabService {
    * keep their own. A company where someone else already uses that email
    * is left as it is and reported.
    */
-  async oneLogin(ctx: AuthContext): Promise<{ email: string; moved: number; skipped: string[] }> {
+  async oneLogin(
+    ctx: AuthContext,
+    rename?: string,
+  ): Promise<{ email: string; moved: number; skipped: string[] }> {
     const group = await this.labOf(ctx);
     if (!group) throw notFound();
     const rows = await this.people(group);
-    const login = await this.ownerLogin(ctx, rows);
-    if (!login) throw new AppException(ERROR_CODES.FORBIDDEN, 403);
+    const owned = await this.ownerLogin(ctx, rows);
+    if (!owned) throw new AppException(ERROR_CODES.FORBIDDEN, 403);
+    // A new name for the lab's one login (its "master key"): every owner account,
+    // the caller's too, takes it. Nobody outside this lab may already use it.
+    const target = rename && rename !== owned.email ? rename : null;
+    if (target) {
+      const users = await withPlatformContext(this.prisma, (tx) => lookupUsersByEmail(tx, target));
+      const ours = new Set(rows.map((r) => r.userId));
+      if (users.some((u) => !ours.has(u.id)))
+        throw new AppException(ERROR_CODES.CONFLICT, 409, { fields: { email: [target] } });
+    }
+    const login = { ...owned, email: target ?? owned.email };
     let moved = 0;
     const skipped: string[] = [];
-    for (const owner of rows.filter((r) => r.companyOwner && r.userId !== ctx.userId)) {
+    for (const owner of rows.filter((r) => r.companyOwner && (target || r.userId !== ctx.userId))) {
       const done = await this.audit.withTenant(owner.companyId, async (tx) => {
         const user = await tx.user.findUniqueOrThrow({
           where: { id: owner.userId },

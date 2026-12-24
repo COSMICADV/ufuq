@@ -5669,7 +5669,7 @@
       "picker": "Picker",
       "coach": "Coach"
     },
-    "one_login": "One login opens the whole lab: {email}",
+    "one_login": "Master key: {email}. This one login opens every account below.",
     "added": "New businesses added to your lab: {count}"
   },
   "shop": {

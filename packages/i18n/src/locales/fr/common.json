@@ -5669,7 +5669,7 @@
       "picker": "Préparateur",
       "coach": "Coach"
     },
-    "one_login": "Une seule connexion ouvre tout le labo : {email}",
+    "one_login": "Clé maîtresse : {email}. Cette seule connexion ouvre tous les comptes ci-dessous.",
     "added": "Nouvelles activités ajoutées à votre labo : {count}"
   },
   "shop": {

@@ -96,7 +96,6 @@ export function TestLabSwitcher({ locale }: { readonly locale: Locale }): React.
                         >
                           <strong>{t(roleKeyOf(person))}</strong>
                           <span>{person.name}</span>
-                          <small dir="ltr">{person.email}</small>
                           {here ? <em>{t('test_lab.you_are_here')}</em> : null}
                           {busy === person.user_id ? <em>{t('test_lab.switching')}</em> : null}
                         </button>
