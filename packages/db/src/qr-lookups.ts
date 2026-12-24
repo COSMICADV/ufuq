@@ -50,11 +50,17 @@ export async function lookupOnlineShop(
 export async function lookupGymLinks(
   tx: TenantClient,
   userId: string,
-): Promise<readonly { readonly companyId: string; readonly customerId: string; readonly gymName: string }[]> {
+): Promise<
+  readonly { readonly companyId: string; readonly customerId: string; readonly gymName: string }[]
+> {
   const rows = await tx.$queryRaw<
     { company_id: string; customer_id: string; gym_name: string }[]
   >`SELECT company_id, customer_id, gym_name FROM gym_links_for_user(${userId}::uuid)`;
-  return rows.map((r) => ({ companyId: r.company_id, customerId: r.customer_id, gymName: r.gym_name }));
+  return rows.map((r) => ({
+    companyId: r.company_id,
+    customerId: r.customer_id,
+    gymName: r.gym_name,
+  }));
 }
 
 /** The gym an invite token's SHA-256 belongs to (gym_invite_lookup, SECURITY DEFINER). */
