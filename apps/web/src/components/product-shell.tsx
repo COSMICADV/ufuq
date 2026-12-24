@@ -154,6 +154,18 @@ const GYM_NAV = [
     'M4 5h16v15H4ZM4 10h16M9 3v4M15 3v4M8 14h3M8 17h6',
     (me: GymMe) => me.actions.includes('book') || me.actions.includes('roster'),
   ],
+  [
+    'gym-door',
+    'door',
+    'M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17M3 21h18M15 12h.01',
+    (me: GymMe) => me.actions.includes('checkin'),
+  ],
+  [
+    'gym-badge',
+    'badge',
+    'M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h2M18 14h2M14 18h6',
+    (me: GymMe) => me.owner || me.role !== null,
+  ],
   ['gym', 'setup', 'M6 9v6M18 9v6M3 11v2M21 11v2M6 12h12', (me: GymMe) => me.owner],
 ] as const;
 

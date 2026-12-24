@@ -2647,7 +2647,8 @@
       "files": "Fichiers",
       "reports": "Rapports",
       "settings": "Paramètres",
-      "theme": "Changer de thème"
+      "theme": "Changer de thème",
+      "gym": "Salle de sport"
     },
     "about": {
       "tasks": "Tout ce que vous avez à faire, avec dates et priorités.",
@@ -2659,7 +2660,8 @@
       "notes": "Vos idées et notes rapides.",
       "files": "Vos documents et photos importants, en sécurité.",
       "reports": "Un résumé mensuel de vos tâches et dépenses.",
-      "settings": "Votre compte, votre langue et l’apparence."
+      "settings": "Votre compte, votre langue et l’apparence.",
+      "gym": "Code d’entrée, abonnement et cours"
     },
     "empty_title": "Rien ici pour l’instant",
     "empty_body": "Cette section est en préparation. Bientôt, vous pourrez y ajouter et enregistrer vos données.",
@@ -5765,7 +5767,9 @@
     "nav": {
       "desk": "Accueil",
       "classes": "Cours",
-      "setup": "Réglages de la salle"
+      "setup": "Réglages de la salle",
+      "door": "Entrée",
+      "badge": "Mon code d’entrée"
     },
     "loading": "Chargement…",
     "failed": "Un problème est survenu. Réessayez.",
@@ -5935,6 +5939,89 @@
       "no_employees": "Ajoutez d’abord des employés.",
       "role_for": "Rôle de {name}",
       "role_none": "Pas dans l’équipe"
+    },
+    "code": {
+      "qr_label": "Code d’entrée de {name}",
+      "renews": "Se renouvelle dans {seconds} s",
+      "failed": "Le code n’a pas pu être chargé."
+    },
+    "door": {
+      "title": "Entrée",
+      "description": "Membres et équipe scannent leur code ici.",
+      "prompt": "Scannez un code",
+      "ready": "Prêt. Présentez votre code au lecteur.",
+      "refused": "Refusé",
+      "problem_not_a_badge": "Ce n’est pas un code d’entrée.",
+      "problem_expired": "Ce code est périmé. Rouvrez l’app pour un nouveau.",
+      "problem_invalid": "Ce code n’est pas de cette salle.",
+      "member_ok": "Bienvenue — {plan}",
+      "member_visits": "Bienvenue — {count} séances restantes",
+      "member_again": "Déjà entré aujourd’hui",
+      "member_none": "Pas d’abonnement — voir l’accueil",
+      "member_expired": "Abonnement terminé — voir l’accueil",
+      "member_used_up": "Plus de séances — voir l’accueil",
+      "member_not_started": "L’abonnement n’a pas commencé",
+      "member_cancelled": "Abonnement annulé — voir l’accueil",
+      "staff_in": "Arrivée enregistrée",
+      "staff_out": "Départ enregistré",
+      "staff_again": "Déjà enregistré à l’instant",
+      "staff_done": "Arrivée et départ déjà faits",
+      "staff_failed": "Présence non enregistrée — prévenez le propriétaire",
+      "camera_start": "Utiliser la caméra",
+      "camera_stop": "Arrêter la caméra",
+      "camera_on": "Vue caméra",
+      "camera_failed": "Caméra inaccessible. Autorisez-la dans le navigateur ou utilisez un lecteur."
+    },
+    "badge": {
+      "title": "Mon code d’entrée",
+      "help": "Scannez-le à l’entrée pour pointer l’arrivée, puis le départ. Il change toutes les 30 secondes."
+    },
+    "invite": {
+      "button": "Inviter dans l’app",
+      "has_app": "A l’app",
+      "title": "Inviter {name}",
+      "help": "Envoyez ce lien. Le membre l’ouvre, se connecte ou crée un compte gratuit, et obtient son code, son abonnement et ses cours.",
+      "whatsapp": "Envoyer par WhatsApp",
+      "email": "Envoyer par e-mail",
+      "copy": "Copier le lien",
+      "copied": "Copié",
+      "expires": "Le lien sert une fois, pendant 7 jours.",
+      "subject": "L’app de votre salle",
+      "message": "Bonjour {name}, ouvrez ce lien pour obtenir votre code, votre abonnement et vos cours dans 1to1OS : {link}"
+    },
+    "join": {
+      "title": "Rejoindre votre salle",
+      "done": "Vous êtes membre de {gym} dans 1to1OS.",
+      "open": "Ouvrir ma salle",
+      "sign_in_help": "Connectez-vous ou créez un compte Personnel gratuit. Votre salle est ajoutée dès votre arrivée.",
+      "create": "Créer un compte gratuit",
+      "sign_in": "J’ai un compte",
+      "problem_not_found": "Ce lien d’invitation n’est pas valide.",
+      "problem_used": "Invitation déjà utilisée. Demandez-en une nouvelle à l’accueil.",
+      "problem_expired": "Invitation expirée. Demandez-en une nouvelle à l’accueil.",
+      "problem_already_member": "Ce compte est déjà lié à un autre membre de cette salle.",
+      "problem_already_linked": "Ce membre a déjà un compte."
+    },
+    "mine": {
+      "none_title": "Pas encore de salle",
+      "none_help": "Demandez un lien d’invitation à l’accueil de votre salle.",
+      "code": "Code d’entrée",
+      "code_help": "Présentez-le à l’entrée. Il change toutes les 30 secondes : une capture ne marchera pas.",
+      "membership": "Abonnement",
+      "renew_at_desk": "Renouvelez à l’accueil. Le paiement en ligne arrive bientôt.",
+      "classes": "Cours de la semaine",
+      "no_classes": "Aucun cours au planning cette semaine.",
+      "places": "{booked}/{capacity} réservés",
+      "book": "Réserver",
+      "cancel": "Annuler",
+      "full": "Complet",
+      "no_visits": "Pas encore de visites.",
+      "back": "Retour à Personnel",
+      "problem_full": "Ce cours est complet.",
+      "problem_no_membership": "Il faut un abonnement pour réserver.",
+      "problem_past": "Ce cours est passé.",
+      "problem_too_far": "Ce cours est trop loin pour réserver.",
+      "problem_wrong_day": "Ce cours n’a pas lieu ce jour-là."
     }
   }
 }

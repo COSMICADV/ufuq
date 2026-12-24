@@ -10,6 +10,7 @@ export const PERSONAL_SECTIONS = [
   'expenses',
   'calendar',
   'health',
+  'gym',
   'car',
   'house',
   'notes',
@@ -40,7 +41,8 @@ export function personalStart(locale: Locale): string {
 
 /** The reference drawing for a sidebar entry. */
 export function personalIcon(entry: PersonalSection | 'home' | 'theme'): string {
-  return `/personal/${entry}.webp`;
+  // The gym has no drawing of its own yet; it shares health's.
+  return `/personal/${entry === 'gym' ? 'health' : entry}.webp`;
 }
 
 /** Which entry a pathname belongs to, for `aria-current`. */
