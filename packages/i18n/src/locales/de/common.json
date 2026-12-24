@@ -5669,7 +5669,7 @@
       "picker": "Kommissionierer",
       "coach": "Trainer"
     },
-    "one_login": "Ein Login öffnet das ganze Labor: {email}",
+    "one_login": "Generalschlüssel: {email}. Diese eine Anmeldung öffnet alle Konten unten.",
     "added": "Neue Unternehmen in Ihrem Labor: {count}"
   },
   "shop": {
