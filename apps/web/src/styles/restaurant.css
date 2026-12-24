@@ -2060,3 +2060,155 @@ p.shift-diff {
   border-radius: var(--radius-lg);
   background: rgba(var(--rgb-accent), 0.08);
 }
+
+/* --- The owner's sales report ---------------------------------------------------- */
+.rsales {
+  display: grid;
+  gap: 1rem;
+}
+.rsales__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem 1rem;
+}
+.rsales__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-inline-end: auto;
+}
+.rsales__kpis {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+}
+.rsales__line {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+.rsales__section {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+  min-inline-size: 0;
+}
+.rsales__section h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.rsales__two {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+}
+.rsales__chart {
+  position: relative;
+  padding-block-start: 1.25rem;
+}
+.rsales__top {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+.rsales__bars {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 1.4rem;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 2px;
+  block-size: 12rem;
+  border-block-end: 1px solid var(--border-subtle);
+  background: linear-gradient(to top, var(--border-subtle) 1px, transparent 1px) 0 50% / 100% 50%
+    no-repeat;
+}
+.rsales__bar {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  block-size: 100%;
+  outline: none;
+  cursor: default;
+}
+.rsales__fill {
+  inline-size: 100%;
+  max-inline-size: 2.5rem;
+  margin-inline: auto;
+  background: var(--os-accent);
+  border-radius: 4px 4px 0 0;
+  min-block-size: 0;
+}
+.rsales__bar:hover .rsales__fill,
+.rsales__bar:focus-visible .rsales__fill {
+  filter: brightness(1.15);
+}
+.rsales__bar:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--os-accent);
+  border-radius: 4px;
+}
+.rsales__tick {
+  position: absolute;
+  inset-block-end: -1.3rem;
+  inset-inline: 0;
+  text-align: center;
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}
+.rsales__tip {
+  position: absolute;
+  inset-block-end: calc(100% + 0.25rem);
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  display: none;
+  gap: 0.1rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.5rem;
+  background: var(--bg-surface);
+  box-shadow:
+    0 0 0 1px var(--border-subtle),
+    0 4px 14px rgb(0 0 0 / 12%);
+  white-space: nowrap;
+  font-size: 0.8rem;
+  z-index: 2;
+  pointer-events: none;
+}
+.rsales__tip small {
+  color: var(--text-secondary);
+}
+.rsales__bar:hover .rsales__tip,
+.rsales__bar:focus-visible .rsales__tip {
+  display: grid;
+}
+.rsales__table summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+.rsales__note {
+  font-size: 0.85rem;
+}
+/* The small breakdowns fit their card: no 600px floor that hides a column. */
+.rsales__two table {
+  min-inline-size: 0;
+}
+.rsales__section table td:not(:first-child),
+.rsales__section table th:not(:first-child) {
+  text-align: end;
+  white-space: nowrap;
+}
+.rsales__tick {
+  white-space: nowrap;
+  overflow: visible;
+}
+@media (max-width: 640px) {
+  .rsales__bars {
+    block-size: 9rem;
+  }
+  .rsales__fill {
+    border-radius: 2px 2px 0 0;
+  }
+}

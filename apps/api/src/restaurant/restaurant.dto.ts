@@ -1103,3 +1103,23 @@ export class MenuOnlineSettingsDto {
   @OptionalText(300)
   note?: string | null;
 }
+
+// ---------------------------------------------------------------------------
+// The owner's sales report
+// ---------------------------------------------------------------------------
+
+export class SalesQueryDto {
+  @IsOptional()
+  @IsUUID()
+  branch_id?: string;
+
+  /** First day, `YYYY-MM-DD`; today when left out. */
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  from?: string;
+
+  /** Last day, `YYYY-MM-DD`, included; today when left out. */
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  to?: string;
+}
