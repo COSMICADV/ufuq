@@ -1,14 +1,47 @@
-# أُفق (Ufuq) — ERP monorepo
+# 1to1OS (أُفق · Ufuq) — business operating system monorepo
 
-Arabic-first ERP for Arabic-speaking SMEs. Functional phases through
-**Phase 16 — Public Website** are complete. See
-[`docs/PHASE-16-STATUS.md`](docs/PHASE-16-STATUS.md) for the current implementation,
-verification results and deployment configuration. The final visual redesign,
-Phase 17 and deployment have not started.
+Arabic-first operating system for Arabic-speaking small and medium businesses,
+plus a personal space for individuals. The product is **live at
+[app.1to1os.com](https://app.1to1os.com)**, deployed on Railway from `main`
+after CI passes. The code still uses the working name Ufuq (`@ufuq/*` packages).
 
-Read the relevant status documents in [`docs/`](docs/README.md) before changing
-an existing module. [`docs/PROJECT-STRUCTURE.md`](docs/PROJECT-STRUCTURE.md)
+Phases 1–16 of the specification are complete (status documents in
+[`docs/`](docs/README.md)). Since then the work has moved to business
+activities, one module at a time; each is described by its migration header
+and its end-to-end test in `apps/api/test/`.
+
+## What is live
+
+| Area                      | What it does                                                                                                                                                                                      | API                                           |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Core (every company)      | Company structure, employees, attendance, leave, requests, tasks, goals and performance, payroll, reports, notifications, audit, attachments, QR codes                                            | `/api/v1/*`                                   |
+| Inventory and warehouse   | Products, barcodes, stock ledger, movements, transfers, counts                                                                                                                                    | `inventory`, `warehouse`                      |
+| Restaurants and cafes     | POS, kitchen and bar screens, waiter, pickup, payments and shifts, menu with sizes and choices, regulars and stamp card, online menu page (delivery and pickup), delivery screen and riders' cash | `restaurant`                                  |
+| Supermarkets and shops    | Tills with offline sales, returns, buying and suppliers, promotions, customers and credit, e-receipts, ETA e-invoices, online orders with pickers and riders, branch cover, the owner's morning   | `supermarket`                                 |
+| Retail, clothing, perfume | The supermarket's till; clothing sells one product in sizes and colours, each with its own barcode, price and stock                                                                               | `supermarket`                                 |
+| Clinics                   | Patients, visits and the waiting queue, clinical staff roles, patient documents                                                                                                                   | `medical`                                     |
+| Gyms                      | Plans, memberships, front-desk check-ins, weekly classes with bookings and attendance                                                                                                             | `gym`                                         |
+| Personal                  | Personal finance, health and car                                                                                                                                                                  | `personal-*`                                  |
+| Platform                  | Billing and plans, public website, platform owner console, test lab                                                                                                                               | `billing`, `public-site`, `owner`, `test-lab` |
+
+The web app is in five languages with identical keys — Arabic (default),
+English, French, German and Italian (`packages/i18n/src/locales`).
+
+**Test lab.** One owner email signs in to a lab of test businesses (supermarket,
+restaurant, cafe, clinic, retail, clothing, perfume, gym, beauty, other,
+personal); the switcher in the header changes business and role. A new
+business type joins the lab when its login opens the switcher.
+(`apps/api/src/test-lab`).
+
+**Where to start reading.** The status documents in [`docs/`](docs/README.md)
+cover phases 1–16. For later modules, read the module's migration in
+`packages/db/prisma/migrations/` (each opens with what changes and how to roll
+it back), then its end-to-end test. [`docs/PROJECT-STRUCTURE.md`](docs/PROJECT-STRUCTURE.md)
 explains the repository layout.
+
+**Releasing.** Branch → tests → pull request → merge to `main` → CI → deploy
+the merged commit on Railway. Migrations run on deploy and must be additive or
+document their rollback (DOCUMENT 27 RULE 31).
 
 Local mail: invitation/registration activation and public contact mail reuse SMTP.
 `pnpm infra:up` starts Mailpit, which accepts local messages without delivering them
@@ -22,7 +55,8 @@ contact recipient. This does not enable an email notification channel.
 | Web          | Next.js + React + TypeScript        |
 | API          | NestJS + TypeScript, REST `/api/v1` |
 | Mobile       | React Native + Expo + TypeScript    |
-| Database     | PostgreSQL + Prisma, RLS (Phase 3)  |
+| Database     | PostgreSQL + Prisma, RLS per tenant |
+| Hosting      | Railway (`app.1to1os.com`)          |
 | Architecture | Modular monolith                    |
 | Monorepo     | pnpm workspaces + Turborepo         |
 
