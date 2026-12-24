@@ -45,3 +45,26 @@ export async function lookupOnlineShop(
   const row = rows[0];
   return row === undefined ? null : { companyId: row.company_id, branchId: row.branch_id };
 }
+
+/** The gyms a login is a member of (gym_links_for_user, SECURITY DEFINER). */
+export async function lookupGymLinks(
+  tx: TenantClient,
+  userId: string,
+): Promise<readonly { readonly companyId: string; readonly customerId: string; readonly gymName: string }[]> {
+  const rows = await tx.$queryRaw<
+    { company_id: string; customer_id: string; gym_name: string }[]
+  >`SELECT company_id, customer_id, gym_name FROM gym_links_for_user(${userId}::uuid)`;
+  return rows.map((r) => ({ companyId: r.company_id, customerId: r.customer_id, gymName: r.gym_name }));
+}
+
+/** The gym an invite token's SHA-256 belongs to (gym_invite_lookup, SECURITY DEFINER). */
+export async function lookupGymInvite(
+  tx: TenantClient,
+  tokenHash: string,
+): Promise<{ readonly companyId: string; readonly gymName: string } | null> {
+  const rows = await tx.$queryRaw<
+    { company_id: string; gym_name: string }[]
+  >`SELECT company_id, gym_name FROM gym_invite_lookup(${tokenHash})`;
+  const row = rows[0];
+  return row === undefined ? null : { companyId: row.company_id, gymName: row.gym_name };
+}

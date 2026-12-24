@@ -178,7 +178,8 @@ const FEATURE_BY_AREA: Readonly<Record<string, PlanFeature>> = {
 };
 
 /** What stays reachable while locked: signing in and out, the account, and paying. */
-const OPEN_WHEN_LOCKED = new Set(['auth', 'billing', 'business-identity', 'health']);
+// A gym member's own screens belong to the gym's plan, not to the member's own account.
+const OPEN_WHEN_LOCKED = new Set(['auth', 'billing', 'business-identity', 'health', 'member']);
 
 /** The first path segment after the API prefix: `/api/v1/medical/queue` → `medical`. */
 export function areaOf(path: string, prefix: string): string {

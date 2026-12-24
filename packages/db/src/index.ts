@@ -27,6 +27,8 @@ export type { TestLabPersonRow } from './platform-lookups.js';
 export {
   isQrSlugTaken,
   lookupOnlineShop,
+  lookupGymLinks,
+  lookupGymInvite,
   lookupQrCodeBySlug,
   lookupQrFileCompany,
 } from './qr-lookups.js';

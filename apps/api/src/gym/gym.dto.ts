@@ -182,3 +182,24 @@ export class BookDto {
   @IsUUID()
   customer_id!: string;
 }
+
+export class DoorScanDto {
+  /** What the scanner or camera read: a member's or staff member's door code. */
+  @IsString()
+  @MaxLength(64)
+  code!: string;
+}
+
+export class JoinGymDto {
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{16,64}$/)
+  token!: string;
+}
+
+export class MyBookingDto {
+  @IsUUID()
+  class_id!: string;
+
+  @Matches(DATE)
+  on_date!: string;
+}

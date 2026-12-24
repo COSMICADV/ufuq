@@ -537,3 +537,131 @@ describe('gym — classes', () => {
     expect((await other.post('/gym/checkins').send({ customer_id: member })).status).toBe(404);
   });
 });
+
+describe('gym — members with their own accounts, and the door', () => {
+  let token = '';
+  let spin = '';
+  let code = '';
+  const tomorrow = (): string => plusDays(today, 1);
+
+  it('the front desk invites a member, who joins from their own login, once', async () => {
+    const desk = await api(DESK);
+    const owner = await api(OWNER);
+    spin = (
+      (
+        await owner.post('/gym/classes').send({
+          name: 'Spinning',
+          weekday: weekday(tomorrow()),
+          starts_at: '07:30',
+          minutes: 45,
+          capacity: 5,
+        })
+      ).body.data as { id: string; name: string }[]
+    ).find((c) => c.name === 'Spinning')!.id;
+    // Coaches do not invite.
+    expect((await (await api(COACH)).post(`/gym/members/${member}/invite`)).status).toBe(403);
+    const invite = await desk.post(`/gym/members/${member}/invite`);
+    expect(invite.status).toBe(201);
+    token = invite.body.data.token as string;
+    expect(invite.body.data.path).toBe(`/join/gym/${token}`);
+
+    // Any 1to1OS login can be a member's account: here, the shop owner's.
+    const me = await api(OWNER_SHOP);
+    const joined = await me.post('/member/gyms/join').send({ token });
+    expect(joined.status).toBe(200);
+    expect(joined.body.data).toMatchObject({ company_id: CAFE, name: 'gym' });
+    expect((await me.post('/member/gyms/join').send({ token })).status).toBe(200);
+    // The link is used: nobody else joins with it.
+    const late = await (await api(OWNER_OTHER)).post('/member/gyms/join').send({ token });
+    expect(late.body.error.fields.token).toEqual(['used']);
+    expect(
+      (await me.post('/member/gyms/join').send({ token: 'x'.repeat(32) })).body.error.fields.token,
+    ).toEqual(['not_found']);
+    const row = (await desk.get('/gym/members?q=hana')).body.data[0];
+    expect(row.has_account).toBe(true);
+  });
+
+  it('the member sees their gym, and books and cancels a class themselves', async () => {
+    const me = await api(OWNER_SHOP);
+    const list = await me.get('/member/gyms');
+    expect((list.body.data as { company_id: string }[]).map((g) => g.company_id)).toEqual([CAFE]);
+    // Hana's month was cancelled by the owner: she has no membership to book with.
+    const none = await me
+      .post(`/member/gyms/${CAFE}/bookings`)
+      .send({ class_id: spin, on_date: tomorrow() });
+    expect(none.body.error.fields.booking).toEqual(['no_membership']);
+    await (await api(DESK))
+      .post('/gym/memberships')
+      .send({ client_key: key(), customer_id: member, plan_id: plan.month, paid_by: 'card' });
+    const booked = await me
+      .post(`/member/gyms/${CAFE}/bookings`)
+      .send({ class_id: spin, on_date: tomorrow() });
+    expect(booked.status).toBe(201);
+    const session = (
+      booked.body.data.sessions as {
+        class: { id: string };
+        mine: { id: string } | null;
+        booked: number;
+      }[]
+    ).find((s) => s.class.id === spin)!;
+    expect(session).toMatchObject({ booked: 1, mine: { status: 'booked' } });
+    expect(booked.body.data.current).toMatchObject({ plan_name: '1 month', standing: 'active' });
+    const cancelled = await me.post(`/member/gyms/${CAFE}/bookings/${session.mine!.id}/cancel`);
+    expect(
+      (cancelled.body.data.sessions as { class: { id: string }; mine: unknown }[]).find(
+        (s) => s.class.id === spin,
+      )!.mine,
+    ).toBeNull();
+  });
+
+  it('the door checks a member in from their code; a bad or foreign code is refused', async () => {
+    const me = await api(OWNER_SHOP);
+    const got = await me.get(`/member/gyms/${CAFE}/code`);
+    expect(got.body.data).toMatchObject({ kind: 'member', name: 'Hana Adel' });
+    code = got.body.data.code as string;
+    expect(code).toMatch(/^7\d{20}$/);
+
+    const desk = await api(DESK);
+    const scan = await desk.post('/gym/door/scan').send({ code: `${code}\n` });
+    expect(scan.status).toBe(200);
+    expect(scan.body.data).toMatchObject({ kind: 'member', ok: true, name: 'Hana Adel' });
+    expect((await desk.post('/gym/door/scan').send({ code: 'hello' })).body.data).toMatchObject({
+      ok: false,
+      problem: 'not_a_badge',
+    });
+    const forged = code.slice(0, -1) + String((Number(code.slice(-1)) + 1) % 10);
+    expect((await desk.post('/gym/door/scan').send({ code: forged })).body.data.problem).toBe(
+      'invalid',
+    );
+    // Another gym's door knows no such badge.
+    expect(
+      (await (await api(OWNER_OTHER)).post('/gym/door/scan').send({ code })).body.data.problem,
+    ).toBe('invalid');
+    // A coach does not run the door.
+    expect((await (await api(COACH)).post('/gym/door/scan').send({ code })).status).toBe(403);
+    // Another login is not this member.
+    expect((await (await api(OWNER_OTHER)).get(`/member/gyms/${CAFE}`)).status).toBe(404);
+    expect((await (await api(OWNER_OTHER)).get('/member/gyms')).body.data).toEqual([]);
+  });
+
+  it('a staff member’s code clocks them in, then out; the same scan twice changes nothing', async () => {
+    const desk = await api(DESK);
+    const owner = await api(OWNER);
+    const mine = await desk.get('/gym/my-code');
+    expect(mine.body.data).toMatchObject({ kind: 'staff', name: 'Sara Cafe' });
+    const scanIn = await owner.post('/gym/door/scan').send({ code: mine.body.data.code });
+    expect(scanIn.body.data).toMatchObject({ kind: 'staff', ok: true, step: 'in' });
+    const again = await owner.post('/gym/door/scan').send({ code: mine.body.data.code });
+    expect(again.body.data.step).toBe('again');
+    expect((await desk.get('/attendance/today')).body.data).toBeTruthy();
+    await withTenant(prisma, CAFE, (tx) =>
+      tx.$executeRawUnsafe(
+        `UPDATE gym_badges SET last_scan_at = now() - interval '5 minutes' WHERE kind = 'staff'`,
+      ),
+    );
+    const out = await owner
+      .post('/gym/door/scan')
+      .send({ code: (await desk.get('/gym/my-code')).body.data.code });
+    expect(out.body.data).toMatchObject({ kind: 'staff', ok: true, step: 'out' });
+  });
+});

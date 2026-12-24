@@ -110,7 +110,12 @@ export type FieldIssue =
   | 'is_variant'
   | 'weighed'
   | 'has_stock'
-  | 'has_barcodes';
+  | 'has_barcodes'
+  // Gyms: invites and members' own bookings.
+  | 'used'
+  | 'already_member'
+  | 'already_linked'
+  | 'past';
 
 @Injectable()
 export abstract class TenantScopedService {
