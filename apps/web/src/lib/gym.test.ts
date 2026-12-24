@@ -41,3 +41,22 @@ describe('gym screens', () => {
     expect(standingTone('cancelled')).toBe('cancelled');
   });
 });
+
+describe('gym invites', () => {
+  it('builds the link in the gym’s language, and a WhatsApp link from any phone format', async () => {
+    const { inviteLink, whatsappLink } = await import('./gym');
+    const invite = {
+      path: '/join/gym/abc',
+      token: 'abc',
+      expires_at: '',
+      member: { id: '', name: '', phone: '' },
+    };
+    expect(inviteLink('https://app.1to1os.com', 'ar', invite)).toBe(
+      'https://app.1to1os.com/ar/join/gym/abc',
+    );
+    expect(whatsappLink('+20 100 123-4567', 'hi there')).toBe(
+      'https://wa.me/201001234567?text=hi%20there',
+    );
+    expect(whatsappLink('0020 100 1234567', 'x')).toBe('https://wa.me/201001234567?text=x');
+  });
+});

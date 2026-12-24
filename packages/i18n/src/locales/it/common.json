@@ -2647,7 +2647,8 @@
       "files": "File",
       "reports": "Report",
       "settings": "Impostazioni",
-      "theme": "Cambia tema"
+      "theme": "Cambia tema",
+      "gym": "Palestra"
     },
     "about": {
       "tasks": "Tutto ciò che devi fare, con date e priorità.",
@@ -2659,7 +2660,8 @@
       "notes": "Le tue idee e note veloci.",
       "files": "I tuoi documenti e foto importanti, al sicuro.",
       "reports": "Un riepilogo mensile di attività e spese.",
-      "settings": "Il tuo account, la lingua e l’aspetto."
+      "settings": "Il tuo account, la lingua e l’aspetto.",
+      "gym": "Codice, abbonamento e corsi"
     },
     "empty_title": "Ancora niente qui",
     "empty_body": "Questa sezione è in preparazione. Presto potrai aggiungere e salvare qui i tuoi dati.",
@@ -5765,7 +5767,9 @@
     "nav": {
       "desk": "Reception",
       "classes": "Corsi",
-      "setup": "Impostazioni palestra"
+      "setup": "Impostazioni palestra",
+      "door": "Ingresso",
+      "badge": "Il mio codice"
     },
     "loading": "Caricamento…",
     "failed": "Qualcosa è andato storto. Riprova.",
@@ -5935,6 +5939,89 @@
       "no_employees": "Aggiungi prima i dipendenti.",
       "role_for": "Ruolo di {name}",
       "role_none": "Non nel team"
+    },
+    "code": {
+      "qr_label": "Codice di ingresso di {name}",
+      "renews": "Si rinnova tra {seconds} s",
+      "failed": "Impossibile caricare il codice."
+    },
+    "door": {
+      "title": "Ingresso",
+      "description": "Iscritti e staff scansionano qui il codice.",
+      "prompt": "Scansiona un codice",
+      "ready": "Pronto. Avvicina il codice al lettore.",
+      "refused": "Non accettato",
+      "problem_not_a_badge": "Non è un codice di ingresso.",
+      "problem_expired": "Codice scaduto. Riapri l’app per uno nuovo.",
+      "problem_invalid": "Questo codice non è di questa palestra.",
+      "member_ok": "Benvenuto — {plan}",
+      "member_visits": "Benvenuto — {count} ingressi rimasti",
+      "member_again": "Già entrato oggi",
+      "member_none": "Nessun abbonamento — passa alla reception",
+      "member_expired": "Abbonamento scaduto — passa alla reception",
+      "member_used_up": "Nessun ingresso rimasto — passa alla reception",
+      "member_not_started": "L’abbonamento non è ancora iniziato",
+      "member_cancelled": "Abbonamento annullato — passa alla reception",
+      "staff_in": "Entrata registrata",
+      "staff_out": "Uscita registrata",
+      "staff_again": "Già registrato poco fa",
+      "staff_done": "Entrata e uscita già registrate",
+      "staff_failed": "Presenza non registrata — avvisa il titolare",
+      "camera_start": "Usa la fotocamera",
+      "camera_stop": "Ferma la fotocamera",
+      "camera_on": "Vista fotocamera",
+      "camera_failed": "Fotocamera non disponibile. Consentila nel browser o usa un lettore."
+    },
+    "badge": {
+      "title": "Il mio codice",
+      "help": "Scansionalo all’ingresso per l’entrata e di nuovo per l’uscita. Cambia ogni 30 secondi."
+    },
+    "invite": {
+      "button": "Invita nell’app",
+      "has_app": "Ha l’app",
+      "title": "Invita {name}",
+      "help": "Invia questo link. L’iscritto lo apre, accede o crea un account gratuito e ottiene codice, abbonamento e corsi.",
+      "whatsapp": "Invia via WhatsApp",
+      "email": "Invia per e-mail",
+      "copy": "Copia link",
+      "copied": "Copiato",
+      "expires": "Il link vale una volta, per 7 giorni.",
+      "subject": "L’app della tua palestra",
+      "message": "Ciao {name}, apri questo link per codice, abbonamento e corsi in 1to1OS: {link}"
+    },
+    "join": {
+      "title": "Unisciti alla palestra",
+      "done": "Ora sei iscritto a {gym} su 1to1OS.",
+      "open": "Apri la mia palestra",
+      "sign_in_help": "Accedi o crea un account Personale gratuito. La palestra viene aggiunta appena entri.",
+      "create": "Crea un account gratuito",
+      "sign_in": "Ho un account",
+      "problem_not_found": "Questo link di invito non è valido.",
+      "problem_used": "Invito già usato. Chiedine uno nuovo alla reception.",
+      "problem_expired": "Invito scaduto. Chiedine uno nuovo alla reception.",
+      "problem_already_member": "Questo account è già collegato a un altro iscritto.",
+      "problem_already_linked": "Questo iscritto ha già un account."
+    },
+    "mine": {
+      "none_title": "Ancora nessuna palestra",
+      "none_help": "Chiedi alla reception un link di invito.",
+      "code": "Codice di ingresso",
+      "code_help": "Mostralo all’ingresso. Cambia ogni 30 secondi: uno screenshot non funziona.",
+      "membership": "Abbonamento",
+      "renew_at_desk": "Rinnova alla reception. Il pagamento online arriva presto.",
+      "classes": "Corsi della settimana",
+      "no_classes": "Nessun corso questa settimana.",
+      "places": "{booked}/{capacity} prenotati",
+      "book": "Prenota",
+      "cancel": "Annulla",
+      "full": "Pieno",
+      "no_visits": "Ancora nessun ingresso.",
+      "back": "Torna a Personale",
+      "problem_full": "Il corso è pieno.",
+      "problem_no_membership": "Serve un abbonamento per prenotare.",
+      "problem_past": "Il corso è già passato.",
+      "problem_too_far": "Il corso è troppo avanti per prenotare.",
+      "problem_wrong_day": "Il corso non è in quel giorno."
     }
   }
 }

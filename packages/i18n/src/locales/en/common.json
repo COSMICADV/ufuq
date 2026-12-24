@@ -2647,7 +2647,8 @@
       "files": "Files",
       "reports": "Reports",
       "settings": "Settings",
-      "theme": "Change theme"
+      "theme": "Change theme",
+      "gym": "Gym"
     },
     "about": {
       "tasks": "Everything you need to get done, with dates and priorities.",
@@ -2659,7 +2660,8 @@
       "notes": "Your ideas and quick notes.",
       "files": "Your important documents and photos, kept safe.",
       "reports": "A monthly summary of your tasks and spending.",
-      "settings": "Your account, language and look."
+      "settings": "Your account, language and look.",
+      "gym": "Your door code, membership and classes"
     },
     "empty_title": "Nothing here yet",
     "empty_body": "This section is being prepared. Soon you can add and save your own entries here.",
@@ -5765,7 +5767,9 @@
     "nav": {
       "desk": "Front desk",
       "classes": "Classes",
-      "setup": "Gym setup"
+      "setup": "Gym setup",
+      "door": "Door",
+      "badge": "My door code"
     },
     "loading": "Loading…",
     "failed": "Something went wrong. Try again.",
@@ -5935,6 +5939,89 @@
       "no_employees": "Add employees first.",
       "role_for": "Gym role for {name}",
       "role_none": "Not on the gym team"
+    },
+    "code": {
+      "qr_label": "Door code for {name}",
+      "renews": "Renews in {seconds} s",
+      "failed": "The code could not be loaded."
+    },
+    "door": {
+      "title": "Door check-in",
+      "description": "Members and staff scan their code here.",
+      "prompt": "Scan a code",
+      "ready": "Ready. Hold your code to the scanner.",
+      "refused": "Not accepted",
+      "problem_not_a_badge": "That is not a door code.",
+      "problem_expired": "This code is old. Open the app again for a new one.",
+      "problem_invalid": "This code is not from this gym.",
+      "member_ok": "Welcome — {plan}",
+      "member_visits": "Welcome — {count} visits left",
+      "member_again": "Already checked in today",
+      "member_none": "No membership — please see the front desk",
+      "member_expired": "Membership ended — please see the front desk",
+      "member_used_up": "No visits left — please see the front desk",
+      "member_not_started": "Membership has not started yet",
+      "member_cancelled": "Membership cancelled — please see the front desk",
+      "staff_in": "Clocked in",
+      "staff_out": "Clocked out",
+      "staff_again": "Already recorded a moment ago",
+      "staff_done": "Already in and out today",
+      "staff_failed": "Attendance could not be recorded — tell the owner",
+      "camera_start": "Use the camera",
+      "camera_stop": "Stop the camera",
+      "camera_on": "Camera view",
+      "camera_failed": "The camera could not be opened. Allow it in the browser, or use a scanner."
+    },
+    "badge": {
+      "title": "My door code",
+      "help": "Scan this at the door to clock in, and again to clock out. It changes every 30 seconds."
+    },
+    "invite": {
+      "button": "Invite to the app",
+      "has_app": "Has the app",
+      "title": "Invite {name}",
+      "help": "Send this link. They open it, sign in or make a free account, and get their door code, membership and classes.",
+      "whatsapp": "Send by WhatsApp",
+      "email": "Send by email",
+      "copy": "Copy link",
+      "copied": "Copied",
+      "expires": "The link works once, for 7 days.",
+      "subject": "Your gym app",
+      "message": "Hi {name}, open this link to get your gym door code, membership and classes in 1to1OS: {link}"
+    },
+    "join": {
+      "title": "Join your gym",
+      "done": "You are now a member of {gym} in 1to1OS.",
+      "open": "Open my gym",
+      "sign_in_help": "Sign in, or make a free Personal account. Your gym is added as soon as you are in.",
+      "create": "Make a free account",
+      "sign_in": "I have an account",
+      "problem_not_found": "This invite link is not valid.",
+      "problem_used": "This invite was already used. Ask the front desk for a new one.",
+      "problem_expired": "This invite has expired. Ask the front desk for a new one.",
+      "problem_already_member": "This account is already linked to another member of this gym.",
+      "problem_already_linked": "This member already has an account."
+    },
+    "mine": {
+      "none_title": "No gym yet",
+      "none_help": "Ask your gym’s front desk for an invite link, and open it here.",
+      "code": "Door code",
+      "code_help": "Show this at the door. It changes every 30 seconds, so a screenshot will not work.",
+      "membership": "Membership",
+      "renew_at_desk": "Renew at the front desk. Paying online is coming soon.",
+      "classes": "Classes this week",
+      "no_classes": "No classes on the timetable this week.",
+      "places": "{booked}/{capacity} booked",
+      "book": "Book",
+      "cancel": "Cancel booking",
+      "full": "Full",
+      "no_visits": "No visits yet.",
+      "back": "Back to Personal",
+      "problem_full": "That class is full.",
+      "problem_no_membership": "You need a membership to book. Renew at the front desk.",
+      "problem_past": "That class has passed.",
+      "problem_too_far": "That class is too far ahead to book.",
+      "problem_wrong_day": "That class is not on that day."
     }
   }
 }

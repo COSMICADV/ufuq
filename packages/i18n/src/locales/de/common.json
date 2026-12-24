@@ -2647,7 +2647,8 @@
       "files": "Dateien",
       "reports": "Berichte",
       "settings": "Einstellungen",
-      "theme": "Design ändern"
+      "theme": "Design ändern",
+      "gym": "Fitness"
     },
     "about": {
       "tasks": "Alles, was zu erledigen ist, mit Terminen und Prioritäten.",
@@ -2659,7 +2660,8 @@
       "notes": "Ihre Ideen und schnellen Notizen.",
       "files": "Ihre wichtigen Dokumente und Fotos, sicher aufbewahrt.",
       "reports": "Eine monatliche Übersicht über Aufgaben und Ausgaben.",
-      "settings": "Ihr Konto, Ihre Sprache und das Aussehen."
+      "settings": "Ihr Konto, Ihre Sprache und das Aussehen.",
+      "gym": "Zugangscode, Mitgliedschaft und Kurse"
     },
     "empty_title": "Hier ist noch nichts",
     "empty_body": "Dieser Bereich wird gerade vorbereitet. Bald können Sie hier Ihre Einträge hinzufügen und speichern.",
@@ -5765,7 +5767,9 @@
     "nav": {
       "desk": "Empfang",
       "classes": "Kurse",
-      "setup": "Studio einrichten"
+      "setup": "Studio einrichten",
+      "door": "Eingang",
+      "badge": "Mein Zugangscode"
     },
     "loading": "Wird geladen…",
     "failed": "Etwas ist schiefgelaufen. Erneut versuchen.",
@@ -5935,6 +5939,89 @@
       "no_employees": "Zuerst Mitarbeitende anlegen.",
       "role_for": "Rolle von {name}",
       "role_none": "Nicht im Team"
+    },
+    "code": {
+      "qr_label": "Zugangscode von {name}",
+      "renews": "Erneuert sich in {seconds} s",
+      "failed": "Der Code konnte nicht geladen werden."
+    },
+    "door": {
+      "title": "Eingang",
+      "description": "Mitglieder und Team scannen hier ihren Code.",
+      "prompt": "Code scannen",
+      "ready": "Bereit. Halten Sie Ihren Code an den Scanner.",
+      "refused": "Nicht akzeptiert",
+      "problem_not_a_badge": "Das ist kein Zugangscode.",
+      "problem_expired": "Dieser Code ist veraltet. App erneut öffnen.",
+      "problem_invalid": "Dieser Code gehört nicht zu diesem Studio.",
+      "member_ok": "Willkommen — {plan}",
+      "member_visits": "Willkommen — noch {count} Besuche",
+      "member_again": "Heute schon eingecheckt",
+      "member_none": "Keine Mitgliedschaft — bitte zum Empfang",
+      "member_expired": "Mitgliedschaft abgelaufen — bitte zum Empfang",
+      "member_used_up": "Keine Besuche mehr — bitte zum Empfang",
+      "member_not_started": "Mitgliedschaft hat noch nicht begonnen",
+      "member_cancelled": "Mitgliedschaft storniert — bitte zum Empfang",
+      "staff_in": "Eingestempelt",
+      "staff_out": "Ausgestempelt",
+      "staff_again": "Gerade eben schon erfasst",
+      "staff_done": "Heute schon ein- und ausgestempelt",
+      "staff_failed": "Anwesenheit nicht erfasst — Inhaber informieren",
+      "camera_start": "Kamera verwenden",
+      "camera_stop": "Kamera stoppen",
+      "camera_on": "Kamerabild",
+      "camera_failed": "Kamera nicht verfügbar. Im Browser erlauben oder Scanner nutzen."
+    },
+    "badge": {
+      "title": "Mein Zugangscode",
+      "help": "Am Eingang scannen zum Ein- und erneut zum Ausstempeln. Wechselt alle 30 Sekunden."
+    },
+    "invite": {
+      "button": "In die App einladen",
+      "has_app": "Hat die App",
+      "title": "{name} einladen",
+      "help": "Senden Sie diesen Link. Das Mitglied öffnet ihn, meldet sich an oder erstellt ein kostenloses Konto und erhält Zugangscode, Mitgliedschaft und Kurse.",
+      "whatsapp": "Per WhatsApp senden",
+      "email": "Per E-Mail senden",
+      "copy": "Link kopieren",
+      "copied": "Kopiert",
+      "expires": "Der Link gilt einmal, 7 Tage lang.",
+      "subject": "Ihre Studio-App",
+      "message": "Hallo {name}, öffnen Sie diesen Link für Zugangscode, Mitgliedschaft und Kurse in 1to1OS: {link}"
+    },
+    "join": {
+      "title": "Ihrem Studio beitreten",
+      "done": "Sie sind jetzt Mitglied von {gym} in 1to1OS.",
+      "open": "Mein Studio öffnen",
+      "sign_in_help": "Melden Sie sich an oder erstellen Sie ein kostenloses Personal-Konto. Ihr Studio wird sofort hinzugefügt.",
+      "create": "Kostenloses Konto erstellen",
+      "sign_in": "Ich habe ein Konto",
+      "problem_not_found": "Dieser Einladungslink ist ungültig.",
+      "problem_used": "Einladung schon verwendet. Am Empfang eine neue anfordern.",
+      "problem_expired": "Einladung abgelaufen. Am Empfang eine neue anfordern.",
+      "problem_already_member": "Dieses Konto ist schon mit einem anderen Mitglied verknüpft.",
+      "problem_already_linked": "Dieses Mitglied hat bereits ein Konto."
+    },
+    "mine": {
+      "none_title": "Noch kein Studio",
+      "none_help": "Bitten Sie den Empfang Ihres Studios um einen Einladungslink.",
+      "code": "Zugangscode",
+      "code_help": "Am Eingang zeigen. Wechselt alle 30 Sekunden, ein Screenshot geht nicht.",
+      "membership": "Mitgliedschaft",
+      "renew_at_desk": "Am Empfang verlängern. Online-Zahlung folgt bald.",
+      "classes": "Kurse diese Woche",
+      "no_classes": "Diese Woche keine Kurse.",
+      "places": "{booked}/{capacity} gebucht",
+      "book": "Buchen",
+      "cancel": "Stornieren",
+      "full": "Voll",
+      "no_visits": "Noch keine Besuche.",
+      "back": "Zurück zu Personal",
+      "problem_full": "Dieser Kurs ist voll.",
+      "problem_no_membership": "Zum Buchen brauchen Sie eine Mitgliedschaft.",
+      "problem_past": "Dieser Kurs ist vorbei.",
+      "problem_too_far": "Dieser Kurs liegt zu weit voraus.",
+      "problem_wrong_day": "Dieser Kurs findet an dem Tag nicht statt."
     }
   }
 }

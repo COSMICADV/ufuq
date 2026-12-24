@@ -222,3 +222,167 @@
 .gym-roster__add h3 {
   margin: 0 0 6px;
 }
+
+/* --- Door codes: the rotating QR a member or staff member shows ------------------ */
+.gym-code {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  text-align: center;
+}
+.gym-qr {
+  inline-size: min(16rem, 70vw);
+  block-size: auto;
+  border-radius: 0.75rem;
+  box-shadow: 0 0 0 1px var(--border-subtle);
+}
+.gym-code figcaption {
+  display: grid;
+  gap: 0.25rem;
+}
+.gym-code__digits {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+}
+.gym-badge {
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+  padding-block: 1rem;
+}
+
+/* --- The door ----------------------------------------------------------------- */
+.gym-door {
+  display: grid;
+  gap: 1.25rem;
+  min-block-size: 60vh;
+  align-content: start;
+}
+.gym-door__form {
+  display: grid;
+  gap: 0.4rem;
+}
+.gym-door__input {
+  font-size: 1.4rem;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--border-default);
+  border-radius: 0.75rem;
+  inline-size: 100%;
+  box-sizing: border-box;
+}
+.gym-door__ready,
+.gym-door__result {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 2.5rem 1rem;
+  border-radius: 1.25rem;
+  text-align: center;
+  font-size: 1.25rem;
+}
+.gym-door__ready {
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+}
+.gym-door__result span {
+  font-size: 4rem;
+  line-height: 1;
+}
+.gym-door__result strong {
+  font-size: 2rem;
+}
+.gym-door__result p {
+  margin: 0;
+}
+.gym-door__result--ok {
+  background: #15803d;
+  color: #fff;
+}
+.gym-door__result--no {
+  background: #b91c1c;
+  color: #fff;
+}
+.gym-door__camera {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+.gym-door__camera video {
+  inline-size: min(26rem, 100%);
+  border-radius: 0.75rem;
+  background: #000;
+  transform: scaleX(-1);
+}
+
+/* --- Invites ------------------------------------------------------------------- */
+.gym-app {
+  color: #15803d;
+  font-weight: 600;
+}
+.gym-invite {
+  display: grid;
+  gap: 0.75rem;
+}
+.gym-invite__link {
+  inline-size: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-default);
+  border-radius: 0.5rem;
+  font-size: 0.9rem;
+}
+.gym-invite__send {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-default);
+  text-decoration: none;
+  color: inherit;
+  font-weight: 600;
+}
+.gym-join__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* --- Personal → Gym --------------------------------------------------------------- */
+.gym-mine__body {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+}
+.gym-mine__card {
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+  padding: 1.25rem;
+  border-radius: 1rem;
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--border-subtle);
+  min-inline-size: 0;
+}
+.gym-mine__card h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.gym-mine__wide {
+  grid-column: 1 / -1;
+}
+.gym-mine__day h3 {
+  margin: 0.5rem 0 0.25rem;
+  font-size: 0.95rem;
+}
+.gym-mine__day li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding-block: 0.35rem;
+}
+.gym-mine .fin-tabs button[aria-current='page'] {
+  font-weight: 700;
+}

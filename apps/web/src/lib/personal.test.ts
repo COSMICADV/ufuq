@@ -16,6 +16,7 @@ describe('1to1OS Personal routes', () => {
       'expenses',
       'calendar',
       'health',
+      'gym',
       'car',
       'house',
       'notes',

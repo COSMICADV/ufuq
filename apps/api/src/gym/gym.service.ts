@@ -85,6 +85,8 @@ export interface MemberRow {
   readonly id: string;
   readonly name: string;
   readonly phone: string;
+  /** Linked to their own 1to1OS login (they have the member's screens and a door code). */
+  readonly has_account: boolean;
   /** The membership the desk would check in on today, or the latest one. */
   readonly current: MembershipPayload | null;
 }
@@ -518,18 +520,20 @@ export class GymService extends TenantScopedService {
           name: true,
           phone: true,
           gymMemberships: { select: MEMBERSHIP_SELECT },
+          gymLink: { select: { id: true } },
         },
       });
       return rows.map((r) => ({
         id: r.id,
         name: r.name,
         phone: r.phone,
+        has_account: r.gymLink !== null,
         current: currentOf(r.gymMemberships, access.today),
       }));
     });
   }
 
-  private async memberPayload(tx: TenantClient, id: string, today: string): Promise<MemberPayload> {
+  async memberPayload(tx: TenantClient, id: string, today: string): Promise<MemberPayload> {
     const row = await tx.storeCustomer.findFirst({
       where: { id, archivedAt: null },
       select: {
@@ -537,6 +541,7 @@ export class GymService extends TenantScopedService {
         name: true,
         phone: true,
         notes: true,
+        gymLink: { select: { id: true } },
         gymMemberships: { select: MEMBERSHIP_SELECT, orderBy: { createdAt: 'desc' } },
         gymCheckins: {
           orderBy: { checkedInAt: 'desc' },
@@ -561,6 +566,7 @@ export class GymService extends TenantScopedService {
       id: row.id,
       name: row.name,
       phone: row.phone,
+      has_account: row.gymLink !== null,
       notes: row.notes,
       current: currentOf(row.gymMemberships, today),
       memberships: row.gymMemberships.map((m) => membershipPayload(m, today)),
@@ -718,77 +724,90 @@ export class GymService extends TenantScopedService {
 
   // --- The front desk: check-in ------------------------------------------------------
 
+  /**
+   * A check-in in this gym's tenant: the front desk's, or the door's scan of a
+   * member's badge. `createdBy` is whoever did it (desk user or door user).
+   */
+  async checkinFor(
+    tx: TenantClient,
+    companyId: string,
+    today: string,
+    customerId: string,
+    createdBy: string,
+  ): Promise<CheckinPayload> {
+    const member = await tx.storeCustomer.findFirst({
+      where: { id: customerId, archivedAt: null },
+      select: { id: true, name: true, phone: true },
+    });
+    if (!member) throw notFound();
+    // One desk at a time per member: the visit count stays right.
+    await tx.$executeRaw`SELECT 1 FROM gym_memberships WHERE customer_id = ${customerId}::uuid FOR UPDATE`;
+    const rows = await tx.gymMembership.findMany({
+      where: { customerId },
+      select: MEMBERSHIP_SELECT,
+    });
+    // Already in today on a membership that still covers today: the same visit.
+    const earlier = await tx.gymCheckin.findFirst({
+      where: { customerId, onDate: asDate(today) },
+      orderBy: { checkedInAt: 'asc' },
+      select: { id: true, checkedInAt: true, membershipId: true },
+    });
+    if (earlier) {
+      const m = rows.find((r) => r.id === earlier.membershipId);
+      if (m)
+        return {
+          id: earlier.id,
+          member,
+          membership: membershipPayload(m, today),
+          at: earlier.checkedInAt.toISOString(),
+          again: true,
+        };
+    }
+    const pick = pickForCheckin(
+      rows.map((r) => ({ ...facts(r), row: r })),
+      today,
+    );
+    if (!('use' in pick))
+      throw new AppException(ERROR_CODES.VALIDATION_FAILED, 422, {
+        fields: { membership: [pick.problem] },
+      });
+    const use = pick.use.row;
+    const id = generateId();
+    const at = new Date();
+    await tx.gymCheckin.create({
+      data: {
+        id,
+        companyId,
+        customerId,
+        membershipId: use.id,
+        onDate: asDate(today),
+        checkedInAt: at,
+        createdBy,
+      },
+    });
+    if (use.visits !== null)
+      await tx.gymMembership.update({
+        where: { id: use.id },
+        data: { visitsUsed: { increment: 1 } },
+      });
+    const fresh = await tx.gymMembership.findUniqueOrThrow({
+      where: { id: use.id },
+      select: MEMBERSHIP_SELECT,
+    });
+    return {
+      id,
+      member,
+      membership: membershipPayload(fresh, today),
+      at: at.toISOString(),
+      again: false,
+    };
+  }
+
   async checkin(ctx: AuthContext, customerId: string): Promise<CheckinPayload> {
     const run = (): Promise<CheckinPayload> =>
       this.tenant(ctx, async (tx) => {
         const access = await this.gate(tx, ctx, 'checkin');
-        const member = await tx.storeCustomer.findFirst({
-          where: { id: customerId, archivedAt: null },
-          select: { id: true, name: true, phone: true },
-        });
-        if (!member) throw notFound();
-        // One desk at a time per member: the visit count stays right.
-        await tx.$executeRaw`SELECT 1 FROM gym_memberships WHERE customer_id = ${customerId}::uuid FOR UPDATE`;
-        const rows = await tx.gymMembership.findMany({
-          where: { customerId },
-          select: MEMBERSHIP_SELECT,
-        });
-        const today = access.today;
-        // Already in today on a membership that still covers today: the same visit.
-        const earlier = await tx.gymCheckin.findFirst({
-          where: { customerId, onDate: asDate(today) },
-          orderBy: { checkedInAt: 'asc' },
-          select: { id: true, checkedInAt: true, membershipId: true },
-        });
-        if (earlier) {
-          const m = rows.find((r) => r.id === earlier.membershipId);
-          if (m)
-            return {
-              id: earlier.id,
-              member,
-              membership: membershipPayload(m, today),
-              at: earlier.checkedInAt.toISOString(),
-              again: true,
-            };
-        }
-        const pick = pickForCheckin(
-          rows.map((r) => ({ ...facts(r), row: r })),
-          today,
-        );
-        if (!('use' in pick))
-          throw new AppException(ERROR_CODES.VALIDATION_FAILED, 422, {
-            fields: { membership: [pick.problem] },
-          });
-        const use = pick.use.row;
-        const id = generateId();
-        const at = new Date();
-        await tx.gymCheckin.create({
-          data: {
-            id,
-            companyId: ctx.companyId,
-            customerId,
-            membershipId: use.id,
-            onDate: asDate(today),
-            checkedInAt: at,
-            createdBy: ctx.userId,
-          },
-        });
-        if (use.visits !== null)
-          await tx.gymMembership.update({
-            where: { id: use.id },
-            data: { visitsUsed: { increment: 1 } },
-          });
-        const fresh = await tx.gymMembership.findUniqueOrThrow({
-          where: { id: use.id },
-          select: MEMBERSHIP_SELECT,
-        });
-        return {
-          id,
-          member,
-          membership: membershipPayload(fresh, today),
-          at: at.toISOString(),
-          again: false,
-        };
+        return this.checkinFor(tx, ctx.companyId, access.today, customerId, ctx.userId);
       });
     try {
       return await run();
@@ -824,11 +843,7 @@ export class GymService extends TenantScopedService {
 
   // --- Classes: the week, rosters and bookings ---------------------------------------
 
-  private async sessionsFrom(
-    tx: TenantClient,
-    from: string,
-    days: number,
-  ): Promise<SessionPayload[]> {
+  async sessionsFrom(tx: TenantClient, from: string, days: number): Promise<SessionPayload[]> {
     const classes = await this.classList(tx, true);
     const list = sessions(
       classes.map((c) => ({ ...c, weekday: c.weekday, startsAt: c.starts_at })),
@@ -861,11 +876,7 @@ export class GymService extends TenantScopedService {
     });
   }
 
-  private async rosterOf(
-    tx: TenantClient,
-    classId: string,
-    onDate: string,
-  ): Promise<BookingPayload[]> {
+  async rosterOf(tx: TenantClient, classId: string, onDate: string): Promise<BookingPayload[]> {
     const rows = await tx.gymBooking.findMany({
       where: { classId, onDate: asDate(onDate) },
       orderBy: { createdAt: 'asc' },
@@ -891,61 +902,71 @@ export class GymService extends TenantScopedService {
     });
   }
 
+  /** A booking in this gym's tenant: by the front desk, or by the member from their own account. */
+  async bookFor(
+    tx: TenantClient,
+    companyId: string,
+    today: string,
+    createdBy: string,
+    dto: BookDto,
+  ): Promise<BookingPayload[]> {
+    // One booking at a time per class: the last place is given once.
+    await tx.$executeRaw`SELECT 1 FROM gym_classes WHERE id = ${dto.class_id}::uuid FOR UPDATE`;
+    const cls = await tx.gymClass.findFirst({ where: { id: dto.class_id, active: true } });
+    if (!cls) throw fieldError({ class_id: ['not_found'] });
+    const member = await tx.storeCustomer.findFirst({
+      where: { id: dto.customer_id, archivedAt: null },
+      select: { id: true },
+    });
+    if (!member) throw fieldError({ customer_id: ['not_found'] });
+    const existing = await tx.gymBooking.findFirst({
+      where: { classId: cls.id, onDate: asDate(dto.on_date), customerId: member.id },
+    });
+    if (existing && existing.status !== 'cancelled') return this.rosterOf(tx, cls.id, dto.on_date);
+    const booked = await tx.gymBooking.count({
+      where: { classId: cls.id, onDate: asDate(dto.on_date), status: { not: 'cancelled' } },
+    });
+    const memberships = await tx.gymMembership.findMany({
+      where: { customerId: member.id },
+      select: MEMBERSHIP_SELECT,
+    });
+    const covered = memberships.some((m) => standingOn(facts(m), dto.on_date) === 'active');
+    const problem = bookingProblem({
+      today,
+      date: dto.on_date,
+      weekday: cls.weekday,
+      capacity: cls.capacity,
+      booked,
+      covered,
+    });
+    if (problem)
+      throw new AppException(ERROR_CODES.VALIDATION_FAILED, 422, {
+        fields: { booking: [problem] },
+      });
+    if (existing)
+      await tx.gymBooking.update({
+        where: { id: existing.id },
+        data: { status: 'booked', createdBy },
+      });
+    else
+      await tx.gymBooking.create({
+        data: {
+          id: generateId(),
+          companyId,
+          classId: cls.id,
+          onDate: asDate(dto.on_date),
+          customerId: member.id,
+          createdBy,
+        },
+      });
+    return this.rosterOf(tx, cls.id, dto.on_date);
+  }
+
   async book(ctx: AuthContext, dto: BookDto): Promise<BookingPayload[]> {
     const run = (): Promise<BookingPayload[]> =>
       this.tenant(ctx, async (tx) => {
         const access = await this.gate(tx, ctx, 'book');
-        // One booking at a time per class: the last place is given once.
-        await tx.$executeRaw`SELECT 1 FROM gym_classes WHERE id = ${dto.class_id}::uuid FOR UPDATE`;
-        const cls = await tx.gymClass.findFirst({ where: { id: dto.class_id, active: true } });
-        if (!cls) throw fieldError({ class_id: ['not_found'] });
-        const member = await tx.storeCustomer.findFirst({
-          where: { id: dto.customer_id, archivedAt: null },
-          select: { id: true },
-        });
-        if (!member) throw fieldError({ customer_id: ['not_found'] });
-        const existing = await tx.gymBooking.findFirst({
-          where: { classId: cls.id, onDate: asDate(dto.on_date), customerId: member.id },
-        });
-        if (existing && existing.status !== 'cancelled')
-          return this.rosterOf(tx, cls.id, dto.on_date);
-        const booked = await tx.gymBooking.count({
-          where: { classId: cls.id, onDate: asDate(dto.on_date), status: { not: 'cancelled' } },
-        });
-        const memberships = await tx.gymMembership.findMany({
-          where: { customerId: member.id },
-          select: MEMBERSHIP_SELECT,
-        });
-        const covered = memberships.some((m) => standingOn(facts(m), dto.on_date) === 'active');
-        const problem = bookingProblem({
-          today: access.today,
-          date: dto.on_date,
-          weekday: cls.weekday,
-          capacity: cls.capacity,
-          booked,
-          covered,
-        });
-        if (problem)
-          throw new AppException(ERROR_CODES.VALIDATION_FAILED, 422, {
-            fields: { booking: [problem] },
-          });
-        if (existing)
-          await tx.gymBooking.update({
-            where: { id: existing.id },
-            data: { status: 'booked', createdBy: ctx.userId },
-          });
-        else
-          await tx.gymBooking.create({
-            data: {
-              id: generateId(),
-              companyId: ctx.companyId,
-              classId: cls.id,
-              onDate: asDate(dto.on_date),
-              customerId: member.id,
-              createdBy: ctx.userId,
-            },
-          });
-        return this.rosterOf(tx, cls.id, dto.on_date);
+        return this.bookFor(tx, ctx.companyId, access.today, ctx.userId, dto);
       });
     try {
       return await run();

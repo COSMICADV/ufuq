@@ -10,11 +10,14 @@ import {
   cancelMembership,
   checkIn,
   findMembers,
+  inviteLink,
+  inviteMember,
   loadCheckinsToday,
   loadDashboard,
   loadMember,
   loadPlans,
   sellMembership,
+  whatsappLink,
 } from '../../lib/gym';
 import type { Checkin, GymDashboard, GymMe, Member, MemberRow, Plan } from '../../lib/gym';
 import { fromMinor, newClientKey, toMinor } from '../../lib/restaurant';
@@ -157,6 +160,9 @@ function Desk({
                     <span className="gym-list__who">
                       <strong>{r.name}</strong>
                       <small dir="ltr">{r.phone}</small>
+                      {r.has_account ? (
+                        <small className="gym-app">{t('gym.invite.has_app')}</small>
+                      ) : null}
                     </span>
                     {r.current ? (
                       <MembershipLine t={t} locale={locale} membership={r.current} />
@@ -272,6 +278,7 @@ function MemberPanel({
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [selling, setSelling] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const load = useCallback(() => {
     setFailed(false);
@@ -346,6 +353,12 @@ function MemberPanel({
             {t('gym.sell.button')}
           </Button>
         ) : null}
+        {me.actions.includes('sell') && !member.has_account ? (
+          <Button size="lg" variant="ghost" onClick={() => setInviting(true)}>
+            {t('gym.invite.button')}
+          </Button>
+        ) : null}
+        {member.has_account ? <Badge tone="success">{t('gym.invite.has_app')}</Badge> : null}
       </div>
       {result ? (
         <p className={result.ok ? 'gym-ok' : 'store-failure'} role={result.ok ? 'status' : 'alert'}>
@@ -403,6 +416,9 @@ function MemberPanel({
           </ul>
         </section>
       ) : null}
+      {inviting ? (
+        <InviteDialog t={t} locale={locale} member={member} onClose={() => setInviting(false)} />
+      ) : null}
       {selling ? (
         <SellDialog
           t={t}
@@ -432,6 +448,88 @@ function MemberPanel({
         />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The member's link to their own account: sent by WhatsApp or email from the
+ * desk's own phone or computer, or copied. Each opening of the dialog makes a
+ * new link; an old unused one still works until it expires.
+ */
+function InviteDialog({
+  t,
+  locale,
+  member,
+  onClose,
+}: {
+  readonly t: Translator;
+  readonly locale: Locale;
+  readonly member: Member;
+  readonly onClose: () => void;
+}): React.JSX.Element {
+  const [link, setLink] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    inviteMember(locale, member.id).then(
+      (invite) => setLink(inviteLink(window.location.origin, locale, invite)),
+      () => setFailed(true),
+    );
+  }, [locale, member.id]);
+  const message = link ? t('gym.invite.message', { name: member.name, link }) : '';
+  return (
+    <Modal
+      open
+      title={t('gym.invite.title', { name: member.name })}
+      closeLabel={t('action.close')}
+      onClose={onClose}
+    >
+      {failed ? (
+        <p className="store-failure" role="alert">
+          {t('gym.failed')}
+        </p>
+      ) : !link ? (
+        <p aria-busy="true" className="store-muted">
+          {t('gym.loading')}
+        </p>
+      ) : (
+        <div className="gym-invite">
+          <p>{t('gym.invite.help')}</p>
+          <input
+            className="gym-invite__link"
+            dir="ltr"
+            readOnly
+            value={link}
+            onFocus={(e) => e.target.select()}
+          />
+          <div className="gym-member__actions">
+            <a
+              className="gym-invite__send"
+              href={whatsappLink(member.phone, message)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t('gym.invite.whatsapp')}
+            </a>
+            <a
+              className="gym-invite__send"
+              href={`mailto:?subject=${encodeURIComponent(t('gym.invite.subject'))}&body=${encodeURIComponent(message)}`}
+            >
+              {t('gym.invite.email')}
+            </a>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                void navigator.clipboard?.writeText(link).then(() => setCopied(true));
+              }}
+            >
+              {copied ? t('gym.invite.copied') : t('gym.invite.copy')}
+            </Button>
+          </div>
+          <p className="store-muted">{t('gym.invite.expires')}</p>
+        </div>
+      )}
+    </Modal>
   );
 }
 

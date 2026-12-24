@@ -53,6 +53,8 @@ export interface MemberRow {
   readonly id: string;
   readonly name: string;
   readonly phone: string;
+  /** Linked to their own 1to1OS login. */
+  readonly has_account: boolean;
   readonly current: Membership | null;
 }
 
@@ -312,4 +314,127 @@ export function standingTone(standing: Standing): 'success' | 'info' | 'danger' 
   if (standing === 'not_started') return 'info';
   if (standing === 'cancelled') return 'cancelled';
   return 'danger';
+}
+
+// --- Members' own accounts and the door ---------------------------------------------
+
+export interface Invite {
+  readonly path: string;
+  readonly token: string;
+  readonly expires_at: string;
+  readonly member: { readonly id: string; readonly name: string; readonly phone: string };
+}
+
+export interface MyGymRow {
+  readonly company_id: string;
+  readonly name: string;
+  readonly currency: string;
+  readonly current: Membership | null;
+}
+
+export interface MySession extends Session {
+  readonly mine: { readonly id: string; readonly status: string } | null;
+}
+
+export interface MyGym extends MyGymRow {
+  readonly time_zone: string;
+  readonly today: string;
+  readonly member: Member;
+  readonly sessions: readonly MySession[];
+}
+
+export interface DoorCode {
+  readonly code: string;
+  readonly seconds_left: number;
+  readonly name: string;
+  readonly kind: 'member' | 'staff';
+}
+
+export type DoorResult =
+  | { readonly kind: 'member'; readonly ok: true; readonly name: string; readonly checkin: Checkin }
+  | { readonly kind: 'member'; readonly ok: false; readonly name: string; readonly problem: string }
+  | {
+      readonly kind: 'staff';
+      readonly ok: boolean;
+      readonly name: string;
+      readonly step: 'in' | 'out' | 'again' | 'done';
+      readonly problem?: string;
+    }
+  | { readonly kind: 'unknown'; readonly ok: false; readonly problem: string };
+
+/** Where an invite link was kept while its member signed in or signed up. */
+export const PENDING_JOIN_KEY = 'ufuq.gym.join';
+
+export function readPending(): string | null {
+  try {
+    return window.localStorage.getItem(PENDING_JOIN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function keepPending(token: string): void {
+  try {
+    window.localStorage.setItem(PENDING_JOIN_KEY, token);
+  } catch {
+    // Storage off: they open the link again once signed in.
+  }
+}
+
+export function clearPending(): void {
+  try {
+    window.localStorage.removeItem(PENDING_JOIN_KEY);
+  } catch {
+    // Nothing kept, nothing to clear.
+  }
+}
+
+export function inviteMember(locale: Locale, id: string): Promise<Invite> {
+  return fetchOne<Invite>(`/gym/members/${id}/invite`, { locale, method: 'POST' });
+}
+
+/** The invite as a full link, in the gym's language. */
+export function inviteLink(origin: string, locale: Locale, invite: Invite): string {
+  return `${origin}/${locale}${invite.path}`;
+}
+
+/** wa.me wants the number with its country code and digits only. */
+export function whatsappLink(phone: string, text: string): string {
+  const digits = phone.replace(/[^0-9]/g, '').replace(/^00/, '');
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
+
+export const loadMyGyms = (locale: Locale, signal?: AbortSignal): Promise<MyGymRow[]> =>
+  fetchOne<MyGymRow[]>('/member/gyms', opts(locale, signal));
+
+export function joinGym(locale: Locale, token: string): Promise<MyGymRow> {
+  return fetchOne<MyGymRow>('/member/gyms/join', { locale, method: 'POST', body: { token } });
+}
+
+export const loadMyGym = (locale: Locale, id: string, signal?: AbortSignal): Promise<MyGym> =>
+  fetchOne<MyGym>(`/member/gyms/${id}`, opts(locale, signal));
+
+export const loadMyCode = (locale: Locale, id: string): Promise<DoorCode> =>
+  fetchOne<DoorCode>(`/member/gyms/${id}/code`, { locale });
+
+export function bookMine(
+  locale: Locale,
+  gymId: string,
+  body: { class_id: string; on_date: string },
+): Promise<MyGym> {
+  return fetchOne<MyGym>(`/member/gyms/${gymId}/bookings`, { locale, method: 'POST', body });
+}
+
+export function cancelMine(locale: Locale, gymId: string, bookingId: string): Promise<MyGym> {
+  return fetchOne<MyGym>(`/member/gyms/${gymId}/bookings/${bookingId}/cancel`, {
+    locale,
+    method: 'POST',
+  });
+}
+
+export const loadStaffCode = (locale: Locale): Promise<DoorCode> =>
+  fetchOne<DoorCode>('/gym/my-code', { locale });
+
+export function doorScan(locale: Locale, code: string): Promise<DoorResult> {
+  return fetchOne<DoorResult>('/gym/door/scan', { locale, method: 'POST', body: { code } });
 }

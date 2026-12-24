@@ -1,12 +1,15 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 import { createTranslator } from '@ufuq/i18n';
 import type { Locale } from '@ufuq/i18n';
 
 import { LanguageSwitch } from '../language-switch';
 import { SignOutButton } from '../sign-out-button';
 import { ThemePicker } from '../theme-picker';
+import { readPending } from '../../lib/gym';
 import { languageNames } from '../../lib/language-names';
 import { PERSONAL_SECTIONS, personalHref } from '../../lib/personal';
 import type { PersonalSection } from '../../lib/personal';
@@ -36,6 +39,11 @@ export function PersonalHome({ locale }: { readonly locale: Locale }): React.JSX
   const t = createTranslator(locale);
   const session = usePersonalSession();
   const sections = PERSONAL_SECTIONS.filter((section) => section !== 'settings');
+  const router = useRouter();
+  // Signed in or signed up from a gym's invite: take them to it.
+  useEffect(() => {
+    if (readPending()) router.replace(personalHref(locale, 'gym'));
+  }, [router, locale]);
   return (
     <div className="pscreen">
       <header className="pscreen-hello">

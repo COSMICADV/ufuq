@@ -438,6 +438,8 @@ enum AuditAction {
   GYM_MEMBERSHIP_SOLD                  @map("gym.membership_sold")
   GYM_MEMBERSHIP_CANCELLED             @map("gym.membership_cancelled")
   GYM_SETTINGS_CHANGED                 @map("gym.settings_changed")
+  GYM_MEMBER_LINKED                    @map("gym.member_linked")
+  GYM_MEMBER_INVITED                   @map("gym.member_invited")
   POS_CASH_MOVED                       @map("pos_cash.moved")
   POS_PIN_CHANGED                      @map("pos_pin.changed")
   PURCHASE_ORDER_CREATED               @map("purchase_order.created")
@@ -3878,6 +3880,8 @@ model StoreCustomer {
   gymMemberships GymMembership[]
   gymCheckins    GymCheckin[]
   gymBookings    GymBooking[]
+  gymLink        GymMemberLink?
+  gymBadge       GymBadge?
 
   @@unique([companyId, phone])
   @@map("store_customers")
@@ -4608,4 +4612,52 @@ model GymBooking {
   @@unique([classId, onDate, customerId])
   @@index([customerId, onDate])
   @@map("gym_bookings")
+}
+
+/// An invite the front desk sends a member: its token is kept only as SHA-256; one use, seven days.
+model GymMemberInvite {
+  id         String    @id @db.Uuid
+  companyId  String    @map("company_id") @db.Uuid
+  customerId String    @map("customer_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash") @db.Char(64)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt     DateTime? @map("used_at") @db.Timestamptz(3)
+  createdBy  String    @map("created_by") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([customerId])
+  @@map("gym_member_invites")
+}
+
+/// A gym member linked to their own 1to1OS login.
+model GymMemberLink {
+  id         String   @id @db.Uuid
+  companyId  String   @map("company_id") @db.Uuid
+  customerId String   @unique @map("customer_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  linkedAt   DateTime @default(now()) @map("linked_at") @db.Timestamptz(3)
+
+  customer StoreCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, userId])
+  @@index([userId])
+  @@map("gym_member_links")
+}
+
+/// What the door scans: a member's or a staff member's badge; its secret signs a code that changes every 30 s.
+model GymBadge {
+  id         String    @id @db.Uuid
+  companyId  String    @map("company_id") @db.Uuid
+  kind       String    @db.VarChar(10)
+  number     Int
+  customerId String?   @unique @map("customer_id") @db.Uuid
+  employeeId String?   @unique @map("employee_id") @db.Uuid
+  secret     String    @db.Char(64)
+  lastScanAt DateTime? @map("last_scan_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  customer StoreCustomer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, number])
+  @@map("gym_badges")
 }
