@@ -443,3 +443,73 @@ export function isQuantity(value: string, allowZero = false): boolean {
   const v = value.trim();
   return /^\d{1,12}(\.\d{1,3})?$/.test(v) && (allowZero || /[1-9]/.test(v));
 }
+
+// --- Stock on a past day, and cost changes --------------------------------------
+
+export interface StockOnDay {
+  readonly date: string;
+  readonly today: string;
+  readonly items: readonly {
+    readonly product: ProductRef;
+    readonly quantity: string;
+    readonly quantity_now: string;
+    readonly unit_cost: string;
+  }[];
+}
+
+export interface CostChange {
+  readonly id: string;
+  readonly product: ProductRef;
+  /** 'stock': the branch's average cost moved; 'product': the product's own cost price. */
+  readonly scope: 'stock' | 'product';
+  readonly old_cost: string;
+  readonly new_cost: string;
+  readonly quantity: string;
+  readonly reason: string;
+  readonly by: string;
+  readonly at: string;
+}
+
+export function loadStockOnDay(
+  locale: Locale,
+  branchId: string | null,
+  date: string,
+  signal?: AbortSignal,
+): Promise<StockOnDay> {
+  return fetchOne<StockOnDay>('/restaurant/stock/on-day', {
+    ...opts(locale, signal),
+    query: { ...branchQuery(branchId), date },
+  });
+}
+
+export function loadCostChanges(
+  locale: Locale,
+  branchId: string | null,
+  signal?: AbortSignal,
+): Promise<CostChange[]> {
+  return fetchOne<CostChange[]>('/restaurant/stock/cost-changes', {
+    ...opts(locale, signal),
+    query: branchQuery(branchId),
+  });
+}
+
+/** A cost as the owner types it: up to two decimals, no sign. */
+export function isCost(value: string): boolean {
+  return /^\d{1,13}(\.\d{1,2})?$/.test(value.trim());
+}
+
+export function changeCost(
+  locale: Locale,
+  body: { branch_id: string | null; product_id: string; new_cost: string; reason: string },
+): Promise<CostChange> {
+  return fetchOne<CostChange>('/restaurant/stock/cost-changes', {
+    locale,
+    method: 'POST',
+    body: {
+      ...(body.branch_id ? { branch_id: body.branch_id } : {}),
+      product_id: body.product_id,
+      new_cost: body.new_cost.trim(),
+      reason: body.reason.trim(),
+    },
+  });
+}

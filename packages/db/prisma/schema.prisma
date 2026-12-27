@@ -440,6 +440,7 @@ enum AuditAction {
   GYM_SETTINGS_CHANGED                 @map("gym.settings_changed")
   GYM_MEMBER_LINKED                    @map("gym.member_linked")
   GYM_MEMBER_INVITED                   @map("gym.member_invited")
+  STOCK_COST_CHANGED                   @map("stock.cost_changed")
   POS_CASH_MOVED                       @map("pos_cash.moved")
   POS_PIN_CHANGED                      @map("pos_pin.changed")
   PURCHASE_ORDER_CREATED               @map("purchase_order.created")
@@ -4660,4 +4661,24 @@ model GymBadge {
 
   @@unique([companyId, number])
   @@map("gym_badges")
+}
+
+/// A cost the owner changed, with its reason; never updated or deleted.
+/// scope 'stock' moved the branch's average cost, 'product' the product's cost price.
+model StockCostChange {
+  id          String   @id @db.Uuid
+  companyId   String   @map("company_id") @db.Uuid
+  productId   String   @map("product_id") @db.Uuid
+  warehouseId String   @map("warehouse_id") @db.Uuid
+  scope       String   @db.VarChar(10)
+  oldCost     Decimal  @map("old_cost") @db.Decimal(15, 2)
+  newCost     Decimal  @map("new_cost") @db.Decimal(15, 2)
+  quantity    Decimal  @db.Decimal(15, 3)
+  reason      String   @db.Text
+  createdBy   String   @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([companyId, createdAt], map: "stock_cost_changes_company_created_idx")
+  @@index([productId, warehouseId, createdAt], map: "stock_cost_changes_product_idx")
+  @@map("stock_cost_changes")
 }

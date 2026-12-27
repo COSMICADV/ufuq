@@ -115,7 +115,10 @@ export type FieldIssue =
   | 'used'
   | 'already_member'
   | 'already_linked'
-  | 'past';
+  | 'past'
+  // Stock on a past day, and cost changes.
+  | 'future'
+  | 'unchanged';
 
 @Injectable()
 export abstract class TenantScopedService {

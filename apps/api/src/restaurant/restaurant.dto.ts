@@ -1123,3 +1123,24 @@ export class SalesQueryDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   to?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Stock on a past day, and cost changes
+// ---------------------------------------------------------------------------
+
+export class CostChangeDto {
+  @IsOptional()
+  @IsUUID()
+  branch_id?: string;
+
+  @IsUUID()
+  product_id!: string;
+
+  /** What one unit costs from now on. */
+  @Matches(/^\d{1,13}(\.\d{1,2})?$/)
+  new_cost!: string;
+
+  @IsString()
+  @MaxLength(500)
+  reason!: string;
+}
