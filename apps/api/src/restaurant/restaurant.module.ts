@@ -18,6 +18,7 @@ import { RestaurantEvents } from './restaurant-events.js';
 import { RestaurantSalesController } from './sales.controller.js';
 import { RestaurantSalesService } from './sales.service.js';
 import { RestaurantSetupService } from './setup.service.js';
+import { RestaurantStockHistoryService } from './stock-history.service.js';
 
 /**
  * 1to1OS Business — Restaurants & Cafés (phase R1: branches, team, visual
@@ -51,6 +52,7 @@ import { RestaurantSetupService } from './setup.service.js';
     RestaurantOnlineService,
     SystemActorService,
     RestaurantSalesService,
+    RestaurantStockHistoryService,
   ],
 })
 export class RestaurantModule {}

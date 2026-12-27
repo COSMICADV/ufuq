@@ -913,6 +913,98 @@ describe('cafe — stock behind the bar', () => {
     );
   });
 
+  it('stock on a past day, from the ledger; never a day still to come', async () => {
+    const owner = await api(OWNER);
+    const now = (await owner.get('/restaurant/stock/on-day')).body.data;
+    expect(now.date).toBe(today());
+    const milk = (
+      now.items as { product: { id: string }; quantity: string; quantity_now: string }[]
+    ).find((i) => i.product.id === product.milk)!;
+    expect(milk.quantity).toBe(milk.quantity_now);
+    expect(Number(milk.quantity)).toBe(Number(await stockOf(product.milk)));
+    // Everything here moved today: yesterday the bar held none of it.
+    const [y, m, d] = today().split('-').map(Number) as [number, number, number];
+    const yesterday = new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+    const before = (await owner.get(`/restaurant/stock/on-day?date=${yesterday}`)).body.data;
+    const milkThen = (before.items as { product: { id: string }; quantity: string }[]).find(
+      (i) => i.product.id === product.milk,
+    )!;
+    expect(Number(milkThen.quantity)).toBe(0);
+    const tomorrow = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+    expect(
+      (await owner.get(`/restaurant/stock/on-day?date=${tomorrow}`)).body.error.fields.date,
+    ).toEqual(['future']);
+    expect((await (await api(CASHIER)).get('/restaurant/stock/on-day')).status).toBe(403);
+  });
+
+  it('the owner changes a cost with a reason: held stock’s average, else the product’s own', async () => {
+    const owner = await api(OWNER);
+    const held = await owner.post('/restaurant/stock/cost-changes').send({
+      product_id: product.milk,
+      new_cost: '33.50',
+      reason: 'Supplier raised the price',
+    });
+    expect(held.status).toBe(201);
+    expect(held.body.data).toMatchObject({
+      scope: 'stock',
+      new_cost: '33.50',
+      reason: 'Supplier raised the price',
+    });
+    const products = (await owner.get('/restaurant/stock/products')).body.data as {
+      id: string;
+      unit_cost: string;
+    }[];
+    expect(products.find((p) => p.id === product.milk)!.unit_cost).toBe('33.50');
+    expect(
+      (
+        await owner
+          .post('/restaurant/stock/cost-changes')
+          .send({ product_id: product.milk, new_cost: '33.5', reason: 'again' })
+      ).body.error.fields.new_cost,
+    ).toEqual(['unchanged']);
+    expect(
+      (
+        await owner
+          .post('/restaurant/stock/cost-changes')
+          .send({ product_id: product.milk, new_cost: '34.00', reason: '   ' })
+      ).body.error.fields.reason,
+    ).toEqual(['required']);
+    // An item the bar holds none of: its own cost price moves.
+    const none = (
+      await owner.post('/products').send({
+        name_ar: 'هيل',
+        name_en: 'Cardamom',
+        sku: 'CAFE-cardamom',
+        unit: 'kg',
+        cost_price: '400.00',
+      })
+    ).body.data as { id: string };
+    const own = await owner
+      .post('/restaurant/stock/cost-changes')
+      .send({ product_id: none.id, new_cost: '420.00', reason: 'New price list' });
+    expect(own.body.data).toMatchObject({
+      scope: 'product',
+      old_cost: '400.00',
+      new_cost: '420.00',
+      quantity: '0.000',
+    });
+    const list = (await owner.get('/restaurant/stock/cost-changes')).body.data as {
+      product: { id: string };
+    }[];
+    expect(list.map((c) => c.product.id).slice(0, 2)).toEqual([none.id, product.milk]);
+    expect(
+      (
+        await (await api(CASHIER))
+          .post('/restaurant/stock/cost-changes')
+          .send({ product_id: product.milk, new_cost: '1.00', reason: 'x' })
+      ).status,
+    ).toBe(403);
+    const audit = await withTenant(prisma, CAFE, (tx) =>
+      tx.auditLog.count({ where: { action: 'STOCK_COST_CHANGED' } }),
+    );
+    expect(audit).toBe(2);
+  });
+
   it('another company sees none of it', async () => {
     const other = await api(OWNER_OTHER);
     expect((await other.get('/restaurant/stations')).body.data).toEqual([]);

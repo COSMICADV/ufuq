@@ -26,6 +26,7 @@ import {
   BatchDto,
   BranchQueryDto,
   CafeDayQueryDto,
+  CostChangeDto,
   CafeSettingsDto,
   ChoiceGroupDto,
   ChoiceRecipeDto,
@@ -42,6 +43,8 @@ import {
   WasteDto,
 } from './restaurant.dto.js';
 import { CafeService } from './cafe.service.js';
+import { RestaurantStockHistoryService } from './stock-history.service.js';
+import type { CostChangePayload, StockOnDayPayload } from './stock-history.service.js';
 import type {
   BatchPayload,
   CafeSettingsPayload,
@@ -70,6 +73,7 @@ export class CafeController {
   constructor(
     @Inject(CafeService) private readonly cafe: CafeService,
     @Inject(RestaurantOrdersService) private readonly orders: RestaurantOrdersService,
+    @Inject(RestaurantStockHistoryService) private readonly history: RestaurantStockHistoryService,
   ) {}
 
   // --- Settings and stations -------------------------------------------------
@@ -227,6 +231,36 @@ export class CafeController {
     @RequestLocale() locale: Locale,
   ): Promise<SingleResponse<WastePayload>> {
     return single(await this.cafe.logWaste(ctx, dto, origin), { locale });
+  }
+
+  // --- Stock on a past day, and cost changes ---------------------------------
+
+  @Get('stock/on-day')
+  async stockOn(
+    @CurrentUser() ctx: AuthContext,
+    @Query() query: CafeDayQueryDto,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<StockOnDayPayload>> {
+    return single(await this.history.stockOn(ctx, query.branch_id, query.date), { locale });
+  }
+
+  @Get('stock/cost-changes')
+  async costChanges(
+    @CurrentUser() ctx: AuthContext,
+    @Query() query: BranchQueryDto,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<CostChangePayload[]>> {
+    return single(await this.history.costChanges(ctx, query.branch_id), { locale });
+  }
+
+  @Post('stock/cost-changes')
+  async changeCost(
+    @CurrentUser() ctx: AuthContext,
+    @Body() dto: CostChangeDto,
+    @RequestContext() origin: RequestOrigin,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<CostChangePayload>> {
+    return single(await this.history.changeCost(ctx, dto, origin), { locale });
   }
 
   @Get('prep-recipes')

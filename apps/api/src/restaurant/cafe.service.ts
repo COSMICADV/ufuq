@@ -201,7 +201,7 @@ export interface CostReportPayload {
   };
 }
 
-const PRODUCT_SELECT = {
+export const PRODUCT_SELECT = {
   id: true,
   nameAr: true,
   nameEn: true,
@@ -209,7 +209,7 @@ const PRODUCT_SELECT = {
   unit: true,
 } as const satisfies Prisma.ProductSelect;
 
-function productRef(row: {
+export function productRef(row: {
   id: string;
   nameAr: string;
   nameEn: string;
@@ -253,7 +253,7 @@ function isUnique(error: unknown): boolean {
 }
 
 /** The day after a calendar date (no time zone involved). */
-function nextDay(date: CalendarDate): CalendarDate {
+export function nextDay(date: CalendarDate): CalendarDate {
   const d = new Date(Date.UTC(date.year, date.month - 1, date.day + 1));
   return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
 }
@@ -1570,7 +1570,7 @@ export async function cafeSettings(
   };
 }
 
-async function timeZone(tx: TenantClient, companyId: string): Promise<string> {
+export async function timeZone(tx: TenantClient, companyId: string): Promise<string> {
   const company = await tx.company.findUnique({
     where: { id: companyId },
     select: { timezone: true },
@@ -1578,7 +1578,10 @@ async function timeZone(tx: TenantClient, companyId: string): Promise<string> {
   return company?.timezone ?? 'Africa/Cairo';
 }
 
-async function userNames(tx: TenantClient, ids: readonly string[]): Promise<Map<string, string>> {
+export async function userNames(
+  tx: TenantClient,
+  ids: readonly string[],
+): Promise<Map<string, string>> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return new Map();
   const users = await tx.user.findMany({

@@ -1,13 +1,17 @@
 'use client';
 
-import { createTranslator } from '@ufuq/i18n';
+import { createTranslator, formatDateTime } from '@ufuq/i18n';
 import type { Locale, Translator } from '@ufuq/i18n';
 import { useCallback, useMemo, useState } from 'react';
 
 import { ApiError } from '../../lib/api-client';
 import {
+  changeCost,
+  isCost,
   isQuantity,
   loadBatches,
+  loadCostChanges,
+  loadStockOnDay,
   loadCosts,
   loadCounts,
   loadPrepRecipes,
@@ -19,7 +23,7 @@ import {
   saveCount,
   WASTE_REASONS,
 } from '../../lib/cafe';
-import type { PrepRecipe, StockProduct, WasteReason } from '../../lib/cafe';
+import type { PrepRecipe, ProductRef, StockProduct, WasteReason } from '../../lib/cafe';
 import { newClientKey } from '../../lib/restaurant';
 import type { RestaurantMe } from '../../lib/restaurant';
 import {
@@ -45,7 +49,7 @@ import {
 } from './restaurant-parts';
 import type { Surface } from './restaurant-parts';
 
-type Tab = 'waste' | 'batches' | 'count' | 'costs' | 'recipes';
+type Tab = 'waste' | 'batches' | 'count' | 'levels' | 'costs' | 'recipes';
 
 /** `/…/bar-stock` — waste, batch prep, counts and the cost of each drink. */
 export function CafeStock({
@@ -82,7 +86,7 @@ function Screen({
     ...(canDo(me, 'stock.waste') ? (['waste'] as const) : []),
     ...(canDo(me, 'stock.batch') ? (['batches'] as const) : []),
     ...(canDo(me, 'stock.count') ? (['count'] as const) : []),
-    ...(me.owner ? (['costs', 'recipes'] as const) : []),
+    ...(me.owner ? (['levels', 'costs', 'recipes'] as const) : []),
   ];
   const [tab, setTab] = useState<Tab>(tabs[0] ?? 'waste');
   const branchId = branch?.id ?? null;
@@ -110,7 +114,10 @@ function Screen({
           ))}
         </div>
       </div>
-      {tab !== 'costs' && tab !== 'recipes' && products.state.status === 'error' ? (
+      {tab !== 'costs' &&
+      tab !== 'recipes' &&
+      tab !== 'levels' &&
+      products.state.status === 'error' ? (
         products.state.error instanceof ApiError &&
         products.state.error.fields.branch?.includes('warehouse_required') ? (
           <EmptyState
@@ -122,7 +129,10 @@ function Screen({
           <ErrorState t={t} error={products.state.error} onRetry={products.reload} />
         )
       ) : null}
-      {tab !== 'costs' && tab !== 'recipes' && products.state.status === 'loading' ? (
+      {tab !== 'costs' &&
+      tab !== 'recipes' &&
+      tab !== 'levels' &&
+      products.state.status === 'loading' ? (
         <LoadingState t={t} rows={4} />
       ) : null}
       {products.state.status === 'ready' && branchId ? (
@@ -152,6 +162,7 @@ function Screen({
           ) : null}
         </>
       ) : null}
+      {tab === 'levels' ? <Levels t={t} locale={locale} me={me} branchId={branchId} /> : null}
       {tab === 'costs' ? <Costs t={t} locale={locale} me={me} branchId={branchId} /> : null}
       {tab === 'recipes' ? <Recipes t={t} locale={locale} me={me} /> : null}
     </div>
@@ -619,6 +630,269 @@ function Count({
           ))
         : null}
     </section>
+  );
+}
+
+/**
+ * What the branch held at the end of any past day (from the ledger), next to
+ * what it holds now; and the owner's cost changes, each with its reason.
+ */
+function Levels({
+  t,
+  locale,
+  me,
+  branchId,
+}: {
+  readonly t: Translator;
+  readonly locale: Locale;
+  readonly me: RestaurantMe;
+  readonly branchId: string | null;
+}): React.JSX.Element {
+  const [date, setDate] = useState(today(me));
+  const [changing, setChanging] = useState<{ product: ProductRef; cost: string } | null>(null);
+  const load = useCallback(
+    (signal: AbortSignal) => loadStockOnDay(locale, branchId, date, signal),
+    [locale, branchId, date],
+  );
+  const levels = useResource(load);
+  const loadChanges = useCallback(
+    (signal: AbortSignal) => loadCostChanges(locale, branchId, signal),
+    [locale, branchId],
+  );
+  const changes = useResource(loadChanges);
+  const isToday = date === today(me);
+  return (
+    <>
+      <section className="restaurant-card">
+        <h2>{t('restaurant.stock.levels_title')}</h2>
+        <p className="medical-muted">{t('restaurant.stock.levels_help')}</p>
+        <div className="cafe-form-row">
+          <Field label={t('restaurant.stock.on_day')}>
+            <Input
+              type="date"
+              value={date}
+              max={today(me)}
+              onChange={(e) => e.target.value && setDate(e.target.value)}
+            />
+          </Field>
+        </div>
+        {levels.state.status === 'loading' ? <LoadingState t={t} rows={5} /> : null}
+        {levels.state.status === 'error' ? (
+          levels.state.error instanceof ApiError &&
+          levels.state.error.fields.branch?.includes('warehouse_required') ? (
+            <EmptyState
+              title={t('restaurant.stock.no_store')}
+              description={t('restaurant.stock.no_store_help')}
+              action={null}
+            />
+          ) : (
+            <ErrorState t={t} error={levels.state.error} onRetry={levels.reload} />
+          )
+        ) : null}
+        {levels.state.status === 'ready' ? (
+          levels.state.value.items.length === 0 ? (
+            <p className="restaurant-empty">{t('restaurant.stock.levels_none')}</p>
+          ) : (
+            <DataTable
+              headers={[
+                t('restaurant.stock.item'),
+                isToday ? t('restaurant.stock.held_now') : t('restaurant.stock.held_then'),
+                ...(isToday ? [] : [t('restaurant.stock.held_now')]),
+                t('restaurant.stock.cost_now'),
+                '',
+              ]}
+              rows={levels.state.value.items.map((i) => [
+                <Cell key="n" label={t('restaurant.stock.item')}>
+                  {name(i.product, locale)} <small>({i.product.unit})</small>
+                </Cell>,
+                <Cell
+                  key="q"
+                  label={isToday ? t('restaurant.stock.held_now') : t('restaurant.stock.held_then')}
+                >
+                  {qty(i.quantity)}
+                </Cell>,
+                ...(isToday
+                  ? []
+                  : [
+                      <Cell key="n2" label={t('restaurant.stock.held_now')}>
+                        {qty(i.quantity_now)}
+                      </Cell>,
+                    ]),
+                <Cell key="c" label={t('restaurant.stock.cost_now')}>
+                  {money(i.unit_cost, me, locale)}
+                </Cell>,
+                <Button
+                  key="b"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setChanging({ product: i.product, cost: i.unit_cost })}
+                >
+                  {t('restaurant.stock.change_cost')}
+                </Button>,
+              ])}
+            />
+          )
+        ) : null}
+      </section>
+      <section className="restaurant-card">
+        <h2>{t('restaurant.stock.changes_title')}</h2>
+        {changes.state.status === 'loading' ? <LoadingState t={t} rows={3} /> : null}
+        {changes.state.status === 'error' ? (
+          <ErrorState t={t} error={changes.state.error} onRetry={changes.reload} />
+        ) : null}
+        {changes.state.status === 'ready' ? (
+          changes.state.value.length === 0 ? (
+            <p className="restaurant-empty">{t('restaurant.stock.changes_none')}</p>
+          ) : (
+            <DataTable
+              headers={[
+                t('restaurant.stock.when'),
+                t('restaurant.stock.item'),
+                t('restaurant.stock.cost_was'),
+                t('restaurant.stock.cost_became'),
+                t('restaurant.stock.reason'),
+                t('restaurant.stock.by'),
+              ]}
+              rows={changes.state.value.map((c) => [
+                <Cell key="w" label={t('restaurant.stock.when')}>
+                  {formatDateTime(new Date(c.at), { locale, timeZone: me.time_zone })}
+                </Cell>,
+                <Cell key="i" label={t('restaurant.stock.item')}>
+                  {name(c.product, locale)}
+                  {c.scope === 'product' ? (
+                    <small> · {t('restaurant.stock.scope_product')}</small>
+                  ) : null}
+                </Cell>,
+                <Cell key="o" label={t('restaurant.stock.cost_was')}>
+                  {money(c.old_cost, me, locale)}
+                </Cell>,
+                <Cell key="n" label={t('restaurant.stock.cost_became')}>
+                  {money(c.new_cost, me, locale)}
+                </Cell>,
+                <Cell key="r" label={t('restaurant.stock.reason')}>
+                  {c.reason}
+                </Cell>,
+                <Cell key="b" label={t('restaurant.stock.by')}>
+                  {c.by}
+                </Cell>,
+              ])}
+            />
+          )
+        ) : null}
+      </section>
+      {changing ? (
+        <CostDialog
+          t={t}
+          locale={locale}
+          me={me}
+          branchId={branchId}
+          product={changing.product}
+          current={changing.cost}
+          onClose={() => setChanging(null)}
+          onDone={() => {
+            setChanging(null);
+            levels.reload();
+            changes.reload();
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function CostDialog({
+  t,
+  locale,
+  me,
+  branchId,
+  product,
+  current,
+  onClose,
+  onDone,
+}: {
+  readonly t: Translator;
+  readonly locale: Locale;
+  readonly me: RestaurantMe;
+  readonly branchId: string | null;
+  readonly product: ProductRef;
+  readonly current: string;
+  readonly onClose: () => void;
+  readonly onDone: () => void;
+}): React.JSX.Element {
+  const [cost, setCost] = useState(current);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async (): Promise<void> => {
+    if (!isCost(cost)) {
+      setError(t('restaurant.stock.cost_invalid'));
+      return;
+    }
+    if (!reason.trim()) {
+      setError(t('restaurant.stock.reason_required'));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await changeCost(locale, {
+        branch_id: branchId,
+        product_id: product.id,
+        new_cost: cost,
+        reason,
+      });
+      onDone();
+    } catch (failure) {
+      setError(
+        failure instanceof ApiError && failure.fields.new_cost?.includes('unchanged')
+          ? t('restaurant.stock.cost_unchanged')
+          : t('restaurant.save_failed'),
+      );
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      open
+      title={t('restaurant.stock.change_cost_of', { item: name(product, locale) })}
+      closeLabel={t('action.close')}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            {t('action.cancel')}
+          </Button>
+          <Button loading={busy} onClick={() => void save()}>
+            {t('restaurant.stock.save_cost')}
+          </Button>
+        </>
+      }
+    >
+      <div className="restaurant-form">
+        <p className="medical-muted">
+          {t('restaurant.stock.change_cost_help', {
+            cost: money(current, me, locale),
+            unit: product.unit,
+          })}
+        </p>
+        <Field label={t('restaurant.stock.new_cost', { unit: product.unit })} required>
+          <Input
+            dir="ltr"
+            inputMode="decimal"
+            value={cost}
+            onChange={(e) => setCost(e.target.value)}
+          />
+        </Field>
+        <Field label={t('restaurant.stock.reason')} required>
+          <Input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+        {error ? (
+          <p className="pos__failure" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </Modal>
   );
 }
 
