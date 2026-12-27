@@ -388,10 +388,22 @@ describe('buying — setup and who may do what', () => {
   it('a cashier has no part in buying; each role sees what it may do', async () => {
     expect((await (await api(CASHIER)).get('/supermarket/purchasing/orders')).status).toBe(403);
     const manager = (await (await api(MANAGER)).get('/supermarket/purchasing/options')).body.data;
-    expect(manager).toMatchObject({ can_create: true, can_approve: false, can_receive: true });
+    expect(manager).toMatchObject({
+      can_create: true,
+      can_approve: false,
+      can_receive: true,
+      can_add_supplier: false,
+      direct_orders: true,
+    });
     expect(manager.warehouses.map((w: { id: string }) => w.id)).toEqual([storeA]);
     const buyer = (await (await api(BUYER)).get('/supermarket/purchasing/options')).body.data;
-    expect(buyer).toMatchObject({ can_create: true, can_approve: true });
+    expect(buyer).toMatchObject({ can_create: true, can_approve: true, can_add_supplier: false });
+    expect(
+      (await (await api(OWNER)).get('/supermarket/purchasing/options')).body.data,
+    ).toMatchObject({
+      can_add_supplier: true,
+      direct_orders: true,
+    });
     expect(buyer.warehouses).toHaveLength(2);
     const supB = (await (await api(SUPERVISOR_B)).get('/supermarket/purchasing/options')).body.data;
     expect(supB).toMatchObject({ can_create: false, can_receive: true });

@@ -3767,7 +3767,8 @@
       "customers": "Kunden",
       "delivery": "Lieferung",
       "rides": "Meine Lieferungen",
-      "sales": "Umsatz"
+      "sales": "Umsatz",
+      "buying": "Einkauf"
     },
     "live": {
       "live": "Live",
@@ -4615,6 +4616,9 @@
       "kind_other": "Sonstige",
       "branches": "Filialen",
       "note": "Nettoumsatz ist nach Rabatten, ohne MwSt., Service und Liefergebühren. Bestellungen zählen am Tag und zur Stunde der Aufgabe."
+    },
+    "buying": {
+      "help": "Bei Lieferanten bestellen, in der Filiale annehmen, Rechnungen prüfen und bezahlen."
     }
   },
   "restaurants": {
@@ -5275,7 +5279,12 @@
       "suggested": "Zu bestellen",
       "problem_reference": "Dieser Lieferant hat bereits eine Rechnung mit dieser Nummer.",
       "problem_duplicate": "Ein Artikel steht zweimal in der Bestellung. Bitte in eine Zeile.",
-      "problem_too_many": "Das ist mehr, als in der Bestellung noch aussteht."
+      "problem_too_many": "Das ist mehr, als in der Bestellung noch aussteht.",
+      "add_supplier": "+ Neuer Lieferant",
+      "new_supplier": "Neuer Lieferant",
+      "supplier_name": "Name des Lieferanten",
+      "supplier_phone": "Telefon",
+      "add_supplier_save": "Lieferant hinzufügen"
     },
     "fresh": {
       "title": "Frische",

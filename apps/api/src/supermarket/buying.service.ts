@@ -57,7 +57,7 @@ import type {
   ReceiveDto,
   RecordBillDto,
 } from './buying.dto.js';
-import { allows, requireAction, resolveSupermarket } from './supermarket-access.js';
+import { allows, requireAction, resolveBuying } from './supermarket-access.js';
 import type { SupermarketAccess } from './supermarket-access.js';
 import { lineTotal, money, quantity, quantityProblem } from './supermarket-rules.js';
 import { addLot } from './stock-lots.js';
@@ -88,6 +88,8 @@ export interface BuyingOptions {
   readonly can_approve: boolean;
   readonly can_create: boolean;
   readonly can_receive: boolean;
+  readonly can_add_supplier: boolean;
+  readonly direct_orders: boolean;
 }
 
 export interface ReorderRow {
@@ -380,7 +382,7 @@ export class BuyingService extends TenantScopedService {
 
   options(ctx: AuthContext): Promise<BuyingOptions> {
     return this.tenant(ctx, async (tx) => {
-      const access = await resolveSupermarket(tx, ctx);
+      const access = await resolveBuying(tx, ctx);
       requireAction(access, 'buy.view');
       const scope = await scopeOf(tx, access);
       const suppliers = await tx.supplier.findMany({
@@ -441,6 +443,10 @@ export class BuyingService extends TenantScopedService {
         can_approve: allows(access, 'buy.approve'),
         can_create: allows(access, 'buy.create'),
         can_receive: allows(access, 'receive'),
+        // Suppliers are kept in the catalogue; the owner adds one from here.
+        can_add_supplier: access.owner,
+        // Branch managers ordering without approval: a store's way, not a restaurant's.
+        direct_orders: access.activity !== null,
       };
     });
   }
@@ -448,7 +454,7 @@ export class BuyingService extends TenantScopedService {
   /** Products below their minimum in a warehouse, with what to order (less what is on order). */
   reorder(ctx: AuthContext, warehouseId: string): Promise<ReorderRow[]> {
     return this.tenant(ctx, async (tx) => {
-      const access = await resolveSupermarket(tx, ctx);
+      const access = await resolveBuying(tx, ctx);
       requireAction(access, 'buy.create');
       if (!inScope(await scopeOf(tx, access), warehouseId)) throw notFound();
       const products = await tx.product.findMany({
@@ -514,7 +520,7 @@ export class BuyingService extends TenantScopedService {
 
   listOrders(ctx: AuthContext, query: OrdersQueryDto): Promise<OrderPayload[]> {
     return this.tenant(ctx, async (tx) => {
-      const access = await resolveSupermarket(tx, ctx);
+      const access = await resolveBuying(tx, ctx);
       requireAction(access, 'buy.view');
       const scope = await scopeOf(tx, access);
       if (scope === 'none') return [];
@@ -543,7 +549,7 @@ export class BuyingService extends TenantScopedService {
 
   getOrder(ctx: AuthContext, id: string): Promise<OrderPayload> {
     return this.tenant(ctx, async (tx) => {
-      const access = await resolveSupermarket(tx, ctx);
+      const access = await resolveBuying(tx, ctx);
       requireAction(access, 'buy.view');
       return this.loadOrder(tx, access, id);
     });
@@ -579,7 +585,7 @@ export class BuyingService extends TenantScopedService {
     origin: RequestOrigin,
   ): Promise<OrderPayload> {
     const id = await this.tenant(ctx, async (tx) => {
-      const access = await resolveSupermarket(tx, ctx);
+      const access = await resolveBuying(tx, ctx);
       requireAction(access, 'buy.create');
       const scope = await scopeOf(tx, access);
       if (!inScope(scope, dto.warehouse_id)) throw fieldError({ warehouse_id: ['not_found'] });
@@ -674,7 +680,7 @@ export class BuyingService extends TenantScopedService {
 
   async submitOrder(ctx: AuthContext, id: string, origin: RequestOrigin): Promise<OrderPayload> {
     await this.tenant(ctx, async (tx) => {
-      const access = await resolveSupermarket(tx, ctx);
+      const access = await resolveBuying(tx, ctx);
       requireAction(access, 'buy.create');
       const order = await this.lockOrder(tx, access, id);
       if (order.status !== 'draft') throw badState();
@@ -710,7 +716,7 @@ export class BuyingService extends TenantScopedService {
 
   async approveOrder(ctx: AuthContext, id: string, origin: RequestOrigin): Promise<OrderPayload> {
     await this.tenant(ctx, async (tx) => {
-      const access = await resolveSupermarket(tx, ctx);
+      const access = await resolveBuying(tx, ctx);
       requireAction(access, 'buy.approve');
       const order = await this.lockOrder(tx, access, id);
       if (order.status !== 'submitted') throw badState();
@@ -732,7 +738,7 @@ export class BuyingService extends TenantScopedService {
     origin: RequestOrigin,
   ): Promise<OrderPayload> {
     await this.tenant(ctx, async (tx) => {
-      const access = await resolveSupermarket(tx, ctx);
+      const access = await resolveBuying(tx, ctx);
       requireAction(access, 'buy.create');
       const order = await this.lockOrder(tx, access, id);
       const lines = await tx.purchaseOrderLine.findMany({
@@ -786,7 +792,7 @@ export class BuyingService extends TenantScopedService {
   ): Promise<OrderPayload> {
     try {
       await this.tenant(ctx, async (tx) => {
-        const access = await resolveSupermarket(tx, ctx);
+        const access = await resolveBuying(tx, ctx);
         requireAction(access, 'receive');
         const seen = await tx.goodsReceipt.findFirst({
           where: { clientKey: dto.client_key },
@@ -952,7 +958,7 @@ export class BuyingService extends TenantScopedService {
     let billId: string;
     try {
       billId = await this.tenant(ctx, async (tx) => {
-        const access = await resolveSupermarket(tx, ctx);
+        const access = await resolveBuying(tx, ctx);
         requireAction(access, 'buy.approve');
         const order = await this.lockOrder(tx, access, id);
         if (
@@ -1038,7 +1044,7 @@ export class BuyingService extends TenantScopedService {
 
   listBills(ctx: AuthContext, query: BillsQueryDto, locale: string): Promise<BillPayload[]> {
     return this.tenant(ctx, async (tx) => {
-      requireAction(await resolveSupermarket(tx, ctx), 'buy.approve');
+      requireAction(await resolveBuying(tx, ctx), 'buy.approve');
       const rows = await tx.supplierBill.findMany({
         where: query.status ? { status: query.status } : {},
         orderBy: { createdAt: 'desc' },
@@ -1051,7 +1057,7 @@ export class BuyingService extends TenantScopedService {
 
   getBill(ctx: AuthContext, id: string, locale: string): Promise<BillPayload> {
     return this.tenant(ctx, async (tx) => {
-      requireAction(await resolveSupermarket(tx, ctx), 'buy.approve');
+      requireAction(await resolveBuying(tx, ctx), 'buy.approve');
       const row = await tx.supplierBill.findFirst({ where: { id }, include: BILL_INCLUDE });
       if (!row) throw notFound();
       return billPayload(row, locale);
@@ -1067,7 +1073,7 @@ export class BuyingService extends TenantScopedService {
     locale: string,
   ): Promise<BillPayload> {
     await this.tenant(ctx, async (tx) => {
-      requireAction(await resolveSupermarket(tx, ctx), 'buy.approve');
+      requireAction(await resolveBuying(tx, ctx), 'buy.approve');
       await tx.$executeRaw`SELECT 1 FROM supplier_bills WHERE id = ${id}::uuid FOR UPDATE`;
       const bill = await tx.supplierBill.findFirst({ where: { id }, select: { status: true } });
       if (!bill) throw notFound();
@@ -1095,7 +1101,7 @@ export class BuyingService extends TenantScopedService {
     locale: string,
   ): Promise<BillPayload> {
     await this.tenant(ctx, async (tx) => {
-      requireAction(await resolveSupermarket(tx, ctx), 'buy.approve');
+      requireAction(await resolveBuying(tx, ctx), 'buy.approve');
       await tx.$executeRaw`SELECT 1 FROM supplier_bills WHERE id = ${id}::uuid FOR UPDATE`;
       const bill = await tx.supplierBill.findFirst({
         where: { id },

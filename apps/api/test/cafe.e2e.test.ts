@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 /**
  * Business — the cafe, phases 1 and 2, end to end: the counter-first
  * setting, choice groups with rules, stations and the bar screen, payment
@@ -323,6 +324,8 @@ async function stockOf(productId: string): Promise<string> {
   );
   return row ? row.quantity.toString() : '0';
 }
+
+const key = (): string => randomUUID();
 
 function today(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: CAIRO }).format(new Date());
@@ -865,6 +868,49 @@ describe('cafe — stock behind the bar', () => {
       0,
     );
     expect((await (await api(OWNER_SHOP)).get('/restaurant/sales')).status).toBe(404);
+  });
+
+  it('the owner buys from a supplier: order, receive into the branch, bill and pay', async () => {
+    const owner = await api(OWNER);
+    const options = (await owner.get('/supermarket/purchasing/options')).body.data;
+    expect(options).toMatchObject({ can_create: true, can_receive: true, can_approve: true });
+    expect(options).toMatchObject({ can_add_supplier: true, direct_orders: false });
+    expect(options.warehouses.map((w: { id: string }) => w.id)).toContain(store);
+    const supplier = (
+      await owner.post('/suppliers').send({ name: 'Nile Dairy', phone: '+20 100 222 3333' })
+    ).body.data.id as string;
+    const before = Number(await stockOf(product.milk));
+    const order = await owner.post('/supermarket/purchasing/orders').send({
+      supplier_id: supplier,
+      warehouse_id: store,
+      lines: [{ product_id: product.milk, quantity: '12', unit_cost: '30.00' }],
+      submit: true,
+    });
+    expect(order.status).toBe(201);
+    expect(order.body.data).toMatchObject({ status: 'approved' });
+    const id = order.body.data.id as string;
+    const line = order.body.data.lines[0].id as string;
+    const received = await owner
+      .post(`/supermarket/purchasing/orders/${id}/receipts`)
+      .send({ client_key: key(), lines: [{ line_id: line, quantity: '12' }] });
+    expect(received.body.data.status).toBe('received');
+    expect(Number(await stockOf(product.milk))).toBe(before + 12);
+    const unit = order.body.data.lines[0].unit_cost as string;
+    const bill = await owner.post(`/supermarket/purchasing/orders/${id}/bills`).send({
+      reference: 'ND-77',
+      bill_date: today(),
+      lines: [{ line_id: line, quantity: '12', unit_price: unit }],
+    });
+    expect(bill.body.data.status).toBe('matched');
+    const paid = await owner
+      .post(`/supermarket/purchasing/bills/${bill.body.data.id as string}/pay`)
+      .send({ method: 'Cash' });
+    expect(paid.body.data.status).toBe('paid');
+    // The cafe's team has no part in buying; a company with no till has none at all.
+    expect((await (await api(CASHIER)).get('/supermarket/purchasing/options')).status).toBe(403);
+    expect((await (await api(CASHIER)).get(`/supermarket/purchasing/orders/${id}`)).status).toBe(
+      403,
+    );
   });
 
   it('another company sees none of it', async () => {

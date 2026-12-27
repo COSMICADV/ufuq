@@ -7,6 +7,7 @@ import { useCallback, useMemo, useState } from 'react';
 import {
   approveBill,
   buyingProblemKey,
+  addSupplier,
   createOrder,
   isOpen,
   loadBills,
@@ -32,6 +33,7 @@ import {
   todayIn,
 } from '../../lib/supermarket';
 import type { SupermarketMe } from '../../lib/supermarket';
+import type { RestaurantMe } from '../../lib/restaurant';
 import {
   Badge,
   Button,
@@ -46,6 +48,8 @@ import {
 import { Cell, ErrorState, LoadingState } from '../settings/screen-states';
 import { useResource } from '../settings/use-resource';
 
+import { RestaurantGate } from '../restaurant/restaurant-parts';
+
 import { moneyText, problemText, productName, quantityText, StoreGate } from './supermarket-parts';
 import type { Surface } from './supermarket-parts';
 
@@ -54,6 +58,9 @@ function buyingProblemText(t: Translator, error: unknown, locale: Locale): strin
   const key = buyingProblemKey(error);
   return key ? t(key) : problemText(t, error, locale);
 }
+
+/** All the buying screens need of who is looking: the money and the clock. */
+type BuyingMe = Pick<SupermarketMe, 'currency' | 'time_zone'>;
 
 const TABS = ['orders', 'reorder', 'bills'] as const;
 type Tab = (typeof TABS)[number];
@@ -78,11 +85,30 @@ export function SupermarketBuying({
   );
 }
 
+/**
+ * `/admin/restaurant/buying` — the same buying for a restaurant or cafe, where
+ * it is the owner's: orders to suppliers, receiving into a branch, and bills.
+ */
+export function RestaurantBuying({ locale }: { readonly locale: Locale }): React.JSX.Element {
+  const t = createTranslator(locale);
+  return (
+    <RestaurantGate
+      locale={locale}
+      title={t('supermarket.buying.title')}
+      description={t('restaurant.buying.help')}
+      need="owner"
+      wide
+    >
+      {(me: RestaurantMe) => <Buying me={me} locale={locale} />}
+    </RestaurantGate>
+  );
+}
+
 function Buying({
   me,
   locale,
 }: {
-  readonly me: SupermarketMe;
+  readonly me: BuyingMe;
   readonly locale: Locale;
 }): React.JSX.Element {
   const t = createTranslator(locale);
@@ -159,7 +185,7 @@ function Orders({
   onSeedUsed,
 }: {
   readonly t: Translator;
-  readonly me: SupermarketMe;
+  readonly me: BuyingMe;
   readonly locale: Locale;
   readonly options: BuyingOptions;
   readonly seed: {
@@ -314,7 +340,31 @@ function NewOrderDialog({
   readonly onDone: (order: PurchaseOrder) => void;
 }): React.JSX.Element {
   const costOf = (id: string): string => options.products.find((p) => p.id === id)?.cost ?? '0.00';
+  const [suppliers, setSuppliers] = useState(options.suppliers);
   const [supplierId, setSupplierId] = useState(seed?.supplierId ?? options.suppliers[0]?.id ?? '');
+  const [adding, setAdding] = useState(options.suppliers.length === 0 && options.can_add_supplier);
+  const [newName, setNewName] = useState('');
+  const [newPhone, setNewPhone] = useState('');
+  const [addBusy, setAddBusy] = useState(false);
+  const add = async (): Promise<void> => {
+    setAddBusy(true);
+    setError(null);
+    try {
+      const made = await addSupplier(locale, {
+        name: newName.trim(),
+        phone: newPhone.trim() || null,
+      });
+      setSuppliers((list) => [...list, { id: made.id, name: made.name }]);
+      setSupplierId(made.id);
+      setAdding(false);
+      setNewName('');
+      setNewPhone('');
+    } catch (failure) {
+      setError(buyingProblemText(t, failure, locale));
+    } finally {
+      setAddBusy(false);
+    }
+  };
   const [warehouseId, setWarehouseId] = useState(
     seed?.warehouseId ?? options.warehouses[0]?.id ?? '',
   );
@@ -393,18 +443,57 @@ function NewOrderDialog({
       }
     >
       <div className="store-form">
-        {options.suppliers.length === 0 ? (
+        {suppliers.length === 0 && !options.can_add_supplier ? (
           <p className="store-failure">{t('supermarket.buying.no_suppliers')}</p>
         ) : null}
-        <Field label={t('supermarket.buying.supplier')} required>
-          <Select value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
-            {options.suppliers.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {suppliers.length > 0 ? (
+          <Field label={t('supermarket.buying.supplier')} required>
+            <Select value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+              {suppliers.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
+        {options.can_add_supplier && !adding ? (
+          <button type="button" className="store-link" onClick={() => setAdding(true)}>
+            {t('supermarket.buying.add_supplier')}
+          </button>
+        ) : null}
+        {adding ? (
+          <fieldset className="store-subform">
+            <legend>{t('supermarket.buying.new_supplier')}</legend>
+            <Field label={t('supermarket.buying.supplier_name')} required>
+              <Input value={newName} maxLength={200} onChange={(e) => setNewName(e.target.value)} />
+            </Field>
+            <Field label={t('supermarket.buying.supplier_phone')}>
+              <Input
+                dir="ltr"
+                type="tel"
+                value={newPhone}
+                maxLength={30}
+                onChange={(e) => setNewPhone(e.target.value)}
+              />
+            </Field>
+            <div className="store-row">
+              <Button
+                size="sm"
+                loading={addBusy}
+                disabled={newName.trim() === ''}
+                onClick={() => void add()}
+              >
+                {t('supermarket.buying.add_supplier_save')}
+              </Button>
+              {suppliers.length > 0 ? (
+                <Button size="sm" variant="ghost" onClick={() => setAdding(false)}>
+                  {t('supermarket.close')}
+                </Button>
+              ) : null}
+            </div>
+          </fieldset>
+        ) : null}
         <Field label={t('supermarket.buying.deliver_to')} required>
           <Select value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
             {options.warehouses.map((w) => (
@@ -433,7 +522,8 @@ function NewOrderDialog({
                 .filter((p) => p.id === line.productId || !used.has(p.id))
                 .map((p) => (
                   <option key={p.id} value={p.id}>
-                    {productName(p, locale)} ({p.unit}){p.order_direct ? ' ★' : ''}
+                    {productName(p, locale)} ({p.unit})
+                    {options.direct_orders && p.order_direct ? ' ★' : ''}
                   </option>
                 ))}
             </Select>
@@ -469,7 +559,9 @@ function NewOrderDialog({
         >
           {t('supermarket.buying.add_line')}
         </button>
-        <p className="store-muted">{t('supermarket.buying.direct_help')}</p>
+        {options.direct_orders ? (
+          <p className="store-muted">{t('supermarket.buying.direct_help')}</p>
+        ) : null}
         <Field label={t('supermarket.buying.note')}>
           <Textarea value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
         </Field>
@@ -496,7 +588,7 @@ function OrderDialog({
   onChanged,
 }: {
   readonly t: Translator;
-  readonly me: SupermarketMe;
+  readonly me: BuyingMe;
   readonly locale: Locale;
   readonly options: BuyingOptions;
   readonly order: PurchaseOrder;
@@ -948,7 +1040,7 @@ function BillDialog({
   onDone,
 }: {
   readonly t: Translator;
-  readonly me: SupermarketMe;
+  readonly me: BuyingMe;
   readonly locale: Locale;
   readonly order: PurchaseOrder;
   readonly onClose: () => void;
@@ -1100,7 +1192,7 @@ function BillSummary({
   bill,
 }: {
   readonly t: Translator;
-  readonly me: SupermarketMe;
+  readonly me: BuyingMe;
   readonly locale: Locale;
   readonly bill: SupplierBill;
 }): React.JSX.Element {
@@ -1273,7 +1365,7 @@ function Bills({
   locale,
 }: {
   readonly t: Translator;
-  readonly me: SupermarketMe;
+  readonly me: BuyingMe;
   readonly locale: Locale;
 }): React.JSX.Element {
   const load = useCallback((signal: AbortSignal) => loadBills(locale, {}, signal), [locale]);
@@ -1352,7 +1444,7 @@ function BillActions({
   onChanged,
 }: {
   readonly t: Translator;
-  readonly me: SupermarketMe;
+  readonly me: BuyingMe;
   readonly locale: Locale;
   readonly bill: SupplierBill;
   readonly onClose: () => void;
