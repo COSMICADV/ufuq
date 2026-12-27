@@ -3767,7 +3767,8 @@
       "customers": "Clients",
       "delivery": "Livraison",
       "rides": "Mes livraisons",
-      "sales": "Ventes"
+      "sales": "Ventes",
+      "buying": "Achats"
     },
     "live": {
       "live": "En direct",
@@ -4615,6 +4616,9 @@
       "kind_other": "Autre",
       "branches": "Succursales",
       "note": "Les ventes nettes sont après remises, sans TVA, service ni livraison. Une commande compte au jour et à l’heure où elle est passée."
+    },
+    "buying": {
+      "help": "Commandez à vos fournisseurs, recevez en succursale, vérifiez et payez leurs factures."
     }
   },
   "restaurants": {
@@ -5275,7 +5279,12 @@
       "suggested": "À commander",
       "problem_reference": "Ce fournisseur a déjà une facture avec ce numéro.",
       "problem_duplicate": "Un produit figure deux fois sur la commande. Mettez-le sur une seule ligne.",
-      "problem_too_many": "C’est plus que ce qui reste à recevoir sur la commande."
+      "problem_too_many": "C’est plus que ce qui reste à recevoir sur la commande.",
+      "add_supplier": "+ Nouveau fournisseur",
+      "new_supplier": "Nouveau fournisseur",
+      "supplier_name": "Nom du fournisseur",
+      "supplier_phone": "Téléphone",
+      "add_supplier_save": "Ajouter le fournisseur"
     },
     "fresh": {
       "title": "Frais",

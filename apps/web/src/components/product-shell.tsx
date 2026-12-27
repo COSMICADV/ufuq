@@ -253,6 +253,12 @@ const RESTAURANT_NAV = [
     (me: RestaurantMe) => me.owner,
   ],
   [
+    'restaurant/buying',
+    'buying',
+    'M3 6h2l2 10h11l2-7H6M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2M17 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
+    (me: RestaurantMe) => me.owner,
+  ],
+  [
     'restaurant/cafe',
     'cafe',
     'M5 8h12v5a6 6 0 0 1-12 0ZM17 9h1a3 3 0 0 1 0 6h-1M8 3v2M12 3v2',

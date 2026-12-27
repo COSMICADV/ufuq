@@ -30,6 +30,10 @@ export interface BuyingOptions {
   readonly can_approve: boolean;
   readonly can_create: boolean;
   readonly can_receive: boolean;
+  /** The owner adds a supplier from the order form. */
+  readonly can_add_supplier: boolean;
+  /** A store's branch managers order some goods without approval (★); not a restaurant's. */
+  readonly direct_orders: boolean;
 }
 
 export interface BuyingProduct {
@@ -313,4 +317,12 @@ export function buyingProblemKey(error: unknown): string | null {
       return 'supermarket.buying.problem_too_many';
   }
   return null;
+}
+
+/** A new supplier, from the order form; the catalogue keeps the rest of its details. */
+export function addSupplier(
+  locale: Locale,
+  body: { name: string; phone: string | null },
+): Promise<{ id: string; name: string }> {
+  return fetchOne<{ id: string; name: string }>('/suppliers', { locale, method: 'POST', body });
 }

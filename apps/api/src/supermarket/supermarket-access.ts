@@ -53,6 +53,29 @@ export async function resolveSupermarket(
   };
 }
 
+/**
+ * Who the caller is for buying (suppliers' orders, receiving and bills). A
+ * store as above; and a restaurant or cafe too, where buying is the owner's
+ * alone: a restaurant has no buyer or branch-manager role, and its team
+ * (cashiers, waiters, the kitchen, baristas, riders) has no part in it.
+ */
+export async function resolveBuying(
+  tx: TenantClient,
+  ctx: AuthContext,
+): Promise<SupermarketAccess> {
+  const base = await resolvePosAccess(tx, ctx);
+  if (base.activity !== null && isStoreActivity(base.activity)) return resolveSupermarket(tx, ctx);
+  const enabled = base.activity !== null;
+  return {
+    enabled,
+    activity: null,
+    owner: enabled && base.owner,
+    role: null,
+    branchId: null,
+    base,
+  };
+}
+
 export function allows(access: SupermarketAccess, action: SupermarketAction): boolean {
   if (!access.enabled) return false;
   // Lots, expiry and markdowns are for food: the supermarket alone.

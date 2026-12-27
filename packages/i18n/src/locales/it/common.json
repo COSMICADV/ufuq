@@ -3767,7 +3767,8 @@
       "customers": "Clienti",
       "delivery": "Consegne",
       "rides": "Le mie consegne",
-      "sales": "Vendite"
+      "sales": "Vendite",
+      "buying": "Acquisti"
     },
     "live": {
       "live": "In diretta",
@@ -4615,6 +4616,9 @@
       "kind_other": "Altro",
       "branches": "Filiali",
       "note": "Le vendite nette sono dopo gli sconti, senza IVA, servizio e consegna. Gli ordini contano nel giorno e nell’ora in cui sono fatti."
+    },
+    "buying": {
+      "help": "Ordina ai fornitori, ricevi in filiale, controlla e paga le loro fatture."
     }
   },
   "restaurants": {
@@ -5275,7 +5279,12 @@
       "suggested": "Da ordinare",
       "problem_reference": "Questo fornitore ha già una fattura con quel numero.",
       "problem_duplicate": "Un prodotto è due volte nell’ordine. Mettilo su una riga sola.",
-      "problem_too_many": "È più di quanto resta da ricevere sull’ordine."
+      "problem_too_many": "È più di quanto resta da ricevere sull’ordine.",
+      "add_supplier": "+ Nuovo fornitore",
+      "new_supplier": "Nuovo fornitore",
+      "supplier_name": "Nome del fornitore",
+      "supplier_phone": "Telefono",
+      "add_supplier_save": "Aggiungi fornitore"
     },
     "fresh": {
       "title": "Freschi",

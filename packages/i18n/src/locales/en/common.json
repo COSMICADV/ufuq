@@ -3767,7 +3767,8 @@
       "customers": "Customers",
       "delivery": "Delivery",
       "rides": "My deliveries",
-      "sales": "Sales"
+      "sales": "Sales",
+      "buying": "Purchasing"
     },
     "live": {
       "live": "Live",
@@ -4615,6 +4616,9 @@
       "kind_other": "Other",
       "branches": "Branches",
       "note": "Net sales are after discounts and without VAT, service and delivery fees. Orders count on the day and hour they were placed."
+    },
+    "buying": {
+      "help": "Order from your suppliers, receive into a branch, and check and pay their bills."
     }
   },
   "restaurants": {
@@ -5275,7 +5279,12 @@
       "suggested": "To order",
       "problem_reference": "This supplier already has a bill with that invoice number.",
       "problem_duplicate": "A product is on the order twice. Put it on one line.",
-      "problem_too_many": "That is more than is still to come on the order."
+      "problem_too_many": "That is more than is still to come on the order.",
+      "add_supplier": "+ New supplier",
+      "new_supplier": "New supplier",
+      "supplier_name": "Supplier name",
+      "supplier_phone": "Phone",
+      "add_supplier_save": "Add supplier"
     },
     "fresh": {
       "title": "Fresh food",
