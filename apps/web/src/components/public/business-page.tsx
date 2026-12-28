@@ -26,6 +26,19 @@ import type { SectionKey } from './business-art';
 /** The five sections, in reading order: the first sits at the start of the line (the right in Arabic). */
 const SECTIONS: readonly SectionKey[] = ['team', 'tasks', 'inventory', 'reports', 'pos'];
 
+/**
+ * Where each section sits around the centre tile, on a 1200 × 540 canvas, counted
+ * from the start of the line: on an arc over the tile, the first section at the
+ * start (the right in Arabic), the last at the end.
+ */
+const HUB: readonly { readonly x: number; readonly y: number }[] = [
+  { x: 190, y: 420 },
+  { x: 310, y: 229 },
+  { x: 600, y: 150 },
+  { x: 890, y: 229 },
+  { x: 1010, y: 420 },
+];
+
 export function businessPaths(locale: Locale): {
   readonly home: string;
   readonly login: string;
@@ -75,46 +88,57 @@ export function BusinessPage({ locale }: { readonly locale: Locale }): React.JSX
 
       <main id="content">
         <section className="biz-hero" aria-labelledby="biz-title">
-          <div className="biz-hero__text">
-            <h1 id="biz-title" className="biz-title">
-              <span className="biz-title__line">{b('headlineLine1')}</span> {b('headlineStart')}
-              <span className="biz-title__mark">
-                {b('headlineMark')}
-                <svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
-                  <path d="M3 7C30 3.4 66 2.8 97 4.6" />
-                </svg>
-              </span>
-              {b('headlineEnd')}
-            </h1>
-            <p className="biz-lead">{b('lead')}</p>
-            <a className="biz-cta" href={paths.subscribe}>
-              {b('cta')}
-            </a>
-          </div>
-          <div className="biz-hero__art">
-            {/* The approved illustration: an open work case with badges, a task list and boxes. */}
-            <img
-              className="business-art"
-              src="/brand/business-open-case.webp"
-              alt=""
-              width={1412}
-              height={971}
-              decoding="async"
-              fetchPriority="high"
-            />
-          </div>
+          <h1 id="biz-title" className="biz-title">
+            <span className="biz-title__line">{b('headlineLine1')}</span> {b('headlineStart')}
+            <span className="biz-title__mark">{b('headlineMark')}</span>
+            {b('headlineEnd')}
+          </h1>
+          <p className="biz-lead">{b('lead')}</p>
+          <a className="biz-cta" href={paths.subscribe}>
+            {b('cta')}
+          </a>
         </section>
 
         <section id="sections" className="biz-sections" aria-labelledby="biz-sections-title">
           <h2 id="biz-sections-title">{b('sectionsTitle')}</h2>
-          <ul className="biz-strip">
-            {SECTIONS.map((key) => (
-              <li key={key}>
-                <SectionArt section={key} />
-                <span>{b(key)}</span>
-              </li>
-            ))}
-          </ul>
+          {/* The five sections around one tile: everything in one place. */}
+          <div className="biz-hub">
+            <svg
+              className="biz-hub__lines"
+              viewBox="0 0 1200 540"
+              aria-hidden="true"
+              focusable="false"
+            >
+              {HUB.map(({ x, y }) => (
+                <g key={`${x}-${y}`}>
+                  <path d={`M600 420L${x} ${y}`} />
+                  <circle cx={(600 + x) / 2} cy={(420 + y) / 2} r="7" />
+                </g>
+              ))}
+            </svg>
+            <ul className="biz-strip">
+              {SECTIONS.map((key, i) => (
+                <li
+                  key={key}
+                  style={
+                    {
+                      '--hub-x': `${(HUB[i]?.x ?? 0) / 12}%`,
+                      '--hub-y': `${((HUB[i]?.y ?? 0) / 540) * 100}%`,
+                    } as React.CSSProperties
+                  }
+                >
+                  <span className="biz-strip__art">
+                    <SectionArt section={key} />
+                  </span>
+                  <span className="biz-strip__name">{b(key)}</span>
+                </li>
+              ))}
+            </ul>
+            <span className="biz-hub__core" dir="ltr" aria-hidden="true">
+              <strong>1to1</strong>
+              <span>OS</span>
+            </span>
+          </div>
         </section>
 
         {/* Right after the features: the activity, carried into sign-up. */}

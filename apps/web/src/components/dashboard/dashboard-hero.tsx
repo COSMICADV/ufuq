@@ -53,9 +53,6 @@ export function DashboardHero({
       <div className="os-hero__text">
         <h2>
           {t(hour < 12 ? 'dashboard.greeting_morning' : 'dashboard.greeting_evening')}
-          <span className="os-hero__wave" aria-hidden="true">
-            👋
-          </span>
         </h2>
         <p>{t('dashboard.greeting_lead', { company })}</p>
       </div>
