@@ -51,9 +51,7 @@ export function DashboardHero({
   return (
     <section className="os-hero" aria-label={t('dashboard.title')}>
       <div className="os-hero__text">
-        <h2>
-          {t(hour < 12 ? 'dashboard.greeting_morning' : 'dashboard.greeting_evening')}
-        </h2>
+        <h2>{t(hour < 12 ? 'dashboard.greeting_morning' : 'dashboard.greeting_evening')}</h2>
         <p>{t('dashboard.greeting_lead', { company })}</p>
       </div>
       <p className="os-hero__date">
