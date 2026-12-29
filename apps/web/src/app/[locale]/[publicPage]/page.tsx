@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { PublicSite, publicMetadata } from '../../../components/public/public-site';
 import { PUBLIC_PAGES } from '../../../lib/public-content';
 import type { PublicPage } from '../../../lib/public-content';
+import '../../../styles/signup.css';
 type Props = {
   readonly params: Promise<{ readonly locale: string; readonly publicPage: string }>;
   readonly searchParams: Promise<{ readonly reset?: string }>;

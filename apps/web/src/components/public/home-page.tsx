@@ -34,7 +34,8 @@ export function homePaths(locale: Locale): {
   return {
     home: publicPath(locale, 'home'),
     // The Business page: its sections, the activity choice, then sign-up.
-    business: `/${locale}/business`,
+    // Business leads straight into sign-up's first question: what business.
+    business: `/${locale}/register`,
     // Personal's services first; sign-up is one button from there.
     personal: `/${locale}/personal/about`,
     login,

@@ -6112,5 +6112,19 @@
       "problem_too_far": "Ce cours est trop loin pour réserver.",
       "problem_wrong_day": "Ce cours n’a pas lieu ce jour-là."
     }
+  },
+  "signup": {
+    "step": "Étape {step} sur {total}",
+    "back": "Retour",
+    "activity_question": "Quelle est votre activité ?",
+    "activity_hint": "Touchez votre activité pour passer à l’étape suivante.",
+    "staff_question": "Combien d’employés avez-vous ?",
+    "staff_unit": "employés",
+    "staff_more": "Plus de {count}",
+    "details_question": "Vos coordonnées",
+    "change": "Modifier",
+    "have_account": "Vous avez déjà un compte ?",
+    "login": "Se connecter",
+    "staff_tag": "{range} employés"
   }
 }

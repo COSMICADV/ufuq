@@ -6112,5 +6112,19 @@
       "problem_too_far": "That class is too far ahead to book.",
       "problem_wrong_day": "That class is not on that day."
     }
+  },
+  "signup": {
+    "step": "Step {step} of {total}",
+    "back": "Back",
+    "activity_question": "What is your business?",
+    "activity_hint": "Tap your business and we move to the next step.",
+    "staff_question": "How many employees do you have?",
+    "staff_unit": "employees",
+    "staff_more": "More than {count}",
+    "details_question": "Your details",
+    "change": "Change",
+    "have_account": "Already have an account?",
+    "login": "Sign in",
+    "staff_tag": "{range} employees"
   }
 }

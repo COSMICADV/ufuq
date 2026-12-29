@@ -6112,5 +6112,19 @@
       "problem_too_far": "هذه الحصة بعيدة جدًا للحجز.",
       "problem_wrong_day": "هذه الحصة ليست في هذا اليوم."
     }
+  },
+  "signup": {
+    "step": "الخطوة {step} من {total}",
+    "back": "رجوع",
+    "activity_question": "ما نشاطك؟",
+    "activity_hint": "اضغط على نشاطك وننتقل للخطوة التالية.",
+    "staff_question": "كم عدد موظفيك؟",
+    "staff_unit": "موظف",
+    "staff_more": "أكثر من {count}",
+    "details_question": "بياناتك",
+    "change": "تغيير",
+    "have_account": "لديك حساب؟",
+    "login": "تسجيل الدخول",
+    "staff_tag": "{range} موظف"
   }
 }
