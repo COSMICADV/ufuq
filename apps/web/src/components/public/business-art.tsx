@@ -1,23 +1,22 @@
 /**
- * Illustrations for the 1to1OS Business page, drawn for the project in the same
- * hand-drawn style of the product pictures: navy ink with round caps, a light blue hatching,
- * and a brighter blue for the detail that carries the meaning.
+ * Pictures for the 1to1OS public pages, drawn as clean flat vectors: navy
+ * outlines of one even weight, a pale blue fill and one solid blue detail that
+ * carries the meaning (the lanyards, the ticks, the tape, the bars, the keys).
  *
- * - `SectionArt`: one picture per section of the subscription, all on the same
+ * - `SectionArt`: one picture per section of the subscription, on one 64-unit
  *   canvas so they read at one size.
+ * - `ProductArt`: the picture on each product door (Business, Personal).
  *
- * (The open work case at the top of the page is the approved illustration
- * itself, served as an image: `public/brand/business-open-case.webp`.)
- *
- * Colours come from the same CSS variables as the product art (`--art-ink`,
- * `--art-blue`, `--art-sky`, `--art-paper`), with the brand values as defaults.
- * Decorative: the text beside each one is its label.
+ * Colours come from CSS variables (`--art-ink`, `--art-blue`, `--art-sky`,
+ * `--art-paper`, `--art-shadow`) with the brand values as defaults, so the
+ * dark theme can recolour them. Decorative: the text beside each is its label.
  */
 
-const INK = 'var(--art-ink, #0B214A)';
-const BLUE = 'var(--art-blue, #0785FF)';
-const SKY = 'var(--art-sky, #DDF1FF)';
+const INK = 'var(--art-ink, #0B1F4D)';
+const BLUE = 'var(--art-blue, #005CFC)';
+const SKY = 'var(--art-sky, #E5EEFF)';
 const PAPER = 'var(--art-paper, #FFFFFF)';
+const SHADOW = 'var(--art-shadow, #DCE4F2)';
 
 type Props = { readonly className?: string | undefined };
 
@@ -25,237 +24,200 @@ function cx(...names: readonly (string | undefined)[]): string {
   return names.filter(Boolean).join(' ');
 }
 
-/** Short parallel strokes for the light shading, inside the box given. */
-function hatch(x: number, y: number, w: number, h: number, gap = 9): string {
-  let d = '';
-  for (let i = -h; i < w; i += gap) {
-    const x1 = x + Math.max(i, 0);
-    const y1 = y + h - Math.max(-i, 0);
-    const run = Math.min(w - Math.max(i, 0), h - Math.max(-i, 0));
-    d += `M${x1} ${y1}l${run * 0.92} ${-run * 0.92}`;
-  }
-  return d;
-}
-
-/** A badge on a lanyard: clip, a person, two lines. Drawn around its own origin. */
-function Badge({
-  x,
-  y,
-  tilt,
-}: {
-  readonly x: number;
-  readonly y: number;
-  readonly tilt: number;
-}): React.JSX.Element {
-  return (
-    <g transform={`translate(${x} ${y}) rotate(${tilt})`}>
-      <path d="M-14-74 0-36M14-74 0-36" stroke={BLUE} strokeWidth="7" />
-      <path
-        d="M-26-30c17-1.4 35-1.4 52 .2 2.6.3 4.2 2 4.4 4.8.8 20 .8 41-.2 61-.2 2.8-1.8 4.4-4.6 4.6-17 1.2-34.6 1.2-51.6 0-2.8-.2-4.4-1.8-4.6-4.6-.9-20-.9-40.6.2-60.8.2-2.8 1.8-4.6 4.4-5.2Z"
-        fill={PAPER}
-        stroke={INK}
-        strokeWidth="3.6"
-      />
-      <path
-        d="M-7-38c4.6-.4 9.4-.4 14 0 .4 3.4.4 6.6 0 9.6-4.6.4-9.4.4-14 0-.4-3-.4-6.2 0-9.6Z"
-        fill={PAPER}
-        stroke={INK}
-        strokeWidth="3.2"
-      />
-      <path d={hatch(-14, -6, 28, 16, 6)} stroke={SKY} strokeWidth="2.4" />
-      <path
-        d="M0-19.4c-4.6 0-7.6 3.4-7.6 7.4s3.2 7.2 7.6 7.2 7.6-3.2 7.6-7.2c0-3.8-2.8-7-6.8-7.4"
-        stroke={INK}
-        strokeWidth="3.2"
-      />
-      <path d="M-15 9.6c1.4-7.4 7-11.6 15-11.6s13.6 4.4 15 11.6" stroke={INK} strokeWidth="3.2" />
-      <path
-        d="M-15 20.4c10-.6 20-.6 30 0M-11 28.6c7.4-.4 14.6-.4 22 0"
-        stroke={INK}
-        strokeWidth="3"
-      />
-    </g>
-  );
-}
-
-/** A box with its top face showing and a strip of tape. */
-function Box({
-  x,
-  y,
-  w,
-  h,
-}: {
-  readonly x: number;
-  readonly y: number;
-  readonly w: number;
-  readonly h: number;
-}): React.JSX.Element {
-  const top = h * 0.28;
-  return (
-    <g>
-      <path
-        d={`M${x} ${y + top}c${w * 0.32} -1 ${w * 0.68} -1 ${w} .4l0 ${h - top}c${-w * 0.33} 1 ${-w * 0.67} 1 ${-w} 0Z`}
-        fill={PAPER}
-        stroke={INK}
-        strokeWidth="3.6"
-      />
-      <path
-        d={`M${x} ${y + top}l${w * 0.16} ${-top}c${w * 0.3} -.8 ${w * 0.62} -.8 ${w * 0.96} .2l${-w * 0.12} ${top + 0.4}`}
-        fill={PAPER}
-        stroke={INK}
-        strokeWidth="3.6"
-      />
-      <path d={hatch(x + 4, y + top + 6, w - 8, h - top - 10, 8)} stroke={SKY} strokeWidth="2.6" />
-      <path
-        d={`M${x + w * 0.42} ${y + top}l${w * 0.08} ${-top}M${x + w * 0.58} ${y + top}l${w * 0.08} ${-top}M${x + w * 0.42} ${y + top}v${h * 0.26}l${w * 0.08} -${h * 0.06}l${w * 0.08} ${h * 0.06}v-${h * 0.26}`}
-        stroke={BLUE}
-        strokeWidth="3.2"
-      />
-    </g>
-  );
-}
-
 export type SectionKey = 'team' | 'tasks' | 'inventory' | 'reports' | 'pos';
 
-const SECTIONS: Readonly<Record<SectionKey, () => React.JSX.Element>> = {
-  // Two employee badges side by side.
-  team: () => (
+const SECTIONS: Record<SectionKey, React.JSX.Element> = {
+  team: (
     <>
-      <path d={hatch(10, 70, 100, 22, 8)} stroke={SKY} strokeWidth="2.6" />
-      <g transform="scale(.66) translate(4 6)">
-        <Badge x={58} y={86} tilt={-6} />
-        <Badge x={110} y={84} tilt={5} />
-      </g>
-    </>
-  ),
-  // A ticked list on paper, and a target with an arrow in its centre.
-  tasks: () => (
-    <>
-      <path d={hatch(8, 70, 104, 22, 8)} stroke={SKY} strokeWidth="2.6" />
+      <ellipse cx="32" cy="59" rx="24" ry="3" fill={SHADOW} />
+
       <path
-        d="M20 12c17-1.4 34-1.6 51-.6 3 .2 4.8 2 5 5 1 18.6 1 37.6 0 56.2-.2 3-2 4.8-5 5-17 1-34 1-51 0-3-.2-4.8-2-5-5-1-18.6-1-37.6 0-56.2.2-3 2-5 5-5.4Z"
-        fill={PAPER}
-        stroke={INK}
-        strokeWidth="3.4"
-      />
-      {[26, 42, 58].map((y) => (
-        <g key={y}>
-          <path
-            d={`M24 ${y - 6}c3.4-.3 7-.3 10.4 0 .3 3.4.3 7 0 10.4-3.4.3-7 .3-10.4 0-.3-3.4-.3-7 0-10.4Z`}
-            stroke={INK}
-            strokeWidth="2.8"
-          />
-          <path
-            d={`M25.4 ${y - 1}c1.4 1.2 2.6 2.6 3.4 4 2.4-4 5.2-7.4 8.4-10.4`}
-            stroke={BLUE}
-            strokeWidth="3"
-          />
-          <path d={`M42 ${y}c7.4-.4 15-.4 22.4 0`} stroke={INK} strokeWidth="2.8" />
-        </g>
-      ))}
-      <path
-        d="M86 50c-11.6 0-20 8.6-20 19.6S74.6 89 86 89s20-8.6 20-19.6c0-10.6-8-19-18.4-19.4"
-        fill={PAPER}
-        stroke={INK}
-        strokeWidth="3.4"
-      />
-      <path
-        d="M86 59.4c-5.6 0-10 4.4-10 10s4.4 9.8 10 9.8 10-4.4 10-9.8"
-        stroke={INK}
-        strokeWidth="3"
-      />
-      <path d="M86 69.4 104.6 51" stroke={BLUE} strokeWidth="3.6" />
-      <path d="M99 47.6l7 .2.2 6.8" stroke={BLUE} strokeWidth="3.6" />
-      <path d="M96 30l3-9M103 36l8-5" stroke={BLUE} strokeWidth="3.4" />
-    </>
-  ),
-  // A shelf with boxes on two levels.
-  inventory: () => (
-    <>
-      <path d={hatch(6, 74, 108, 18, 8)} stroke={SKY} strokeWidth="2.6" />
-      <path d="M14 18c-.6 20-.6 41 .4 62M106 18c.6 20 .6 41-.4 62" stroke={INK} strokeWidth="3.6" />
-      <path d="M13.6 50.6c31-1 62-1 93 0M14 78c31-1 62-1 92 0" stroke={INK} strokeWidth="3.6" />
-      <g transform="translate(0 0)">
-        <Box x={40} y={20} w={40} h={30} />
-        <Box x={22} y={53} w={34} h={25} />
-        <Box x={64} y={53} w={34} h={25} />
-      </g>
-    </>
-  ),
-  // A page with a folded corner and a bar chart.
-  reports: () => (
-    <>
-      <path d={hatch(14, 70, 96, 22, 8)} stroke={SKY} strokeWidth="2.6" />
-      <path
-        d="M30 10c14-1 28-1.2 42-.4 6.6 6 12.6 12.2 18 18.6.6 16.4.6 33.4-.2 50.2-.2 3-2 4.8-5 5-18 1-36 1-54 0-3-.2-4.8-2-5-5-1-21.6-1-43 0-63.4.2-3 1.6-4.8 4.2-5Z"
-        fill={PAPER}
-        stroke={INK}
-        strokeWidth="3.4"
-      />
-      <path d="M71.6 10.4c-.6 6.4-.4 12.4.6 18 6 .8 12 .8 17.8 0" stroke={INK} strokeWidth="3.2" />
-      <path d="M36 24c8-.4 16-.4 24 0M36 33c10-.4 20-.4 30 0" stroke={INK} strokeWidth="2.8" />
-      <path
-        d="M38 71c-.4-5.4-.2-10.2.4-14.4h7.4c.6 4.4.6 9.2.2 14.4"
-        fill={SKY}
+        d="M13 3l7 15 7-15M33 3l7 15 7-15"
+        fill="none"
         stroke={BLUE}
         strokeWidth="3.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
+
+      <rect
+        x="8"
+        y="17"
+        width="24"
+        height="36"
+        rx="4"
+        fill={PAPER}
+        stroke={INK}
+        strokeWidth="2.4"
+      />
+
+      <rect x="32" y="17" width="24" height="36" rx="4" fill={SKY} stroke={INK} strokeWidth="2.4" />
+
+      <rect x="16.5" y="15" width="7" height="5" rx="1.5" fill={INK} />
+      <rect x="40.5" y="15" width="7" height="5" rx="1.5" fill={INK} />
+
+      <circle cx="20" cy="29" r="4.5" fill={PAPER} stroke={INK} strokeWidth="2.2" />
       <path
-        d="M52 71c-.4-8.6-.2-16.4.4-23.4h7.4c.6 7.2.6 15 .2 23.4"
-        fill={SKY}
-        stroke={BLUE}
-        strokeWidth="3.2"
+        d="M13 42c0-4 3.2-6.5 7-6.5s7 2.5 7 6.5"
+        fill="none"
+        stroke={INK}
+        strokeWidth="2.2"
+        strokeLinecap="round"
       />
+
+      <circle cx="44" cy="29" r="4.5" fill={PAPER} stroke={INK} strokeWidth="2.2" />
       <path
-        d="M66 71c-.4-11.6-.2-22.2.4-31.6h7.4c.6 9.6.6 20.2.2 31.6"
-        fill={SKY}
-        stroke={BLUE}
-        strokeWidth="3.2"
+        d="M37 42c0-4 3.2-6.5 7-6.5s7 2.5 7 6.5"
+        fill="none"
+        stroke={INK}
+        strokeWidth="2.2"
+        strokeLinecap="round"
       />
-      <path d="M33 72.6c15.6-.6 31.4-.6 47 0" stroke={INK} strokeWidth="3" />
+
+      <path d="M14 47.5h12M38 47.5h12" stroke={INK} strokeWidth="2.2" strokeLinecap="round" />
     </>
   ),
-  // A cash register: receipt, keypad, drawer.
-  pos: () => (
+  tasks: (
     <>
-      <path d={hatch(6, 74, 108, 18, 8)} stroke={SKY} strokeWidth="2.6" />
-      <path
-        d="M48 30.6c-.6-7-.4-14 .6-20.6 7.4-.8 15-.8 22.4 0 1 6.6 1.2 13.6.6 20.6"
-        fill={PAPER}
+      <ellipse cx="32" cy="59" rx="24" ry="3" fill={SHADOW} />
+
+      <rect x="6" y="9" width="34" height="46" rx="5" fill={PAPER} stroke={INK} strokeWidth="2.4" />
+
+      <rect
+        x="15"
+        y="5"
+        width="16"
+        height="8"
+        rx="2.5"
+        fill={BLUE}
         stroke={INK}
-        strokeWidth="3.2"
+        strokeWidth="2.4"
       />
-      <path d="M53 16c4-.3 8-.3 13 0M53 23c3-.3 6-.3 9 0" stroke={INK} strokeWidth="2.6" />
+
       <path
-        d="M30 32.4c20-1.4 40-1.4 60 0 2.6.2 4.2 1.6 4.6 4.2l3.4 20.4c.4 2.6-1 4-3.6 4.2-23 1-46 1-69 0-2.6-.2-4-1.6-3.6-4.2l3.6-20.4c.4-2.6 2-4 4.6-4.2Z"
-        fill={PAPER}
-        stroke={INK}
-        strokeWidth="3.4"
-      />
-      {[0, 1, 2, 3].map((c) =>
-        [0, 1].map((r) => (
-          <path
-            key={`${c}-${r}`}
-            d={`M${36 + c * 12 - r * 1.2} ${40 + r * 9}h8.4l-.4 5.4h-8.4Z`}
-            fill={BLUE}
-            stroke={BLUE}
-            strokeWidth="1.6"
-          />
-        )),
-      )}
-      <path
-        d="M17 64.6c28.6-1.2 57.4-1.2 86 0 2.6.2 4 1.6 4 4.2v10.6c0 2.6-1.4 4-4 4.2-28.6 1-57.4 1-86 0-2.6-.2-4-1.6-4-4.2V68.8c0-2.6 1.4-4 4-4.2Z"
-        fill={PAPER}
-        stroke={INK}
-        strokeWidth="3.4"
-      />
-      <path d={hatch(18, 69, 84, 11, 7)} stroke={SKY} strokeWidth="2.4" />
-      <path
-        d="M60 71.4c-2 0-3.4 1.4-3.4 3.2s1.4 3.2 3.4 3.2 3.4-1.4 3.4-3.2"
-        fill={PAPER}
-        stroke={INK}
+        d="M12 22l3 3 5-6M12 33l3 3 5-6M12 44l3 3 5-6"
+        fill="none"
+        stroke={BLUE}
         strokeWidth="2.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
+
+      <path d="M24 23h10M24 34h10M24 45h6" stroke={INK} strokeWidth="2.4" strokeLinecap="round" />
+
+      <circle cx="46" cy="44" r="12" fill={SKY} stroke={INK} strokeWidth="2.4" />
+      <circle cx="46" cy="44" r="6" fill={PAPER} stroke={INK} strokeWidth="2.2" />
+      <circle cx="46" cy="44" r="2" fill={BLUE} />
+
+      <path
+        d="M47 43l11-11M52 31h6v6"
+        fill="none"
+        stroke={BLUE}
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </>
+  ),
+  inventory: (
+    <>
+      <ellipse cx="32" cy="60" rx="26" ry="2.6" fill={SHADOW} />
+
+      <path
+        d="M6 6v52M58 6v52M6 33h52M6 57h52"
+        fill="none"
+        stroke={INK}
+        strokeWidth="2.6"
+        strokeLinecap="round"
+      />
+
+      <rect
+        x="11"
+        y="39"
+        width="20"
+        height="18"
+        rx="2"
+        fill={PAPER}
+        stroke={INK}
+        strokeWidth="2.4"
+      />
+      <rect x="33" y="39" width="20" height="18" rx="2" fill={SKY} stroke={INK} strokeWidth="2.4" />
+
+      <rect
+        x="21"
+        y="15"
+        width="22"
+        height="18"
+        rx="2"
+        fill={PAPER}
+        stroke={INK}
+        strokeWidth="2.4"
+      />
+
+      <path d="M19 39v7M43 39v7M30 15v7" stroke={BLUE} strokeWidth="4" strokeLinecap="round" />
+    </>
+  ),
+  reports: (
+    <>
+      <ellipse cx="32" cy="59" rx="22" ry="3" fill={SHADOW} />
+
+      <path
+        d="M12 5h28l12 12v38a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"
+        fill={PAPER}
+        stroke={INK}
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+
+      <path d="M40 5v12h12" fill={SKY} stroke={INK} strokeWidth="2.4" strokeLinejoin="round" />
+
+      <path d="M17 14h14M17 20h10" stroke={INK} strokeWidth="2.2" strokeLinecap="round" />
+
+      <rect x="17" y="38" width="6" height="12" rx="1.5" fill={BLUE} />
+      <rect x="27" y="30" width="6" height="20" rx="1.5" fill={BLUE} />
+      <rect x="37" y="24" width="6" height="26" rx="1.5" fill={BLUE} />
+
+      <path d="M15 50.5h30" stroke={INK} strokeWidth="2.4" strokeLinecap="round" />
+    </>
+  ),
+  pos: (
+    <>
+      <ellipse cx="32" cy="60" rx="26" ry="2.6" fill={SHADOW} />
+
+      <rect
+        x="19"
+        y="5"
+        width="26"
+        height="15"
+        rx="3"
+        fill={PAPER}
+        stroke={INK}
+        strokeWidth="2.4"
+      />
+      <path d="M24 11h16" stroke={INK} strokeWidth="2.2" strokeLinecap="round" />
+
+      <path d="M29 20v7M35 20v7" stroke={INK} strokeWidth="2.4" />
+
+      <path
+        d="M10 27h44l3 22H7z"
+        fill={PAPER}
+        stroke={INK}
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+
+      <rect x="15" y="32" width="8" height="5" rx="1.2" fill={BLUE} />
+      <rect x="25" y="32" width="8" height="5" rx="1.2" fill={BLUE} />
+      <rect x="35" y="32" width="8" height="5" rx="1.2" fill={BLUE} />
+      <rect x="45" y="32" width="5" height="5" rx="1.2" fill={BLUE} />
+
+      <rect x="15" y="40" width="8" height="5" rx="1.2" fill={BLUE} />
+      <rect x="25" y="40" width="8" height="5" rx="1.2" fill={BLUE} />
+      <rect x="35" y="40" width="8" height="5" rx="1.2" fill={BLUE} />
+      <rect x="45" y="40" width="5" height="5" rx="1.2" fill={BLUE} />
+
+      <rect x="5" y="49" width="54" height="9" rx="3" fill={SKY} stroke={INK} strokeWidth="2.4" />
+      <circle cx="32" cy="53.5" r="1.8" fill={INK} />
     </>
   ),
 };
@@ -264,18 +226,148 @@ export function SectionArt({
   section,
   className,
 }: Props & { readonly section: SectionKey }): React.JSX.Element {
-  const Draw = SECTIONS[section];
   return (
     <svg
       className={cx('section-art', className)}
-      viewBox="0 0 120 96"
+      viewBox="0 0 64 64"
       fill="none"
-      strokeLinecap="round"
-      strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
     >
-      <Draw />
+      {SECTIONS[section]}
+    </svg>
+  );
+}
+
+const PRODUCTS = {
+  business: (
+    <>
+      <ellipse cx="60" cy="112" rx="44" ry="5" fill={SHADOW} />
+      <rect x="38" y="38" width="44" height="44" rx="12" fill={BLUE} />
+      <path d="M50 60h20M60 50v20" stroke={PAPER} strokeWidth="5" strokeLinecap="round" />
+      <path
+        d="M38 50 24 36M82 50 96 36M38 70 24 84M82 70 96 84"
+        stroke={BLUE}
+        strokeWidth="3"
+        strokeDasharray="1 7"
+        strokeLinecap="round"
+      />
+      <rect
+        x="6"
+        y="18"
+        width="26"
+        height="26"
+        rx="8"
+        fill={PAPER}
+        stroke={INK}
+        strokeWidth="2.6"
+      />
+      <circle cx="19" cy="28" r="4" fill={SKY} stroke={INK} strokeWidth="2.2" />
+      <path
+        d="M12.5 39c0-3.6 2.9-5.6 6.5-5.6s6.5 2 6.5 5.6"
+        stroke={INK}
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+      <rect
+        x="88"
+        y="18"
+        width="26"
+        height="26"
+        rx="8"
+        fill={PAPER}
+        stroke={INK}
+        strokeWidth="2.6"
+      />
+      <path
+        d="M94 26l2.5 2.5 4-4.5M94 35l2.5 2.5 4-4.5"
+        stroke={BLUE}
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M104 27h5M104 36h5" stroke={INK} strokeWidth="2.2" strokeLinecap="round" />
+      <rect
+        x="6"
+        y="76"
+        width="26"
+        height="26"
+        rx="8"
+        fill={PAPER}
+        stroke={INK}
+        strokeWidth="2.6"
+      />
+      <rect x="12" y="84" width="14" height="12" rx="2" fill={SKY} stroke={INK} strokeWidth="2.2" />
+      <path d="M19 84v5" stroke={BLUE} strokeWidth="3" strokeLinecap="round" />
+      <rect
+        x="88"
+        y="76"
+        width="26"
+        height="26"
+        rx="8"
+        fill={PAPER}
+        stroke={INK}
+        strokeWidth="2.6"
+      />
+      <path
+        d="M95 96V90M101 96V84M107 96V87"
+        stroke={BLUE}
+        strokeWidth="3.4"
+        strokeLinecap="round"
+      />
+    </>
+  ),
+  personal: (
+    <>
+      <ellipse cx="60" cy="112" rx="40" ry="5" fill={SHADOW} />
+      <circle cx="54" cy="36" r="18" fill={SKY} stroke={INK} strokeWidth="3" />
+      <path
+        d="M22 100c0-20 14-32 32-32s32 12 32 32"
+        fill={PAPER}
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      <rect
+        x="72"
+        y="72"
+        width="38"
+        height="34"
+        rx="10"
+        fill={PAPER}
+        stroke={INK}
+        strokeWidth="3"
+      />
+      <path
+        d="M82 89l6 6 12-13"
+        stroke={BLUE}
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M90 14l-4 10M102 22l-9 6M106 36l-10 2"
+        stroke={BLUE}
+        strokeWidth="3.4"
+        strokeLinecap="round"
+      />
+    </>
+  ),
+} as const;
+
+export function ProductArt({
+  product,
+  className,
+}: Props & { readonly product: 'business' | 'personal' }): React.JSX.Element {
+  return (
+    <svg
+      className={cx('product-art', className)}
+      viewBox="0 0 120 120"
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {PRODUCTS[product]}
     </svg>
   );
 }

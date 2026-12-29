@@ -10,6 +10,7 @@ import { ThemePicker } from '../theme-picker';
 import { PUBLIC_PAGES, publicPath } from '../../lib/public-content';
 
 import { PublicForm } from './public-form';
+import { ProductArt } from './business-art';
 
 /**
  * Sign-in, redrawn in the 1to1OS design: the form on a white card, the two
@@ -72,13 +73,13 @@ export function LoginScreen({
           </p>
           <div className="os-auth__doors">
             <figure>
-              <img src="/brand/personal.webp" alt="" width={344} height={299} />
+              <ProductArt product="personal" />
               <figcaption dir="ltr">
                 1to1OS <em>Personal</em>
               </figcaption>
             </figure>
             <figure>
-              <img src="/brand/business.webp" alt="" width={359} height={323} />
+              <ProductArt product="business" />
               <figcaption dir="ltr">
                 1to1OS <em>Business</em>
               </figcaption>

@@ -9,6 +9,7 @@ import { ThemePicker } from '../theme-picker';
 import { publicPath } from '../../lib/public-content';
 
 import { LegalFooter } from './legal-footer';
+import { ProductArt } from './business-art';
 
 /**
  * The product choice, the second screen of 1to1OS: after the visitor picks a
@@ -49,7 +50,7 @@ function Brush(): React.JSX.Element {
       preserveAspectRatio="none"
       aria-hidden="true"
     >
-      <path d="M3 6.6C30 3.2 66 2.8 97 4.8" />
+      <path d="M3 5H97" />
     </svg>
   );
 }
@@ -66,15 +67,7 @@ function Door({
   return (
     <a className={`home-door home-door--${product.toLowerCase()}`} href={href} aria-label={label}>
       <span className="home-door__art">
-        {/* The approved hand-drawn illustration of each product. */}
-        <img
-          src={`/brand/${product.toLowerCase()}.webp`}
-          alt=""
-          width={product === 'Business' ? 359 : 344}
-          height={product === 'Business' ? 323 : 299}
-          decoding="async"
-          fetchPriority="high"
-        />
+        <ProductArt product={product === 'Business' ? 'business' : 'personal'} />
       </span>
       <span className="home-door__name" dir="ltr" lang="en">
         <span className="home-door__brand">1to1OS</span>{' '}
@@ -128,7 +121,7 @@ export function HomePage({ locale }: { readonly locale: Locale }): React.JSX.Ele
             preserveAspectRatio="none"
             aria-hidden="true"
           >
-            <path d="M3 6.6C30 3.2 66 2.8 97 4.8" />
+            <path d="M3 5H97" />
           </svg>
           <div className="home-doors" role="group" aria-label={t('entry.choose')}>
             {/* Personal on the left and Business on the right, in every language. */}

@@ -22,30 +22,9 @@
   --rest-soft: var(--text-secondary);
 }
 
-/* The eight accents, read from the approved diagrams. */
-.rest-accent--menu {
-  --rest-accent: #6a4fd8;
-}
-.rest-accent--operations {
-  --rest-accent: #7b3fd0;
-}
-.rest-accent--crm {
-  --rest-accent: #d6406f;
-}
-.rest-accent--inventory {
-  --rest-accent: #2f6fe0;
-}
-.rest-accent--team {
-  --rest-accent: #1f9e74;
-}
-.rest-accent--finance {
-  --rest-accent: #e0871a;
-}
-.rest-accent--system {
-  --rest-accent: #5b5fd6;
-}
-.rest-accent--reports {
-  --rest-accent: #138fb2;
+/* The eight sections share the brand blue: one colour, so the page reads as one product. */
+[class*='rest-accent--'] {
+  --rest-accent: var(--home-blue);
 }
 :root[data-theme='dark'] .rest [class*='rest-accent--'] {
   --rest-accent-text: color-mix(in srgb, var(--rest-accent) 70%, white);
@@ -253,11 +232,7 @@
 .rest-mock__bars span {
   flex: 1;
   border-radius: 6px 6px 2px 2px;
-  background: linear-gradient(
-    180deg,
-    var(--home-blue),
-    color-mix(in srgb, var(--home-blue) 45%, transparent)
-  );
+  background: var(--home-blue);
 }
 
 /* ---- The eight sections ---- */
@@ -282,8 +257,9 @@
   align-items: center;
   gap: 12px;
   padding: 18px;
-  background: var(--rest-accent);
-  color: #ffffff;
+  border-block-end: 1px solid var(--rest-line);
+  background: var(--rest-tint);
+  color: var(--home-ink);
 }
 .rest-card__head h3 {
   margin: 0;
@@ -292,8 +268,8 @@
 }
 .rest-card__head p {
   margin: 2px 0 0;
+  color: var(--rest-soft);
   font-size: 13px;
-  opacity: 0.85;
 }
 .rest-card__icon {
   display: grid;
@@ -302,7 +278,8 @@
   inline-size: 42px;
   block-size: 42px;
   border-radius: 12px;
-  background: rgb(255 255 255 / 0.18);
+  background: var(--rest-accent);
+  color: #ffffff;
 }
 .rest-card__icon svg {
   inline-size: 24px;
@@ -313,8 +290,8 @@
   min-inline-size: 0;
 }
 .rest-soon--head {
-  background: rgb(255 255 255 / 0.22);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--home-blue) 12%, transparent);
+  color: var(--home-blue);
 }
 .rest-card__items {
   display: grid;
@@ -461,7 +438,7 @@
   margin: clamp(40px, 6vw, 88px) auto;
   padding: clamp(36px, 5vw, 64px) clamp(20px, 4vw, 56px);
   border-radius: 26px;
-  background: linear-gradient(135deg, var(--home-ink), #102a7a);
+  background: var(--home-ink);
   text-align: center;
 }
 .rest-closing h2 {
@@ -478,7 +455,7 @@
   box-shadow: none;
 }
 :root[data-theme='dark'] .rest-closing {
-  background: linear-gradient(135deg, #102a7a, #0b1640);
+  background: #0b1640;
 }
 
 /* ---- Narrower screens ---- */

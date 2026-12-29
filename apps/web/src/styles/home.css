@@ -277,17 +277,20 @@
   display: block;
   inline-size: min(100%, 340px);
 }
-.home-door__art img {
+.home-door__art img,
+.home-door__art .product-art {
   display: block;
   inline-size: 100%;
   block-size: auto;
   transition: transform 0.35s ease;
 }
-:root[data-theme='dark'] .home-door__art img {
+:root[data-theme='dark'] .home-door__art img,
+:root[data-theme='dark'] .home-door__art .product-art {
   border-radius: 20px;
   background: #fcfcfc;
 }
-.home-door:hover .home-door__art img {
+.home-door:hover .home-door__art img,
+.home-door:hover .home-door__art .product-art {
   transform: scale(1.03);
 }
 .home-door__name {
@@ -899,7 +902,8 @@
   justify-content: center;
   aspect-ratio: 359 / 323;
 }
-.home .home-door__art img {
+.home .home-door__art img,
+.home .home-door__art .product-art {
   inline-size: auto;
   max-inline-size: 100%;
   block-size: 100%;

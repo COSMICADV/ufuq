@@ -15,6 +15,7 @@ import { ApiError, apiUrl, fetchOne } from '../../lib/api-client';
 import { languageNames } from '../../lib/language-names';
 import { personalBase } from '../../lib/personal';
 import { publicPath } from '../../lib/public-content';
+import { ProductArt } from '../public/business-art';
 
 /** The reasons the API's Google callback can send back (`?oauth=`). */
 const OAUTH_REASONS: ReadonlySet<string> = new Set([
@@ -277,7 +278,7 @@ export function PersonalStart({ locale }: { readonly locale: Locale }): React.JS
 
         <aside className="os-auth__art" aria-hidden="true">
           <div className="pstart__art">
-            <img src="/brand/personal.webp" alt="" width={344} height={299} />
+            <ProductArt product="personal" />
             <p dir="ltr">
               1to1OS <em>Personal</em>
             </p>
