@@ -21,10 +21,20 @@ export function PublicForm({
   locale,
   kind,
   employee = false,
+  answers,
 }: {
   readonly locale: Locale;
   readonly kind: 'contact' | 'register' | 'login' | 'forgot';
   readonly employee?: boolean;
+  /**
+   * Sign-up only: what the steps before the form already asked (the activity
+   * and the staff size), sent as they are instead of being asked again.
+   */
+  readonly answers?: {
+    readonly activity: string;
+    readonly subtype: string | null;
+    readonly employees: string;
+  };
 }): React.JSX.Element {
   const c = publicCopy[locale];
   const router = useRouter();
@@ -213,7 +223,15 @@ export function PublicForm({
         </p>
       ) : null}
       <fieldset disabled={busy}>
-        {kind === 'register' ? (
+        {kind === 'register' && answers ? (
+          <>
+            <input type="hidden" name="business_activity" value={answers.activity} />
+            {answers.subtype ? (
+              <input type="hidden" name="business_subtype" value={answers.subtype} />
+            ) : null}
+            <input type="hidden" name="employee_count_range" value={answers.employees} />
+          </>
+        ) : kind === 'register' ? (
           <ActivityField locale={locale} choice={choice} picked={picked} onPick={setPicked} />
         ) : null}
         {kind === 'contact' ? input('name', c.name) : null}
@@ -223,7 +241,7 @@ export function PublicForm({
           : null}
         {input('email', c.email, 'email', 255)}
         {kind === 'contact' || kind === 'register' ? input('phone', c.phone, 'tel', 40, 5) : null}
-        {kind === 'register' ? (
+        {kind === 'register' && !answers ? (
           <label>
             {c.employees}
             <select

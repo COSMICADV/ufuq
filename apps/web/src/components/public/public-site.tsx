@@ -9,6 +9,8 @@ import { LanguageSwitch } from '../language-switch';
 import { languageNames } from '../../lib/language-names';
 import { ThemePicker } from '../theme-picker';
 import { PublicForm } from './public-form';
+import { SignupSteps } from './signup-steps';
+import { Suspense } from 'react';
 import { ContactDetails } from './contact-details';
 import { LegalFooter } from './legal-footer';
 
@@ -81,39 +83,47 @@ export function PublicSite({
           <ThemePicker locale={locale} />
         </div>
       </header>
-      <main id="content">
-        <section className="public-intro">
-          <div className="public-wrap">
-            <p className="public-eyebrow">{page === 'for-individuals' ? c.coming : c.brand}</p>
-            <h1>{reset ? c.forgot : forEmployee ? c.employeeTitle : c.titles[index]}</h1>
-            <p>{reset ? c.resetInfo : forEmployee ? c.employeeBody : c.descriptions[index]}</p>
+      {page === 'register' ? (
+        <main id="content">
+          <Suspense fallback={null}>
+            <SignupSteps locale={locale} />
+          </Suspense>
+        </main>
+      ) : (
+        <main id="content">
+          <section className="public-intro">
+            <div className="public-wrap">
+              <p className="public-eyebrow">{page === 'for-individuals' ? c.coming : c.brand}</p>
+              <h1>{reset ? c.forgot : forEmployee ? c.employeeTitle : c.titles[index]}</h1>
+              <p>{reset ? c.resetInfo : forEmployee ? c.employeeBody : c.descriptions[index]}</p>
+            </div>
+          </section>
+          <div className="public-wrap public-sections">
+            {page === 'for-individuals' ? (
+              <section>
+                <h2>{c.companies}</h2>
+                <Link
+                  className="button button--primary button--lg"
+                  href={publicPath(locale, 'login')}
+                >
+                  1to1OS Business
+                </Link>
+              </section>
+            ) : null}
+            {page === 'contact' ? <ContactDetails locale={locale} /> : null}
+            {page === 'contact' || page === 'login' ? (
+              <section className="public-form-panel">
+                <PublicForm
+                  key={`${locale}-${page}-${String(reset)}-${String(forEmployee)}`}
+                  locale={locale}
+                  kind={page === 'login' && reset ? 'forgot' : page}
+                  employee={forEmployee}
+                />
+              </section>
+            ) : null}
           </div>
-        </section>
-        <div className="public-wrap public-sections">
-          {page === 'for-individuals' ? (
-            <section>
-              <h2>{c.companies}</h2>
-              <Link
-                className="button button--primary button--lg"
-                href={publicPath(locale, 'login')}
-              >
-                1to1OS Business
-              </Link>
-            </section>
-          ) : null}
-          {page === 'contact' ? <ContactDetails locale={locale} /> : null}
-          {page === 'contact' || page === 'register' || page === 'login' ? (
-            <section className="public-form-panel">
-              <PublicForm
-                key={`${locale}-${page}-${String(reset)}-${String(forEmployee)}`}
-                locale={locale}
-                kind={page === 'login' && reset ? 'forgot' : page}
-                employee={forEmployee}
-              />
-            </section>
-          ) : null}
-        </div>
-      </main>
+        </main>
+      )}
       <LegalFooter locale={locale} />
     </div>
   );

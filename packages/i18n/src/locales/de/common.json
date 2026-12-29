@@ -6112,5 +6112,19 @@
       "problem_too_far": "Dieser Kurs liegt zu weit voraus.",
       "problem_wrong_day": "Dieser Kurs findet an dem Tag nicht statt."
     }
+  },
+  "signup": {
+    "step": "Schritt {step} von {total}",
+    "back": "Zurück",
+    "activity_question": "Was ist Ihr Geschäft?",
+    "activity_hint": "Tippen Sie auf Ihr Geschäft, dann geht es weiter.",
+    "staff_question": "Wie viele Mitarbeitende haben Sie?",
+    "staff_unit": "Mitarbeitende",
+    "staff_more": "Mehr als {count}",
+    "details_question": "Ihre Angaben",
+    "change": "Ändern",
+    "have_account": "Schon ein Konto?",
+    "login": "Anmelden",
+    "staff_tag": "{range} Mitarbeitende"
   }
 }

@@ -6112,5 +6112,19 @@
       "problem_too_far": "Il corso è troppo avanti per prenotare.",
       "problem_wrong_day": "Il corso non è in quel giorno."
     }
+  },
+  "signup": {
+    "step": "Passo {step} di {total}",
+    "back": "Indietro",
+    "activity_question": "Qual è la tua attività?",
+    "activity_hint": "Tocca la tua attività e passiamo al passo successivo.",
+    "staff_question": "Quanti dipendenti hai?",
+    "staff_unit": "dipendenti",
+    "staff_more": "Più di {count}",
+    "details_question": "I tuoi dati",
+    "change": "Modifica",
+    "have_account": "Hai già un account?",
+    "login": "Accedi",
+    "staff_tag": "{range} dipendenti"
   }
 }
