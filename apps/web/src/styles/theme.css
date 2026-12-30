@@ -1,3 +1,11 @@
+/* Blue for text and links: deep enough on light grounds, light enough on dark. */
+:root {
+  --readable-blue: #006fc0;
+}
+:root[data-theme='dark'] {
+  --readable-blue: #4aa3ff;
+}
+
 /*
  * 1to1OS — the home page's look carried across the rest of the site.
  *

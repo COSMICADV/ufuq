@@ -81,6 +81,10 @@
   color: var(--text-tertiary);
   font-size: var(--font-body-sm);
 }
+/* On the light checker behind a logo, in every theme. */
+.brand-logo__tile--checker .brand-muted {
+  color: #4a5878;
+}
 .brand-error {
   margin: 0;
   color: var(--danger-text);
@@ -114,7 +118,7 @@
 .brand-check input {
   inline-size: 18px;
   block-size: 18px;
-  accent-color: #1e7aff;
+  accent-color: #006fc0;
 }
 
 .brand-actions {
@@ -198,9 +202,11 @@
   gap: 12px;
   padding: 12px;
   border: 1px solid var(--border-subtle);
-  border-block-start: 4px solid #1e7aff;
+  border-block-start: 4px solid #006fc0;
   border-radius: var(--radius-md);
-  background: var(--bg-surface);
+  /* A printed document's header: paper and ink in every theme. */
+  background: #ffffff;
+  color: #0b1e4b;
 }
 .brand-preview__header img {
   max-block-size: 44px;
@@ -217,13 +223,12 @@
   overflow-wrap: anywhere;
 }
 .brand-preview__header span {
-  color: var(--text-secondary);
+  color: #4a5878;
   font-size: var(--font-caption);
 }
 .brand-preview__chip {
   padding: 6px 12px;
   border-radius: var(--radius-full);
-  color: #fff !important;
   font-size: var(--font-caption);
   font-weight: 500;
   white-space: nowrap;
@@ -355,8 +360,8 @@
   padding: 6px 6px 6px 14px;
 }
 .brand-steps li[aria-current='step'] {
-  border-color: #1e7aff;
-  color: #0b1e4b;
+  border-color: var(--readable-blue);
+  color: var(--text-primary);
 }
 .brand-steps__num {
   display: grid;
@@ -369,7 +374,7 @@
 }
 .brand-steps li[aria-current='step'] .brand-steps__num,
 .brand-steps li[data-done='true'] .brand-steps__num {
-  background: #1e7aff;
+  background: #006fc0;
   color: #fff;
 }
 .brand-setup {

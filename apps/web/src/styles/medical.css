@@ -21,7 +21,7 @@
   cursor: pointer;
 }
 .medical-chip[aria-pressed='true'] {
-  border-color: #1e7aff;
+  border-color: #006fc0;
   background: rgba(30, 122, 255, 0.08);
   color: #0b1e4b;
 }
@@ -173,7 +173,7 @@
 .medical-checklist input {
   inline-size: 18px;
   block-size: 18px;
-  accent-color: #1e7aff;
+  accent-color: #006fc0;
 }
 
 .medical-timeline {
@@ -209,7 +209,7 @@
 }
 .medical-clinical {
   padding: 10px 12px;
-  border-inline-start: 3px solid #1e7aff;
+  border-inline-start: 3px solid #006fc0;
   border-radius: var(--radius-sm);
   background: var(--bg-surface-raised);
 }
@@ -523,7 +523,7 @@
   background: var(--bg-page);
 }
 .queue-card[data-status='in_progress'] {
-  border-color: #1e7aff;
+  border-color: #006fc0;
   background: rgba(30, 122, 255, 0.06);
 }
 .queue-card[data-status='completed'],
@@ -543,7 +543,7 @@
   font-weight: 600;
 }
 .queue-card[data-status='in_progress'] .queue-card__number {
-  background: #1e7aff;
+  background: #006fc0;
 }
 .queue-card__number--time {
   background: var(--bg-surface-raised);
@@ -604,7 +604,7 @@
 }
 .queue-results button:hover,
 .queue-results button:focus-visible {
-  border-color: #1e7aff;
+  border-color: #006fc0;
   outline: none;
 }
 .queue-results span {
