@@ -282,7 +282,7 @@
   --brand-amber: #167d56;
   --semantic-success: #115f41;
   --semantic-error: #c62828;
-  --semantic-info: #0069cc;
+  --semantic-info: #167d56;
   --semantic-warning: #b45309;
   --green-deep-900: #ffffff;
   --green-deep-800: #ffffff;
@@ -326,9 +326,9 @@
   --danger-text: #c62828;
   --danger-bg: #fff0f0;
   --danger-border: #f8c9c9;
-  --info-text: #0069cc;
-  --info-bg: #e8f2ff;
-  --info-border: #bbdaff;
+  --info-text: #167d56;
+  --info-bg: #e6f7ef;
+  --info-border: #bfe8d3;
   --wfh-text: #6d4ae6;
   --wfh-bg: #f2eeff;
   --wfh-border: #d9ceff;

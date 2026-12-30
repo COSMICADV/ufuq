@@ -24,6 +24,19 @@
   --art-blue: #4aa3ff;
   background: var(--bg-page);
 }
+/* Violet and green: the public pages take the theme's own colours. */
+:root[data-theme='violet'] .biz,
+:root[data-theme='green'] .biz {
+  --home-ink: var(--text-primary);
+  --home-blue: var(--os-accent);
+  --home-sky: var(--os-soft);
+  --art-ink: var(--text-primary);
+  --art-blue: var(--os-accent);
+  --art-sky: var(--os-soft);
+  --glyph-ink: var(--text-primary);
+  --glyph-accent: var(--os-accent);
+}
+
 .biz-logo {
   font-size: clamp(24px, 2.2vw, 38px);
 }
@@ -388,7 +401,7 @@
   outline-offset: 2px;
 }
 .biz-activity.is-selected {
-  border-color: #006fc0;
+  border-color: var(--fill-blue);
 }
 .biz-activity img {
   inline-size: clamp(76px, 7vw, 108px);
@@ -414,7 +427,7 @@
   inline-size: 26px;
   block-size: 26px;
   border-radius: 50%;
-  background: #006fc0;
+  background: var(--fill-blue);
 }
 .biz-activity__check svg {
   inline-size: 16px;
@@ -517,7 +530,7 @@
   cursor: pointer;
 }
 .biz-subtype.is-selected {
-  border-color: #006fc0;
+  border-color: var(--fill-blue);
   background: #f4f9ff;
 }
 .biz-subtype strong {

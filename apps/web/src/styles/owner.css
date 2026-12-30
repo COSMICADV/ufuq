@@ -195,7 +195,7 @@
   cursor: pointer;
 }
 .owner-tabs button.is-active {
-  background: #006fc0;
+  background: var(--fill-blue);
   color: #fff;
 }
 .owner-billing {

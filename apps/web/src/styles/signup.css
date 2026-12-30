@@ -4,7 +4,7 @@
  */
 .signup {
   --su-ink: #0b214a;
-  --su-blue: #006fc0;
+  --su-blue: var(--fill-blue);
   --su-muted: #4f5b78;
   --su-line: #dce4f2;
   --su-card: #ffffff;
@@ -313,4 +313,10 @@
 }
 [dir='ltr'] .signup__back svg {
   transform: scaleX(-1);
+}
+
+:root[data-theme='violet'] .signup,
+:root[data-theme='green'] .signup {
+  --su-ink: var(--text-primary);
+  --su-ground: var(--os-soft);
 }
