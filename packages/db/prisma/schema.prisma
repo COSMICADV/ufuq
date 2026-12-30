@@ -353,6 +353,9 @@ enum AuditAction {
   RESTAURANT_ORDER_WAITER_CHANGED      @map("restaurant_order.waiter_changed")
   RESTAURANT_ORDER_TABLE_CHANGED       @map("restaurant_order.table_changed")
   RESTAURANT_ORDER_MERGED              @map("restaurant_order.merged")
+  DELIVERY_SETUP_CHANGED               @map("delivery_setup.changed")
+  MENU_OFFER_CHANGED                   @map("menu_offer.changed")
+  RESTAURANT_RESERVATION_CHANGED       @map("restaurant_reservation.changed")
   MENU_ITEM_RECIPE_CHANGED             @map("menu_item.recipe_changed")
   RESTAURANT_SHIFT_OPENED              @map("restaurant_shift.opened")
   RESTAURANT_SHIFT_CLOSED              @map("restaurant_shift.closed")
@@ -669,6 +672,10 @@ model Company {
   prepBatches              PrepBatch[]
   stockCounts              StockCount[]
   stockCountLines          StockCountLine[]
+  deliveryZones            DeliveryZone[]
+  deliveryApps             DeliveryApp[]
+  menuOffers               MenuOffer[]
+  restaurantReservations   RestaurantReservation[]
 
   @@index([status])
   @@map("companies")
@@ -2961,8 +2968,8 @@ model RestaurantBranch {
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company           Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  warehouse         Warehouse?             @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  company           Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  warehouse         Warehouse?              @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
   storePrices       StorePrice[]
   promotionBranches StorePromotionBranch[]
   etaPos            EtaPos?
@@ -2979,6 +2986,8 @@ model RestaurantBranch {
   covers            StaffBranchCover[]
   prepBatches       PrepBatch[]
   stockCounts       StockCount[]
+  zones             DeliveryZone[]
+  reservations      RestaurantReservation[]
 
   @@unique([companyId, name])
   @@index([warehouseId])
@@ -3053,14 +3062,15 @@ model MenuItem {
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company     Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  category    MenuCategory          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  sizes       MenuItemSize[]
-  options     MenuItemOption[]
-  orderLines  RestaurantOrderItem[]
-  recipeLines MenuRecipeLine[]
-  groups      MenuItemOptionGroup[]
-  loyalty     LoyaltyProgramItem[]
+  company      Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  category     MenuCategory          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  sizes        MenuItemSize[]
+  options      MenuItemOption[]
+  orderLines   RestaurantOrderItem[]
+  recipeLines  MenuRecipeLine[]
+  groups       MenuItemOptionGroup[]
+  loyalty      LoyaltyProgramItem[]
+  comboChoices MenuOptionChoice[]    @relation("combo_choice")
 
   @@index([companyId, categoryId])
   @@map("menu_items")
@@ -3074,9 +3084,10 @@ model MenuItemSize {
   price     Decimal @db.Decimal(15, 2)
   sortOrder Int     @default(0) @map("sort_order")
 
-  company     Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  item        MenuItem         @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  recipeLines MenuRecipeLine[]
+  company      Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  item         MenuItem           @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  recipeLines  MenuRecipeLine[]
+  comboChoices MenuOptionChoice[]
 
   @@index([itemId])
   @@map("menu_item_sizes")
@@ -3131,10 +3142,11 @@ model RestaurantTable {
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company       Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  branch        RestaurantBranch  @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  defaultWaiter Employee?         @relation("table_default_waiter", fields: [defaultWaiterId], references: [id], onDelete: SetNull)
+  company       Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch        RestaurantBranch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  defaultWaiter Employee?               @relation("table_default_waiter", fields: [defaultWaiterId], references: [id], onDelete: SetNull)
   orders        RestaurantOrder[]
+  reservations  RestaurantReservation[]
 
   @@unique([branchId, label])
   @@index([companyId])
@@ -3194,6 +3206,12 @@ model RestaurantOrder {
   mergedIntoId       String?               @map("merged_into_id") @db.Uuid
   createdAt          DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// The delivery area its fee came from.
+  zoneId             String?               @map("zone_id") @db.Uuid
+  /// Typed in from a delivery app: which, its own number, and what it keeps.
+  appId              String?               @map("app_id") @db.Uuid
+  appReference       String?               @map("app_reference") @db.VarChar(60)
+  appCommission      Decimal?              @map("app_commission") @db.Decimal(15, 2)
 
   company           Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
   branch            RestaurantBranch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
@@ -3210,6 +3228,8 @@ model RestaurantOrder {
   mergedInto        RestaurantOrder?         @relation("restaurant_order_merge", fields: [mergedIntoId], references: [id], onDelete: Restrict)
   mergedFrom        RestaurantOrder[]        @relation("restaurant_order_merge")
   etaReceipts       EtaReceipt[]
+  zone              DeliveryZone?            @relation(fields: [zoneId], references: [id], onDelete: Restrict)
+  app               DeliveryApp?             @relation(fields: [appId], references: [id], onDelete: Restrict)
 
   @@unique([branchId, number])
   @@unique([companyId, clientKey])
@@ -3220,6 +3240,8 @@ model RestaurantOrder {
   @@index([customerId])
   @@index([riderId, status])
   @@index([mergedIntoId])
+  @@index([appId])
+  @@index([zoneId])
   @@map("restaurant_orders")
 }
 
@@ -3242,16 +3264,24 @@ model RestaurantOrderItem {
   stationId  String?   @map("station_id") @db.Uuid
   madeAt     DateTime? @map("made_at") @db.Timestamptz(3)
   madeBy     String?   @map("made_by") @db.Uuid
+  /// A timed offer it was sold under, and one unit's price without it.
+  offerName  String?   @map("offer_name") @db.VarChar(80)
+  fullPrice  Decimal?  @map("full_price") @db.Decimal(15, 2)
+  /// A part of a combo: only something to make, on the line sold.
+  comboOf    String?   @map("combo_of") @db.Uuid
 
-  company   Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  order     RestaurantOrder         @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  menuItem  MenuItem?               @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
-  paidParts RestaurantPaymentItem[]
-  station   PrepStation?            @relation(fields: [stationId], references: [id], onDelete: SetNull)
+  company    Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  order      RestaurantOrder         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem   MenuItem?               @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
+  paidParts  RestaurantPaymentItem[]
+  station    PrepStation?            @relation(fields: [stationId], references: [id], onDelete: SetNull)
+  combo      RestaurantOrderItem?    @relation("order_item_combo", fields: [comboOf], references: [id], onDelete: Cascade)
+  comboParts RestaurantOrderItem[]   @relation("order_item_combo")
 
   @@index([orderId])
   @@index([menuItemId])
   @@index([stationId])
+  @@index([comboOf])
   @@map("restaurant_order_items")
 }
 
@@ -3315,6 +3345,7 @@ model RestaurantPaymentMethod {
   /// Supermarket: the one "On account" method — the customer pays later.
   onAccount       Boolean                  @default(false) @map("on_account")
   customerEntries StoreCustomerEntry[]
+  deliveryApps    DeliveryApp[]
 
   @@map("restaurant_payment_methods")
 }
@@ -4150,12 +4181,18 @@ model MenuOptionChoice {
   archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// A dish of the menu (and its size): a combo's part.
+  menuItemId String?   @map("menu_item_id") @db.Uuid
+  sizeId     String?   @map("size_id") @db.Uuid
 
   company     Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
   group       MenuOptionGroup        @relation(fields: [groupId], references: [id], onDelete: Cascade)
   recipeLines MenuChoiceRecipeLine[]
+  menuItem    MenuItem?              @relation("combo_choice", fields: [menuItemId], references: [id], onDelete: SetNull)
+  size        MenuItemSize?          @relation(fields: [sizeId], references: [id], onDelete: SetNull)
 
   @@index([groupId])
+  @@index([menuItemId])
   @@map("menu_option_choices")
 }
 
@@ -4723,4 +4760,91 @@ model StockCostChange {
   @@index([companyId, createdAt], map: "stock_cost_changes_company_created_idx")
   @@index([productId, warehouseId, createdAt], map: "stock_cost_changes_product_idx")
   @@map("stock_cost_changes")
+}
+
+/// Restaurants: a delivery area of a branch, with its fee and smallest order.
+model DeliveryZone {
+  id         String    @id @db.Uuid
+  companyId  String    @map("company_id") @db.Uuid
+  branchId   String    @map("branch_id") @db.Uuid
+  name       String    @db.VarChar(80)
+  fee        Decimal   @db.Decimal(15, 2)
+  minOrder   Decimal   @default(0) @map("min_order") @db.Decimal(15, 2)
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch  RestaurantBranch  @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  orders  RestaurantOrder[]
+
+  @@index([branchId])
+  @@map("delivery_zones")
+}
+
+/// Restaurants: a delivery app whose orders are typed in at the till.
+model DeliveryApp {
+  id         String    @id @db.Uuid
+  companyId  String    @map("company_id") @db.Uuid
+  name       String    @db.VarChar(60)
+  /// Percent of the order's total the app keeps.
+  commission Decimal   @default(0) @db.Decimal(5, 2)
+  methodId   String    @map("method_id") @db.Uuid
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  method  RestaurantPaymentMethod @relation(fields: [methodId], references: [id], onDelete: Restrict)
+  orders  RestaurantOrder[]
+
+  @@map("delivery_apps")
+}
+
+/// Restaurants: a percentage off on its days and hours (happy hour).
+model MenuOffer {
+  id          String    @id @db.Uuid
+  companyId   String    @map("company_id") @db.Uuid
+  name        String    @db.VarChar(80)
+  percent     Decimal   @db.Decimal(5, 2)
+  /// ISO weekdays, 1 Monday … 7 Sunday; empty: every day.
+  days        Int[]     @default([]) @db.SmallInt
+  startTime   String    @map("start_time") @db.VarChar(5)
+  endTime     String    @map("end_time") @db.VarChar(5)
+  /// Both empty: the whole menu.
+  categoryIds String[]  @default([]) @map("category_ids") @db.Uuid
+  itemIds     String[]  @default([]) @map("item_ids") @db.Uuid
+  active      Boolean   @default(true)
+  archivedAt  DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@map("menu_offers")
+}
+
+/// Restaurants: a table booked for later.
+model RestaurantReservation {
+  id        String   @id @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  branchId  String   @map("branch_id") @db.Uuid
+  tableId   String?  @map("table_id") @db.Uuid
+  name      String   @db.VarChar(120)
+  phone     String   @db.VarChar(40)
+  guests    Int      @db.SmallInt
+  startsAt  DateTime @map("starts_at") @db.Timestamptz(3)
+  endsAt    DateTime @map("ends_at") @db.Timestamptz(3)
+  note      String?  @db.VarChar(300)
+  /// booked, seated, done, cancelled, no_show
+  status    String   @default("booked") @db.VarChar(10)
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch  RestaurantBranch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  table   RestaurantTable? @relation(fields: [tableId], references: [id], onDelete: Restrict)
+
+  @@index([branchId, startsAt])
+  @@index([tableId, startsAt])
+  @@map("restaurant_reservations")
 }

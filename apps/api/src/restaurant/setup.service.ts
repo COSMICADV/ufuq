@@ -131,6 +131,13 @@ export interface TablePayload {
   readonly default_waiter: PersonRef | null;
   readonly archived: boolean;
   /** The table's open dine-in order, if any (new, preparing or ready). */
+  /** Booked for now or the next hours. */
+  readonly reserved: {
+    readonly id: string;
+    readonly name: string;
+    readonly guests: number;
+    readonly starts_at: string;
+  } | null;
   readonly occupied_by: {
     readonly id: string;
     readonly number: number;
@@ -626,6 +633,17 @@ export class RestaurantSetupService extends TenantScopedService {
           orderBy: { createdAt: 'desc' },
           take: 1,
         },
+        // Booked for the next hours, or for right now.
+        reservations: {
+          where: {
+            status: 'booked',
+            startsAt: { lt: new Date(Date.now() + 3 * 3_600_000) },
+            endsAt: { gt: new Date() },
+          },
+          select: { id: true, name: true, guests: true, startsAt: true },
+          orderBy: { startsAt: 'asc' },
+          take: 1,
+        },
       },
     });
     return rows
@@ -639,6 +657,14 @@ export class RestaurantSetupService extends TenantScopedService {
           : null,
         archived: row.archivedAt !== null,
         occupied_by: row.orders[0] ?? null,
+        reserved: row.reservations[0]
+          ? {
+              id: row.reservations[0].id,
+              name: row.reservations[0].name,
+              guests: row.reservations[0].guests,
+              starts_at: row.reservations[0].startsAt.toISOString(),
+            }
+          : null,
       }))
       .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
   }

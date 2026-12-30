@@ -33,6 +33,9 @@ import { RestaurantOrdersService } from './orders.service.js';
 import type { OrderPayload } from './orders.service.js';
 import { money, RESTAURANT_ACTIVITY } from './restaurant-rules.js';
 import type { OrderStatus } from './restaurant-rules.js';
+import { choiceSellable } from './orders.service.js';
+import { offerFor, offerPrice } from './offer-rules.js';
+import { offersAt } from './offers.js';
 import type { MenuOnlineSettingsDto, PlaceMenuOrderDto } from './restaurant.dto.js';
 
 export interface MenuOnlineSettingsPayload {
@@ -55,6 +58,13 @@ export interface MenuPagePayload {
   readonly delivery_fee: string;
   readonly min_order: string;
   readonly note: string | null;
+  /** Areas with their own fee; empty: `delivery_fee` for every address. */
+  readonly zones: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly fee: string;
+    readonly min_order: string;
+  }[];
   readonly tax_rate: string;
   readonly prices_include_tax: boolean;
   readonly categories: readonly { readonly id: string; readonly name: string }[];
@@ -64,10 +74,14 @@ export interface MenuPagePayload {
     readonly name: string;
     readonly description: string | null;
     readonly price: string;
+    /** An offer running now; the prices are already less it. */
+    readonly offer: { readonly name: string; readonly percent: string } | null;
+    readonly full_price: string;
     readonly sizes: readonly {
       readonly id: string;
       readonly name: string;
       readonly price: string;
+      readonly full_price: string;
     }[];
     readonly options: readonly {
       readonly id: string;
@@ -283,12 +297,18 @@ export class RestaurantOnlineService extends TenantScopedService {
                   choices: {
                     where: { archivedAt: null, available: true },
                     orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+                    include: { menuItem: { select: { available: true, archivedAt: true } } },
                   },
                 },
               },
             },
           },
         },
+      });
+      const { running } = await offersAt(tx, found.companyId, new Date());
+      const zones = await tx.deliveryZone.findMany({
+        where: { branchId: found.branchId, archivedAt: null },
+        orderBy: { name: 'asc' },
       });
       const used = new Set(items.map((i) => i.categoryId));
       return {
@@ -300,34 +320,52 @@ export class RestaurantOnlineService extends TenantScopedService {
         delivery_fee: money(branch.online.deliveryFee).toString(),
         min_order: money(branch.online.minOrder).toString(),
         note: branch.online.note,
+        zones: zones.map((z) => ({
+          id: z.id,
+          name: z.name,
+          fee: money(z.fee).toString(),
+          min_order: money(z.minOrder).toString(),
+        })),
         tax_rate: money(branch.taxRate).toString(),
         prices_include_tax: settings?.pricesIncludeTax ?? false,
         categories: categories.filter((c) => used.has(c.id)),
-        items: items.map((i) => ({
-          id: i.id,
-          category_id: i.categoryId,
-          name: i.name,
-          description: i.description,
-          price: money(i.price).toString(),
-          sizes: i.sizes.map((s) => ({ id: s.id, name: s.name, price: money(s.price).toString() })),
-          options: i.options.map((o) => ({
-            id: o.id,
-            kind: o.kind,
-            name: o.name,
-            price: money(o.price).toString(),
-          })),
-          groups: i.groups.map((g) => ({
-            id: g.group.id,
-            name: g.group.name,
-            min_choices: g.group.minChoices,
-            max_choices: g.group.maxChoices,
-            choices: g.group.choices.map((c) => ({
-              id: c.id,
-              name: c.name,
-              price: money(c.price).toString(),
+        items: items.map((i) => {
+          const offer = offerFor(running, i);
+          const now = (price: { toString(): string }): string =>
+            (offer ? offerPrice(money(price), offer.percent) : money(price)).toString();
+          return {
+            id: i.id,
+            category_id: i.categoryId,
+            name: i.name,
+            description: i.description,
+            price: now(i.price),
+            offer: offer ? { name: offer.name, percent: offer.percent.toString() } : null,
+            full_price: money(i.price).toString(),
+            sizes: i.sizes.map((s) => ({
+              id: s.id,
+              name: s.name,
+              price: now(s.price),
+              full_price: money(s.price).toString(),
             })),
-          })),
-        })),
+            options: i.options.map((o) => ({
+              id: o.id,
+              kind: o.kind,
+              name: o.name,
+              price: money(o.price).toString(),
+            })),
+            groups: i.groups.map((g) => ({
+              id: g.group.id,
+              name: g.group.name,
+              min_choices: g.group.minChoices,
+              max_choices: g.group.maxChoices,
+              choices: g.group.choices.filter(choiceSellable).map((c) => ({
+                id: c.id,
+                name: c.name,
+                price: money(c.price).toString(),
+              })),
+            })),
+          };
+        }),
       };
     });
   }
@@ -395,7 +433,12 @@ export class RestaurantOnlineService extends TenantScopedService {
         type: dto.mode === 'delivery' ? 'delivery' : 'takeaway',
         customer_name: dto.name.trim(),
         customer_phone: phone,
-        ...(dto.mode === 'delivery' ? { delivery_address: dto.address?.trim() ?? '' } : {}),
+        ...(dto.mode === 'delivery'
+          ? {
+              delivery_address: dto.address?.trim() ?? '',
+              ...(dto.zone_id ? { zone_id: dto.zone_id } : {}),
+            }
+          : {}),
         notes: dto.note?.trim() || null,
         items: dto.items,
         customer_id: prepared.customerId,
@@ -411,7 +454,7 @@ export class RestaurantOnlineService extends TenantScopedService {
       where: { id },
       include: {
         branch: { select: { name: true } },
-        items: { orderBy: { sortOrder: 'asc' } },
+        items: { where: { comboOf: null }, orderBy: { sortOrder: 'asc' } },
         company: { select: { currency: true, timezone: true } },
       },
     });

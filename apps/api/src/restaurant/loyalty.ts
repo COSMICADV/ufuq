@@ -127,7 +127,7 @@ export async function earnFor(
       customerId: true,
       paidAt: true,
       status: true,
-      items: { select: { menuItemId: true, quantity: true } },
+      items: { where: { comboOf: null }, select: { menuItemId: true, quantity: true } },
       loyalty: { select: { kind: true } },
     },
   });

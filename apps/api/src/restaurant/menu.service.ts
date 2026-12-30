@@ -41,6 +41,10 @@ import type {
   UpdateItemDto,
 } from './restaurant.dto.js';
 import { money } from './restaurant-rules.js';
+import { minutesToChange, offerFor } from './offer-rules.js';
+import type { Offer } from './offer-rules.js';
+import { offersAt } from './offers.js';
+import { choiceSellable } from './orders.service.js';
 import { productCosts, recipesOf } from './recipe-costs.js';
 import { marginPercent, recipeCost, recipeFor } from './recipe-rules.js';
 import { parseQuantity, quantity } from '../warehouse/warehouse-rules.js';
@@ -73,6 +77,8 @@ export interface MenuItemGroup {
     readonly name: string;
     readonly price: string;
     readonly available: boolean;
+    /** A combo's part: the dish it stands for. */
+    readonly menu_item_id: string | null;
   }[];
 }
 
@@ -82,6 +88,8 @@ export interface MenuItemPayload {
   readonly name: string;
   readonly description: string | null;
   readonly price: string;
+  /** The timed offer it gets now; prices here are always the full ones. */
+  readonly offer: { readonly name: string; readonly percent: string } | null;
   readonly available: boolean;
   readonly sort_order: number;
   readonly archived: boolean;
@@ -107,6 +115,8 @@ export interface MenuPayload {
   readonly categories: readonly MenuCategoryPayload[];
   readonly items: readonly MenuItemPayload[];
   readonly can_manage: boolean;
+  /** Minutes until an offer starts or ends; null when none is set. */
+  readonly offers_change_in: number | null;
 }
 
 /** Phase R2 — an item's recipe with today's costs (owner only). */
@@ -155,6 +165,7 @@ const ITEM_INCLUDE = {
           choices: {
             where: { archivedAt: null },
             orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+            include: { menuItem: { select: { available: true, archivedAt: true } } },
           },
         },
       },
@@ -164,13 +175,19 @@ const ITEM_INCLUDE = {
 
 type ItemRow = Prisma.MenuItemGetPayload<{ include: typeof ITEM_INCLUDE }>;
 
-function itemPayload(row: ItemRow, owner: boolean): MenuItemPayload {
+function itemPayload(
+  row: ItemRow,
+  owner: boolean,
+  running: readonly Offer[] = [],
+): MenuItemPayload {
+  const offer = offerFor(running, row);
   return {
     id: row.id,
     category_id: row.categoryId,
     name: row.name,
     description: row.description,
     price: money(row.price).toString(),
+    offer: offer ? { name: offer.name, percent: offer.percent.toString() } : null,
     available: row.available,
     sort_order: row.sortOrder,
     archived: row.archivedAt !== null,
@@ -191,7 +208,8 @@ function itemPayload(row: ItemRow, owner: boolean): MenuItemPayload {
         id: c.id,
         name: c.name,
         price: money(c.price).toString(),
-        available: c.available,
+        available: choiceSellable(c),
+        menu_item_id: c.menuItemId,
       })),
     })),
     ...(owner
@@ -223,12 +241,13 @@ export class RestaurantMenuService extends TenantScopedService {
     return this.tenant(ctx, async (tx) => {
       const access = await resolveAccess(tx, ctx);
       requireAction(access, 'menu.view');
-      return this.load(tx, access.owner, includeArchived && access.owner);
+      return this.load(tx, ctx.companyId, access.owner, includeArchived && access.owner);
     });
   }
 
   private async load(
     tx: TenantClient,
+    companyId: string,
     owner: boolean,
     includeArchived: boolean,
   ): Promise<MenuPayload> {
@@ -242,6 +261,7 @@ export class RestaurantMenuService extends TenantScopedService {
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       include: ITEM_INCLUDE,
     });
+    const offers = await offersAt(tx, companyId, new Date());
     return {
       categories: categories.map((c) => ({
         id: c.id,
@@ -251,8 +271,9 @@ export class RestaurantMenuService extends TenantScopedService {
         item_count: c._count.items,
         station_id: c.stationId,
       })),
-      items: items.map((row) => itemPayload(row, owner)),
+      items: items.map((row) => itemPayload(row, owner, offers.running)),
       can_manage: owner,
+      offers_change_in: minutesToChange(offers.all, offers.now),
     };
   }
 
@@ -277,7 +298,7 @@ export class RestaurantMenuService extends TenantScopedService {
         },
       });
       await this.auditCategory(tx, ctx, id, { created: dto.name }, origin);
-      return this.load(tx, true, true);
+      return this.load(tx, ctx.companyId, true, true);
     });
   }
 
@@ -305,7 +326,7 @@ export class RestaurantMenuService extends TenantScopedService {
         },
       });
       await this.auditCategory(tx, ctx, id, { fields: Object.keys(dto).sort() }, origin);
-      return this.load(tx, true, true);
+      return this.load(tx, ctx.companyId, true, true);
     });
   }
 

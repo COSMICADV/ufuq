@@ -51,6 +51,7 @@ export interface SalesReportPayload extends SalesSummary {
     readonly branches: readonly { readonly id: string; readonly name: string }[];
     readonly categories: readonly { readonly id: string; readonly name: string }[];
     readonly methods: readonly { readonly id: string; readonly name: string }[];
+    readonly apps: readonly { readonly id: string; readonly name: string }[];
   };
 }
 
@@ -137,13 +138,14 @@ export class RestaurantSalesService extends TenantScopedService {
           }),
         );
 
-      const [branches, categories, methods] = await Promise.all([
+      const [branches, categories, methods, apps] = await Promise.all([
         tx.restaurantBranch.findMany({
           orderBy: { name: 'asc' },
           select: { id: true, name: true },
         }),
         tx.menuCategory.findMany({ select: { id: true, name: true } }),
         tx.restaurantPaymentMethod.findMany({ select: { id: true, name: true } }),
+        tx.deliveryApp.findMany({ select: { id: true, name: true } }),
       ]);
 
       return {
@@ -164,7 +166,7 @@ export class RestaurantSalesService extends TenantScopedService {
           orders: changePercent(money(summary.totals.orders), money(before.length)),
           net_sales: changePercent(money(summary.totals.net_sales), beforeNet),
         },
-        names: { branches, categories, methods },
+        names: { branches, categories, methods, apps },
       };
     });
   }
@@ -191,7 +193,10 @@ export class RestaurantSalesService extends TenantScopedService {
         service: true,
         deliveryFee: true,
         total: true,
+        appId: true,
+        appCommission: true,
         items: {
+          where: { comboOf: null },
           orderBy: { sortOrder: 'asc' },
           select: {
             menuItemId: true,
@@ -218,6 +223,7 @@ export class RestaurantSalesService extends TenantScopedService {
       service: money(o.service),
       deliveryFee: money(o.deliveryFee),
       total: money(o.total),
+      app: o.appId === null ? null : { id: o.appId, commission: money(o.appCommission ?? '0') },
       items: o.items.map((i) => ({
         menuItemId: i.menuItemId,
         name: i.name,

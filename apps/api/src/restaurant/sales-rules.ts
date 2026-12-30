@@ -35,6 +35,8 @@ export interface SalesOrderRow {
   readonly service: Decimal;
   readonly deliveryFee: Decimal;
   readonly total: Decimal;
+  /** From a delivery app: which, and what it keeps. */
+  readonly app?: { readonly id: string; readonly commission: Decimal } | null;
   readonly items: readonly {
     readonly menuItemId: string | null;
     readonly name: string;
@@ -189,6 +191,15 @@ export interface MethodRow {
   readonly count: number;
 }
 
+/** What a delivery app sold, keeps, and owes the restaurant. */
+export interface AppRow {
+  readonly app_id: string;
+  readonly orders: number;
+  readonly total: string;
+  readonly commission: string;
+  readonly net: string;
+}
+
 export interface SalesSummary {
   readonly totals: Totals;
   readonly by_day: readonly Bucket[];
@@ -199,6 +210,7 @@ export interface SalesSummary {
   readonly products: readonly ProductRow[];
   readonly categories: readonly CategoryRow[];
   readonly methods: readonly MethodRow[];
+  readonly apps: readonly AppRow[];
 }
 
 class Tally {
@@ -260,6 +272,8 @@ export function summarize(
   >();
   const categories = new Map<string | null, { units: number; net: Decimal }>();
 
+  const apps = new Map<string, { orders: number; total: Decimal; commission: Decimal }>();
+
   for (const o of orders) {
     if (o.status === 'cancelled') {
       cancelled += 1;
@@ -279,6 +293,13 @@ export function summarize(
     byType.add(o.type, orderNetSales);
     byChannel.add(o.channel, orderNetSales);
     byBranch.add(o.branchId, orderNetSales);
+    if (o.app) {
+      const row = apps.get(o.app.id) ?? { orders: 0, total: zero(), commission: zero() };
+      row.orders += 1;
+      row.total = row.total.add(o.total);
+      row.commission = row.commission.add(o.app.commission);
+      apps.set(o.app.id, row);
+    }
     const shares = lineNets(o);
     o.items.forEach((item, i) => {
       const share = shares[i] ?? zero();
@@ -349,6 +370,13 @@ export function summarize(
     by_type: byType.list(net, ['dine_in', 'takeaway', 'delivery']),
     by_channel: byChannel.list(net),
     by_branch: byBranch.list(net),
+    apps: [...apps].map(([app_id, a]) => ({
+      app_id,
+      orders: a.orders,
+      total: a.total.toString(),
+      commission: a.commission.toString(),
+      net: a.total.subtract(a.commission).toString(),
+    })),
     products: [...products.entries()]
       .map(([key, p]) => ({
         key,
