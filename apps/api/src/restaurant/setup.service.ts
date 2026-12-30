@@ -21,8 +21,12 @@ import {
   TenantScopedService,
 } from '../company-structure/tenant-scoped.service.js';
 
+import { approversOf, savePin } from './approvals.js';
+import type { Approver } from './approvals.js';
+import type { SetPinDto } from './approvals.dto.js';
 import {
   actionsOf,
+  can,
   requireAction,
   requireOwner,
   resolveAccess,
@@ -51,6 +55,9 @@ export interface BranchRef {
 export interface WorkBranch extends BranchRef {
   readonly tax_rate: string;
   readonly service_rate: string;
+  /** Printed at the top of the customer's receipt. */
+  readonly address: string | null;
+  readonly phone: string | null;
 }
 
 export interface RestaurantMePayload {
@@ -69,6 +76,11 @@ export interface RestaurantMePayload {
   readonly station: BranchRef | null;
   /** The company's open stations, for the station screens. */
   readonly stations: readonly BranchRef[];
+  /** What the customer's receipt says about the business. */
+  readonly receipt: { readonly company: string; readonly tax_number: string | null };
+  /** Who may approve a discount above the limit; empty for screens that take no orders. */
+  readonly approvers: readonly Approver[];
+  readonly has_pin: boolean;
 }
 
 export interface BranchPayload extends BranchRef {
@@ -152,19 +164,39 @@ export class RestaurantSetupService extends TenantScopedService {
       const access = await resolveAccess(tx, ctx);
       const company = await tx.company.findUnique({
         where: { id: ctx.companyId },
-        select: { currency: true, timezone: true },
+        select: { currency: true, timezone: true, name: true },
       });
-      const select = { id: true, name: true, taxRate: true, serviceRate: true } as const;
+      const eta = access.enabled
+        ? await tx.etaSettings.findUnique({
+            where: { companyId: ctx.companyId },
+            select: { rin: true },
+          })
+        : null;
+      const ownPin = access.enabled
+        ? await tx.posPin.findUnique({ where: { userId: ctx.userId }, select: { userId: true } })
+        : null;
+      const select = {
+        id: true,
+        name: true,
+        taxRate: true,
+        serviceRate: true,
+        address: true,
+        phone: true,
+      } as const;
       const work = (row: {
         id: string;
         name: string;
         taxRate: { toString(): string };
         serviceRate: { toString(): string };
+        address: string | null;
+        phone: string | null;
       }): WorkBranch => ({
         id: row.id,
         name: row.name,
         tax_rate: rate(row.taxRate),
         service_rate: rate(row.serviceRate),
+        address: row.address,
+        phone: row.phone,
       });
       let branches: WorkBranch[] = [];
       let branch: WorkBranch | null = null;
@@ -210,8 +242,26 @@ export class RestaurantSetupService extends TenantScopedService {
             ? { id: own.station.id, name: own.station.name }
             : null,
         stations,
+        receipt: { company: company?.name ?? '', tax_number: eta?.rin ?? null },
+        approvers: can(access, 'orders.create')
+          ? await approversOf(tx, access.owner ? null : access.branchId)
+          : [],
+        has_pin: ownPin !== null,
       };
     });
+  }
+
+  /** A supervisor or the owner sets the PIN they approve with, confirming their password. */
+  async setPin(
+    ctx: AuthContext,
+    dto: SetPinDto,
+    origin: RequestOrigin,
+  ): Promise<{ has_pin: true }> {
+    await this.tenant(ctx, async (tx) => {
+      requireAction(await resolveAccess(tx, ctx), 'discounts.approve');
+      await savePin(tx, ctx, this.audit, dto, origin);
+    });
+    return { has_pin: true };
   }
 
   // -------------------------------------------------------------------------

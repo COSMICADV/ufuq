@@ -100,6 +100,7 @@ export interface MenuItemPayload {
   readonly ingredients?: string | null;
   readonly recipe?: string | null;
   readonly prep_instructions?: string | null;
+  readonly eta_item_code?: string | null;
 }
 
 export interface MenuPayload {
@@ -198,6 +199,7 @@ function itemPayload(row: ItemRow, owner: boolean): MenuItemPayload {
           ingredients: row.ingredients,
           recipe: row.recipe,
           prep_instructions: row.prepInstructions,
+          eta_item_code: row.etaItemCode,
         }
       : {}),
   };
@@ -373,6 +375,7 @@ export class RestaurantMenuService extends TenantScopedService {
           ingredients: dto.ingredients ?? null,
           recipe: dto.recipe ?? null,
           prepInstructions: dto.prep_instructions ?? null,
+          etaItemCode: dto.eta_item_code ?? null,
           available: dto.available ?? true,
           sortOrder: dto.sort_order ?? 0,
           createdBy: ctx.userId,
@@ -416,6 +419,7 @@ export class RestaurantMenuService extends TenantScopedService {
           ...(dto.prep_instructions !== undefined
             ? { prepInstructions: dto.prep_instructions }
             : {}),
+          ...(dto.eta_item_code !== undefined ? { etaItemCode: dto.eta_item_code } : {}),
           ...(dto.available !== undefined ? { available: dto.available } : {}),
           ...(dto.sort_order !== undefined ? { sortOrder: dto.sort_order } : {}),
           ...(dto.archived !== undefined

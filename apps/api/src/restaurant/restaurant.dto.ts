@@ -27,6 +27,7 @@ import {
 import { NoControlCharacters, TrimmedText } from '../company-structure/validation.js';
 import { DecimalString, IsAmount } from '../payroll/dto/payroll.dto.js';
 
+import { ApprovalDto } from './approvals.dto.js';
 import { RECIPE_LINES_MAX } from './recipe-rules.js';
 import { WASTE_REASONS } from './cafe-rules.js';
 import type { WasteReason } from './cafe-rules.js';
@@ -295,6 +296,10 @@ class ItemFields {
   @OptionalText(2000)
   prep_instructions?: string | null;
 
+  /** The item's code with the tax authority, for e-receipts. */
+  @OptionalText(100)
+  eta_item_code?: string | null;
+
   @IsOptional()
   @IsBoolean()
   available?: boolean;
@@ -489,6 +494,20 @@ export class CreateOrderDto {
   @IsAmount('non_negative')
   discount?: string;
 
+  /** Why: a discount reason from the company's list, or free text when none is chosen. */
+  @IsOptional()
+  @IsUUID()
+  discount_reason_id?: string;
+
+  @OptionalText(200)
+  discount_note?: string | null;
+
+  /** A supervisor's PIN, for a discount above the company's limit. */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ApprovalDto)
+  approval?: ApprovalDto;
+
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(100)
@@ -581,6 +600,17 @@ export class WaiterDto {
   waiter_id!: string | null;
 }
 
+export class MoveTableDto {
+  @IsUUID()
+  table_id!: string;
+}
+
+export class MergeOrderDto {
+  /** The order whose lines join this one's bill. */
+  @IsUUID()
+  order_id!: string;
+}
+
 export class ImageQueryDto {
   @IsOptional()
   @IsString()
@@ -669,6 +699,16 @@ export class ShiftQueryDto {
   branch_id?: string;
 }
 
+export class PaidItemDto {
+  @IsUUID()
+  item_id!: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(999)
+  quantity!: number;
+}
+
 export class PaymentDto {
   @IsString()
   @Matches(/^[A-Za-z0-9_-]{8,64}$/)
@@ -680,6 +720,15 @@ export class PaymentDto {
   @DecimalString()
   @IsAmount('positive')
   amount!: string;
+
+  /** Splitting by item: what this payment covers. `amount` must be those items' share. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => PaidItemDto)
+  items?: PaidItemDto[];
 
   @IsOptional()
   @DecimalString()
@@ -733,6 +782,13 @@ export class CafeSettingsDto {
   @IsOptional()
   @IsBoolean()
   tips?: boolean;
+
+  /** Percent of the subtotal a cashier may take off alone; null: no limit. */
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @DecimalString()
+  @IsAmount('non_negative', RATE_MAX)
+  discount_limit?: string | null;
 }
 
 export class StationDto {

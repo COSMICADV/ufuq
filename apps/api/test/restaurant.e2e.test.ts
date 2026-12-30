@@ -1325,3 +1325,446 @@ describe('restaurant — payments and cashier shifts (phase R3)', () => {
     expect((await cashier.get('/restaurant/shifts')).status).toBe(403);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Discounts, tables, bills by item, e-receipts
+// ---------------------------------------------------------------------------
+
+describe('restaurant — discount control', () => {
+  const SUPERVISOR = { email: 'super@cafe.test', password: 'supervisor-password-2026' };
+  let discountReason = '';
+  let supervisorUser = '';
+
+  const order = (key: string, extra: Record<string, unknown>) => ({
+    client_key: key,
+    type: 'takeaway',
+    items: [{ menu_item_id: latte, quantity: 2 }],
+    ...extra,
+  });
+
+  it('a discount always says why', async () => {
+    const owner = await api(OWNER);
+    const listed = await owner
+      .post('/restaurant/reasons')
+      .send({ kind: 'discount', name: 'Friend of the house' });
+    expect(listed.status).toBe(201);
+    discountReason = (listed.body.data as { id: string; name: string }[]).find(
+      (r) => r.name === 'Friend of the house',
+    )?.id as string;
+
+    const cashier = await api(CASHIER);
+    const silent = await cashier
+      .post('/restaurant/orders')
+      .send(order('disc-key-0001', { discount: '10.00' }));
+    expect(silent.status).toBe(422);
+    expect(silent.body.error.fields.discount_note).toContain('required');
+    // A cancel or refund reason is not a discount reason.
+    const wrong = await cashier
+      .post('/restaurant/orders')
+      .send(order('disc-key-0002', { discount: '10.00', discount_reason_id: refundReason }));
+    expect(wrong.body.error.fields.reason_id).toContain('not_found');
+
+    const given = await cashier.post('/restaurant/orders').send(
+      order('disc-key-0003', {
+        discount: '10.00',
+        discount_reason_id: discountReason,
+        discount_note: 'regular',
+      }),
+    );
+    expect(given.status).toBe(201);
+    expect(given.body.data.totals).toMatchObject({
+      discount: '10.00',
+      discount_reason: 'Friend of the house — regular',
+    });
+    // The kitchen still sees no money, discount included.
+    const seen = await (await api(KITCHEN)).get(`/restaurant/orders/${given.body.data.id}`);
+    expect(seen.body.data).not.toHaveProperty('totals');
+    expect(JSON.stringify(seen.body.data)).not.toContain('Friend of the house');
+  });
+
+  it('above the limit a supervisor of the branch approves by PIN; the limit is the owner’s', async () => {
+    const owner = await api(OWNER);
+    expect(
+      (await (await api(CASHIER)).put('/restaurant/cafe/settings').send({ discount_limit: '100' }))
+        .status,
+    ).toBe(403);
+    const limited = await owner.put('/restaurant/cafe/settings').send({ discount_limit: '10.00' });
+    expect(limited.status).toBe(200);
+    expect(limited.body.data.discount_limit).toBe('10.00');
+
+    const supervisor = await hire('Mona', SUPERVISOR, 'S-1');
+    expect(
+      (
+        await owner
+          .put(`/restaurant/staff/${supervisor}`)
+          .send({ branch_id: branchA, role: 'supervisor', working_days: [1] })
+      ).status,
+    ).toBe(200);
+    // Only who may approve can hold a PIN, and only with their password.
+    const pin = { pin: '4821', password: CASHIER.password };
+    expect((await (await api(CASHIER)).put('/restaurant/pin').send(pin)).status).toBe(403);
+    const mona = await api(SUPERVISOR);
+    expect((await mona.put('/restaurant/pin').send(pin)).status).toBe(422);
+    expect(
+      (await mona.put('/restaurant/pin').send({ pin: '4821', password: SUPERVISOR.password }))
+        .status,
+    ).toBe(200);
+
+    const cashier = await api(CASHIER);
+    const me = (await cashier.get('/restaurant/me')).body.data;
+    expect(me.approvers).toEqual([
+      { user_id: expect.any(String), name: 'Mona Cafe', branch_id: branchA },
+    ]);
+    supervisorUser = me.approvers[0].user_id as string;
+
+    // 2 lattes are 130: 13.00 is the limit exactly, a piaster more is above it.
+    const body = (key: string, discount: string, approval?: unknown) =>
+      order(key, {
+        discount,
+        discount_reason_id: discountReason,
+        ...(approval ? { approval } : {}),
+      });
+    const send = (b: object) => cashier.post('/restaurant/orders').send(b);
+    expect((await send(body('disc-key-0010', '13.00'))).status).toBe(201);
+    const over = await send(body('disc-key-0011', '13.01'));
+    expect(over.status).toBe(422);
+    expect(over.body.error.fields.approval).toContain('required');
+    const guess = await send(
+      body('disc-key-0011', '50.00', { user_id: supervisorUser, pin: '0000' }),
+    );
+    expect(guess.body.error.fields.approval).toContain('invalid');
+    const ok = await send(body('disc-key-0011', '50.00', { user_id: supervisorUser, pin: '4821' }));
+    expect(ok.status).toBe(201);
+    const row = await withTenant(prisma, CAFE, (tx) =>
+      tx.restaurantOrder.findUniqueOrThrow({ where: { id: ok.body.data.id as string } }),
+    );
+    expect(row.discountApprovedBy).toBe(supervisorUser);
+
+    // The supervisor works the till too, and needs no PIN there.
+    const own = await mona.post('/restaurant/orders').send(body('disc-key-0012', '60.00'));
+    expect(own.status).toBe(201);
+  });
+
+  it('five wrong PINs lock it, even for the right one; the supervisor of another branch has no say', async () => {
+    const cashier = await api(CASHIER);
+    const attempt = (key: string, pin: string) =>
+      cashier.post('/restaurant/orders').send(
+        order(key, {
+          discount: '50.00',
+          discount_reason_id: discountReason,
+          approval: { user_id: supervisorUser, pin },
+        }),
+      );
+    redis.reset();
+    for (let i = 0; i < 5; i += 1)
+      expect((await attempt(`disc-lock-000${String(i)}`, '9999')).status).toBe(422);
+    const locked = await attempt('disc-lock-0006', '4821');
+    expect(locked.body.error.fields.approval).toContain('locked');
+    redis.reset();
+
+    const other = await (await api(CASHIER_B)).post('/restaurant/orders').send(
+      order('disc-lock-0007', {
+        discount: '50.00',
+        discount_reason_id: discountReason,
+        approval: { user_id: supervisorUser, pin: '4821' },
+      }),
+    );
+    expect(other.body.error.fields.approval).toContain('invalid');
+    await (await api(OWNER)).put('/restaurant/cafe/settings').send({ discount_limit: null });
+  });
+});
+
+describe('restaurant — moving and merging tables', () => {
+  let table2 = '';
+  const seat = async (key: string, table: string, quantity = 1): Promise<string> => {
+    const created = await (await api(CASHIER)).post('/restaurant/orders').send({
+      client_key: key,
+      type: 'dine_in',
+      table_id: table,
+      items: [{ menu_item_id: latte, quantity }],
+    });
+    if (created.status !== 201) throw new Error(JSON.stringify(created.body));
+    return created.body.data.id as string;
+  };
+
+  it('an order follows its guests to another table of the branch', async () => {
+    const cashier = await api(CASHIER);
+    const tables = (await cashier.get('/restaurant/tables')).body.data as {
+      id: string;
+      label: string;
+    }[];
+    table2 = tables.find((t) => t.label === 'T2')?.id ?? '';
+    const id = await seat('move-key-0001', table1);
+    const moved = await cashier.patch(`/restaurant/orders/${id}/table`).send({ table_id: table2 });
+    expect(moved.status).toBe(200);
+    expect(moved.body.data.table.label).toBe('T2');
+    expect(
+      (await (await api(WAITER)).patch(`/restaurant/orders/${id}/table`).send({ table_id: table1 }))
+        .status,
+    ).toBe(403);
+    expect(
+      (
+        await (await api(CASHIER_B))
+          .patch(`/restaurant/orders/${id}/table`)
+          .send({ table_id: table1 })
+      ).status,
+    ).toBe(404);
+    // A take-away order has no table to move.
+    const bag = await cashier.post('/restaurant/orders').send({
+      client_key: 'move-key-0002',
+      type: 'takeaway',
+      items: [{ menu_item_id: latte, quantity: 1 }],
+    });
+    expect(
+      (
+        await cashier
+          .patch(`/restaurant/orders/${bag.body.data.id}/table`)
+          .send({ table_id: table2 })
+      ).status,
+    ).toBe(409);
+  });
+
+  it('two tables become one bill, priced again; the other order closes pointing at it', async () => {
+    const cashier = await api(CASHIER);
+    const a = await seat('merge-key-0001', table1, 1);
+    const b = await seat('merge-key-0002', table2, 3);
+    const merged = await cashier.post(`/restaurant/orders/${a}/merge`).send({ order_id: b });
+    expect(merged.status).toBe(200);
+    // 4 × 65 = 260; service 12% = 31.20; VAT 14% of 291.20 = 40.77
+    expect(merged.body.data.totals).toMatchObject({
+      subtotal: '260.00',
+      service: '31.20',
+      tax: '40.77',
+      total: '331.97',
+    });
+    expect((merged.body.data.items as unknown[]).length).toBe(2);
+    const source = (await cashier.get(`/restaurant/orders/${b}`)).body.data;
+    expect(source).toMatchObject({ status: 'cancelled', merged_into: { id: a }, items: [] });
+    // It cannot join twice.
+    expect((await cashier.post(`/restaurant/orders/${a}/merge`).send({ order_id: b })).status).toBe(
+      422,
+    );
+
+    // The report counts one sale of 260 and nothing cancelled for it.
+    const cancelled = await withTenant(prisma, CAFE, (tx) =>
+      tx.restaurantOrder.count({
+        where: { status: 'cancelled', mergedIntoId: null, branchId: branchA },
+      }),
+    );
+    const report = await (await api(OWNER)).get(`/restaurant/sales?branch_id=${branchA}`);
+    expect(report.status).toBe(200);
+    expect(report.body.data.totals.cancelled_orders).toBe(cancelled);
+  });
+
+  it('a table still cooking does not join one already served, nor a paid bill', async () => {
+    const cashier = await api(CASHIER);
+    const kitchen = await api(KITCHEN);
+    const a = await seat('merge-key-0010', table1);
+    const b = await seat('merge-key-0011', table2);
+    await kitchen.post(`/restaurant/orders/${a}/status`).send({ status: 'ready' });
+    const early = await cashier.post(`/restaurant/orders/${a}/merge`).send({ order_id: b });
+    expect(early.status).toBe(422);
+    expect(early.body.error.fields.order_id).toContain('not_ready');
+    await kitchen.post(`/restaurant/orders/${b}/status`).send({ status: 'ready' });
+    await cashier.post('/restaurant/shifts').send({ opening_cash: '0.00' });
+    await cashier
+      .post(`/restaurant/orders/${b}/payments`)
+      .send({ client_key: 'merge-pay-0001', method_id: methodIds.cash, amount: '10.00' });
+    const paid = await cashier.post(`/restaurant/orders/${a}/merge`).send({ order_id: b });
+    expect(paid.status).toBe(409);
+    expect(paid.body.error.code).toBe('ORDER_HAS_PAYMENTS');
+  });
+
+  it('cancelling a merged bill puts back what both orders took from stock', async () => {
+    const cashier = await api(CASHIER);
+    const balance = () =>
+      withTenant(prisma, CAFE, async (tx) =>
+        (
+          await tx.productStock.findMany({
+            orderBy: [{ productId: 'asc' }, { warehouseId: 'asc' }],
+          })
+        ).map((r) => ({
+          id: `${r.productId}|${r.warehouseId}`,
+          quantity: r.quantity.toString(),
+        })),
+      );
+    const before = await balance();
+    const make = async (key: string, table: string) => {
+      const r = await cashier.post('/restaurant/orders').send({
+        client_key: key,
+        type: 'dine_in',
+        table_id: table,
+        items: [{ menu_item_id: burger, size_id: sizeLarge, quantity: 1 }],
+      });
+      expect(r.status).toBe(201);
+      return r.body.data.id as string;
+    };
+    const a = await make('merge-stock-01', table1);
+    const b = await make('merge-stock-02', table2);
+    expect((await cashier.post(`/restaurant/orders/${a}/merge`).send({ order_id: b })).status).toBe(
+      200,
+    );
+    expect(
+      (await cashier.post(`/restaurant/orders/${a}/cancel`).send({ reason: 'They left' })).status,
+    ).toBe(200);
+    expect(await balance()).toEqual(before);
+  });
+});
+
+describe('restaurant — a bill split by its items', () => {
+  it('each payment covers whole items at their share; the last one closes the bill', async () => {
+    const cashier = await api(CASHIER);
+    const created = await cashier.post('/restaurant/orders').send({
+      client_key: 'split-key-0001',
+      type: 'dine_in',
+      table_id: table1,
+      items: [
+        { menu_item_id: latte, quantity: 3 },
+        { menu_item_id: burger, size_id: sizeLarge, quantity: 1 },
+      ],
+    });
+    const order = created.body.data;
+    const total = amount(order.totals.total as string);
+    const [lattes, burgers] = order.items as { id: string }[];
+    const pay = (key: string, value: string, items: unknown) =>
+      cashier
+        .post(`/restaurant/orders/${order.id}/payments`)
+        .send({ client_key: key, method_id: methodIds.cash, amount: value, items });
+
+    // 370 subtotal (the double burger is 175 by now); one latte is 65/370 of the 472.42 total.
+    expect(total.toString()).toBe('472.42');
+    const wrong = await pay('split-pay-0001', '65.00', [{ item_id: lattes?.id, quantity: 1 }]);
+    expect(wrong.body.error.fields.amount).toContain('not_equal');
+    const one = await pay('split-pay-0002', '82.99', [{ item_id: lattes?.id, quantity: 1 }]);
+    expect(one.status).toBe(200);
+    expect(one.body.data.items[0].paid_quantity).toBe(1);
+    // Two are left: a third cannot be paid for again.
+    const again = await pay('split-pay-0003', '248.97', [{ item_id: lattes?.id, quantity: 3 }]);
+    expect(again.body.error.fields.items).toContain('too_large');
+    const rest = await pay('split-pay-0004', total.subtract(amount('82.99')).toString(), [
+      { item_id: lattes?.id, quantity: 2 },
+      { item_id: burgers?.id, quantity: 1 },
+    ]);
+    expect(rest.status).toBe(200);
+    expect(rest.body.data.payment).toMatchObject({ status: 'paid', due: '0.00' });
+  });
+});
+
+describe('restaurant — e-receipts', () => {
+  const settings = {
+    enabled: true,
+    environment: 'preprod',
+    rin: '337690510',
+    trade_name: 'Cafe',
+    activity_code: '5610',
+    client_id: 'client',
+    client_secret: 'secret',
+  };
+  let orderId = '';
+
+  it('the owner sets them up; dishes without a code need a default one', async () => {
+    const owner = await api(OWNER);
+    expect((await (await api(CASHIER)).get('/supermarket/e-receipts/settings')).status).toBe(403);
+    expect((await (await api(OWNER_SHOP)).get('/supermarket/e-receipts/settings')).status).toBe(
+      404,
+    );
+    const missing = await owner.patch('/supermarket/e-receipts/settings').send(settings);
+    expect(missing.body.error.fields.default_item_code).toContain('required');
+    const saved = await owner
+      .patch('/supermarket/e-receipts/settings')
+      .send({ ...settings, default_item_code: 'EG-337690510-FOOD' });
+    expect(saved.status).toBe(200);
+    expect(
+      (
+        await owner.put(`/supermarket/e-receipts/pos/${branchA}`).send({
+          branch_code: '0',
+          governate: 'Cairo',
+          region_city: 'New Cairo',
+          street: 'Axis',
+          building_number: '212',
+          device_serial: 'POS-A',
+          pre_shared_key: 'key',
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await owner
+          .patch(`/restaurant/menu/items/${latte}`)
+          .send({ eta_item_code: 'EG-337690510-LATTE' })
+      ).status,
+    ).toBe(200);
+  });
+
+  it('a receipt is issued when the bill is fully paid, and adds up to it', async () => {
+    const cashier = await api(CASHIER);
+    const created = await cashier.post('/restaurant/orders').send({
+      client_key: 'eta-key-0001',
+      type: 'dine_in',
+      table_id: table1,
+      discount: '5.00',
+      discount_note: 'Slow service',
+      items: [
+        { menu_item_id: latte, quantity: 2 },
+        { menu_item_id: burger, size_id: sizeLarge, quantity: 1 },
+      ],
+    });
+    orderId = created.body.data.id as string;
+    const total = created.body.data.totals.total as string;
+    const receipts = () =>
+      withTenant(prisma, CAFE, (tx) =>
+        tx.etaReceipt.findMany({ where: { orderId }, orderBy: { createdAt: 'asc' } }),
+      );
+    const pay = (key: string, value: string) =>
+      cashier
+        .post(`/restaurant/orders/${orderId}/payments`)
+        .send({ client_key: key, method_id: methodIds.cash, amount: value });
+    await pay('eta-pay-0001', '100.00');
+    expect(await receipts()).toHaveLength(0);
+    const done = await pay('eta-pay-0002', amount(total).subtract(amount('100.00')).toString());
+    expect(done.body.data.e_receipt).toMatchObject({ status: 'queued' });
+    const [sale] = await receipts();
+    expect(sale).toMatchObject({ receiptType: 's', saleId: null, status: 'queued' });
+    const document = JSON.parse(sale?.document ?? '{}') as {
+      totalAmount: number;
+      itemData: { itemCode: string; internalCode: string }[];
+    };
+    expect(document.itemData.map((i) => i.itemCode)).toEqual([
+      'EG-337690510-LATTE',
+      'EG-337690510-FOOD',
+      'EG-337690510-FOOD',
+    ]);
+    expect(document.itemData[2]?.internalCode).toBe('SERVICE');
+    expect(Math.abs(document.totalAmount - Number(total))).toBeLessThan(0.01);
+  });
+
+  it('a partial refund issues nothing; giving everything back issues one return', async () => {
+    const cashier = await api(CASHIER);
+    const paid = (await cashier.get(`/restaurant/orders/${orderId}`)).body.data.payment
+      .paid as string;
+    const refund = (key: string, value: string) =>
+      cashier.post(`/restaurant/orders/${orderId}/refunds`).send({
+        client_key: key,
+        method_id: methodIds.cash,
+        amount: value,
+        reason_id: refundReason,
+      });
+    const types = () =>
+      withTenant(prisma, CAFE, async (tx) =>
+        (await tx.etaReceipt.findMany({ where: { orderId }, orderBy: { createdAt: 'asc' } })).map(
+          (r) => [r.receiptType, r.receiptNumber, r.referenceUuid],
+        ),
+      );
+    expect((await refund('eta-ref-0001', '20.00')).status).toBe(200);
+    expect(await types()).toHaveLength(1);
+    expect(
+      (await refund('eta-ref-0002', amount(paid).subtract(amount('20.00')).toString())).status,
+    ).toBe(200);
+    const all = await types();
+    expect(all).toHaveLength(2);
+    expect(all[1]?.[0]).toBe('r');
+    expect(all[1]?.[1]).toMatch(/-R$/);
+    const listed = await (await api(OWNER)).get('/supermarket/e-receipts/receipts');
+    expect(listed.body.data[0]).toMatchObject({ order_id: orderId, sale_id: null, type: 'r' });
+  });
+});

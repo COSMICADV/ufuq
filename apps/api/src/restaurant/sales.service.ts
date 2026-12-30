@@ -177,7 +177,8 @@ export class RestaurantSalesService extends TenantScopedService {
     zone: string,
   ): Promise<SalesOrderRow[]> {
     const rows = await tx.restaurantOrder.findMany({
-      where: { ...branch, createdAt: { gte: from, lt: to } },
+      // A merged order was not lost: its lines are sold on the bill it joined.
+      where: { ...branch, createdAt: { gte: from, lt: to }, mergedIntoId: null },
       select: {
         branchId: true,
         type: true,

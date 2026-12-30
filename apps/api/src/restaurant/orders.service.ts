@@ -26,11 +26,14 @@ import { generateId, Prisma } from '@ufuq/db';
 import type { PrismaClient, TenantClient } from '@ufuq/db';
 import { Decimal } from '@ufuq/money';
 
+import type { Redis } from 'ioredis';
+
 import { AuditDispatcher } from '../auth/audit-dispatcher.js';
 import type { AuthContext } from '../auth/auth-context.js';
 import { AppException } from '../common/app-exception.js';
 import { PRISMA_CLIENT } from '../common/db.tokens.js';
 import { ERROR_CODES } from '../common/errors.js';
+import { REDIS_CLIENT } from '../common/redis.tokens.js';
 import type { RequestOrigin } from '../common/request-context.js';
 import {
   fieldError,
@@ -42,6 +45,8 @@ import { StockLedgerService } from '../warehouse/stock-ledger.service.js';
 import type { LedgerEntry } from '../warehouse/stock-ledger.service.js';
 import { quantity as toQuantity } from '../warehouse/warehouse-rules.js';
 
+import { checkApproval } from './approvals.js';
+import { issueOrderReceipt } from './order-receipts.js';
 import { can, requireAction, resolveAccess, resolveBranch } from './restaurant-access.js';
 import type { RestaurantAccess } from './restaurant-access.js';
 import { RestaurantEvents } from './restaurant-events.js';
@@ -59,6 +64,8 @@ import { rewardProblem } from './loyalty-rules.js';
 import {
   ACTIVE_STATUSES,
   cancellable,
+  discountNeedsApproval,
+  mergedStatus,
   money,
   MONEY_SCALE,
   orderTotals,
@@ -96,6 +103,10 @@ export interface OrderLinePayload {
   /** Cafe: the station that makes it (null: any), and when it was made there. */
   readonly station: { readonly id: string; readonly name: string } | null;
   readonly made_at: string | null;
+  /** How the kitchen makes it, from the menu; null when the owner wrote nothing. */
+  readonly prep: string | null;
+  /** How many of them payments already covered, when the bill is split by item. */
+  readonly paid_quantity?: number;
 }
 
 export interface OrderPayload {
@@ -128,11 +139,17 @@ export interface OrderPayload {
   readonly fulfilled_at: string | null;
   readonly cancelled_at: string | null;
   readonly cancel_reason: string | null;
+  /** Closed because its lines joined this order's bill. */
+  readonly merged_into: { readonly id: string; readonly number: number } | null;
+  /** The sale's e-receipt, once one was issued; absent for kitchen staff. */
+  readonly e_receipt?: { readonly uuid: string; readonly status: string } | null;
   /** Absent for kitchen staff. */
   readonly totals?: {
     readonly subtotal: string;
     /** Every discount, the stamp card's free item included. */
     readonly discount: string;
+    /** Why a discount was typed at the till. */
+    readonly discount_reason: string | null;
     /** The part of the discount that is the stamp card's free item. */
     readonly reward: string;
     /** An online delivery's fee, inside the total. */
@@ -180,14 +197,18 @@ const ORDER_INCLUDE = {
   rider: { select: { id: true, firstName: true, lastName: true } },
   table: { select: { id: true, label: true } },
   waiter: { select: { id: true, firstName: true, lastName: true } },
+  mergedInto: { select: { id: true, number: true } },
+  etaReceipts: { where: { receiptType: 's' }, select: { uuid: true, status: true }, take: 1 },
   items: {
     orderBy: { sortOrder: 'asc' },
     include: {
+      paidParts: { select: { quantity: true } },
       station: { select: { id: true, name: true } },
       menuItem: {
         select: {
           imageKey: true,
           imageVersion: true,
+          prepInstructions: true,
           category: { select: { id: true, name: true, sortOrder: true } },
         },
       },
@@ -282,10 +303,12 @@ function orderPayload(
           ? {
               unit_price: money(line.unitPrice).toString(),
               line_total: money(line.lineTotal).toString(),
+              paid_quantity: line.paidParts.reduce((sum, p) => sum + p.quantity, 0),
             }
           : {}),
         station: line.station,
         made_at: iso(line.madeAt),
+        prep: line.menuItem?.prepInstructions ?? null,
       };
     }),
     created_by: creator,
@@ -295,11 +318,14 @@ function orderPayload(
     fulfilled_at: iso(row.fulfilledAt),
     cancelled_at: iso(row.cancelledAt),
     cancel_reason: row.cancelReason,
+    merged_into: row.mergedInto,
     ...(prices
       ? {
+          e_receipt: row.etaReceipts[0] ?? null,
           totals: {
             subtotal: money(row.subtotal).toString(),
             discount: money(row.discount).toString(),
+            discount_reason: row.discountReason,
             reward: money(row.reward).toString(),
             delivery_fee: money(row.deliveryFee).toString(),
             service: money(row.service).toString(),
@@ -356,6 +382,7 @@ export class RestaurantOrdersService extends TenantScopedService {
     @Inject(AuditDispatcher) private readonly audit: AuditDispatcher,
     @Inject(RestaurantEvents) private readonly events: RestaurantEvents,
     @Inject(StockLedgerService) private readonly ledger: StockLedgerService,
+    @Inject(REDIS_CLIENT) private readonly redis: Redis,
   ) {
     super(prisma, audit);
   }
@@ -572,6 +599,25 @@ export class RestaurantOrdersService extends TenantScopedService {
           pricesIncludeTax: settings?.pricesIncludeTax ?? false,
         });
         if (totals === 'discount_too_large') throw fieldError({ discount: ['invalid'] });
+        // A discount always says why; above the company's limit a supervisor approves it.
+        const discountReason = manual.isPositive()
+          ? await resolveReason(
+              tx,
+              'discount',
+              dto.discount_reason_id,
+              dto.discount_note,
+              'discount_note',
+            )
+          : null;
+        const discountApprovedBy = discountNeedsApproval(
+          manual,
+          totals.subtotal,
+          settings?.discountLimit ? money(settings.discountLimit) : null,
+        )
+          ? can(access, 'discounts.approve')
+            ? ctx.userId
+            : await checkApproval(tx, this.redis, ctx.companyId, branchId, dto.approval)
+          : null;
         if (online && totals.subtotal.compare(online.minOrder) < 0)
           throw fieldError({ items: ['too_small'] });
         // Online delivery: the fee is inside what the customer pays (outside VAT and service).
@@ -636,6 +682,9 @@ export class RestaurantOrdersService extends TenantScopedService {
             notes: dto.notes ?? null,
             subtotal: totals.subtotal.toString(),
             discount: totals.discount.toString(),
+            discountReasonId: discountReason?.id ?? null,
+            discountReason: discountReason?.text ?? null,
+            discountApprovedBy,
             tax: totals.tax.toString(),
             service: totals.service.toString(),
             total: grandTotal.toString(),
@@ -699,6 +748,8 @@ export class RestaurantOrdersService extends TenantScopedService {
           });
         }
         if ((paying || grandTotal.isZero()) && customer) await earnFor(tx, ctx, id);
+        // Paid at the counter: its e-receipt goes out with it.
+        if (paying) await issueOrderReceipt(tx, ctx.companyId, id, 'sale');
         await tx.restaurantOrderEvent.create({
           data: {
             id: generateId(),
@@ -721,6 +772,13 @@ export class RestaurantOrdersService extends TenantScopedService {
             type: dto.type,
             total: grandTotal.toString(),
             lines: lines.length,
+            ...(discountReason
+              ? {
+                  discount: manual.toString(),
+                  discount_reason: discountReason.text,
+                  ...(discountApprovedBy ? { discount_approved_by: discountApprovedBy } : {}),
+                }
+              : {}),
             ...(orderCost === null ? {} : { cost: orderCost.toString() }),
             ...(stock === null ? {} : { stock_deducted: used.size }),
             ...(paying
@@ -1101,7 +1159,210 @@ export class RestaurantOrdersService extends TenantScopedService {
     return result;
   }
 
-  /** The order, locked until commit, if it is in the caller's branch — else 404. */
+  // -------------------------------------------------------------------------
+  // Tables: move an order, join two bills
+  // -------------------------------------------------------------------------
+
+  /** The guests moved: the order follows them to another table of the branch. */
+  async moveTable(
+    ctx: AuthContext,
+    id: string,
+    tableId: string,
+    origin: RequestOrigin,
+  ): Promise<OrderPayload> {
+    let event: OrderEvent | null = null;
+    const result = await this.tenant(ctx, async (tx) => {
+      const access = await resolveAccess(tx, ctx);
+      requireAction(access, 'tables.move');
+      const row = await this.lock(tx, access, id);
+      // Served guests may still move before they pay.
+      const seated =
+        ACTIVE_STATUSES.includes(row.status) || (row.status === 'served' && row.paidAt === null);
+      if (row.type !== 'dine_in' || !seated) throw invalidTransition();
+      const table = await tx.restaurantTable.findFirst({
+        where: { id: tableId, branchId: row.branchId, archivedAt: null },
+        select: { id: true, label: true },
+      });
+      if (!table) throw fieldError({ table_id: ['not_found'] });
+      if (table.id !== row.tableId) {
+        await tx.restaurantOrder.update({ where: { id }, data: { tableId: table.id } });
+        await this.audit.record(tx, {
+          companyId: ctx.companyId,
+          userId: ctx.userId,
+          action: 'RESTAURANT_ORDER_TABLE_CHANGED',
+          entityType: 'restaurant_order',
+          entityId: id,
+          oldValues: { table_id: row.tableId },
+          newValues: { table_id: table.id, table: table.label },
+          ipAddress: origin.ipAddress,
+          userAgent: origin.userAgent,
+        });
+        event = this.event('updated', ctx.companyId, row);
+      }
+      return this.load(tx, ctx, access, id, true);
+    });
+    if (event) await this.events.publish(event);
+    return result;
+  }
+
+  /**
+   * One bill for two tables: `sourceId`'s lines join order `id`, which is
+   * priced again with both discounts, and the source closes pointing at it.
+   * Only unpaid dine-in orders of one branch, at the same stage (both still
+   * cooking, or both done), and never one that used a stamp card.
+   */
+  async merge(
+    ctx: AuthContext,
+    id: string,
+    sourceId: string,
+    origin: RequestOrigin,
+  ): Promise<OrderPayload> {
+    const events: OrderEvent[] = [];
+    const result = await this.tenant(ctx, async (tx) => {
+      const access = await resolveAccess(tx, ctx);
+      requireAction(access, 'tables.move');
+      if (id === sourceId) throw fieldError({ order_id: ['invalid'] });
+      // Always in one order, so two tills merging the same pair cannot deadlock.
+      const rows = new Map<string, Awaited<ReturnType<RestaurantOrdersService['lock']>>>();
+      for (const each of [id, sourceId].sort()) rows.set(each, await this.lock(tx, access, each));
+      const target = rows.get(id);
+      const source = rows.get(sourceId);
+      if (!target || !source) throw notFound();
+      if (target.branchId !== source.branchId) throw fieldError({ order_id: ['invalid'] });
+      if (target.type !== 'dine_in' || source.type !== 'dine_in')
+        throw fieldError({ order_id: ['not_allowed'] });
+      const status = mergedStatus(target.status, source.status);
+      if (!status) throw fieldError({ order_id: ['not_ready'] });
+      const orders = await tx.restaurantOrder.findMany({
+        where: { id: { in: [id, sourceId] } },
+        include: {
+          items: { select: { id: true, lineTotal: true, sortOrder: true } },
+          payments: { select: { id: true }, take: 1 },
+        },
+      });
+      const a = orders.find((o) => o.id === id);
+      const b = orders.find((o) => o.id === sourceId);
+      if (!a || !b) throw notFound();
+      if ([a, b].some((o) => o.payments.length > 0 || o.paidAt !== null))
+        throw new AppException(ERROR_CODES.ORDER_HAS_PAYMENTS, 409);
+      if ([a, b].some((o) => money(o.reward).isPositive()))
+        throw fieldError({ order_id: ['not_allowed'] });
+
+      const settings = await tx.restaurantSettings.findUnique({
+        where: { companyId: ctx.companyId },
+        select: { pricesIncludeTax: true },
+      });
+      const totals = orderTotals({
+        lines: [...a.items, ...b.items].map((l) => money(l.lineTotal)),
+        discount: money(a.discount).add(money(b.discount)),
+        type: 'dine_in',
+        taxRate: money(a.taxRate),
+        serviceRate: money(a.serviceRate),
+        pricesIncludeTax: settings?.pricesIncludeTax ?? false,
+      });
+      if (totals === 'discount_too_large') throw fieldError({ order_id: ['invalid'] });
+
+      const after = Math.max(-1, ...a.items.map((l) => l.sortOrder));
+      for (const [index, line] of [...b.items]
+        .sort((x, y) => x.sortOrder - y.sortOrder)
+        .entries()) {
+        await tx.restaurantOrderItem.update({
+          where: { id: line.id },
+          data: { orderId: id, sortOrder: after + 1 + index },
+        });
+      }
+      const now = new Date();
+      const joined = (x: string | null, y: string | null, max: number): string | null =>
+        [x, y].filter(Boolean).join(' — ').slice(0, max) || null;
+      await tx.restaurantOrder.update({
+        where: { id },
+        data: {
+          status,
+          subtotal: totals.subtotal.toString(),
+          discount: totals.discount.toString(),
+          service: totals.service.toString(),
+          tax: totals.tax.toString(),
+          total: totals.total.toString(),
+          discountReason: joined(a.discountReason, b.discountReason, 300),
+          discountReasonId: a.discountReasonId ?? b.discountReasonId,
+          discountApprovedBy: a.discountApprovedBy ?? b.discountApprovedBy,
+          notes: joined(a.notes, b.notes, 500),
+          customerId: a.customerId ?? b.customerId,
+          customerName: a.customerName ?? b.customerName,
+          customerPhone: a.customerPhone ?? b.customerPhone,
+          cost:
+            a.cost === null && b.cost === null
+              ? null
+              : money(a.cost ?? '0')
+                  .add(money(b.cost ?? '0'))
+                  .toString(),
+          stockDeductedAt: a.stockDeductedAt ?? b.stockDeductedAt,
+          preparingAt: a.preparingAt ?? b.preparingAt,
+          // Back to "ready" when only one of the two had been served.
+          readyAt: a.readyAt ?? b.readyAt,
+          fulfilledAt: status === 'served' ? (a.fulfilledAt ?? now) : null,
+        },
+      });
+      const note = `#${String(b.number)} → #${String(a.number)}`;
+      await tx.restaurantOrder.update({
+        where: { id: sourceId },
+        data: {
+          status: 'cancelled',
+          cancelledAt: now,
+          cancelReason: note,
+          mergedIntoId: id,
+          // Its lines are the other bill's now: nothing is left to charge here.
+          subtotal: '0',
+          discount: '0',
+          service: '0',
+          tax: '0',
+          total: '0',
+          cost: null,
+        },
+      });
+      // What had already joined the source follows it, so stock can still be found.
+      await tx.restaurantOrder.updateMany({
+        where: { mergedIntoId: sourceId },
+        data: { mergedIntoId: id },
+      });
+      const history = [{ orderId: sourceId, from: b.status, to: 'cancelled' as OrderStatus }];
+      if (a.status !== status) history.push({ orderId: id, from: a.status, to: status });
+      await tx.restaurantOrderEvent.createMany({
+        data: history.map((h) => ({
+          id: generateId(),
+          companyId: ctx.companyId,
+          orderId: h.orderId,
+          fromStatus: h.from,
+          toStatus: h.to,
+          actorId: ctx.userId,
+          note,
+        })),
+      });
+      await this.audit.record(tx, {
+        companyId: ctx.companyId,
+        userId: ctx.userId,
+        action: 'RESTAURANT_ORDER_MERGED',
+        entityType: 'restaurant_order',
+        entityId: id,
+        oldValues: { total: money(a.total).toString(), merged_total: money(b.total).toString() },
+        newValues: {
+          merged_order: sourceId,
+          merged_number: b.number,
+          total: totals.total.toString(),
+        },
+        ipAddress: origin.ipAddress,
+        userAgent: origin.userAgent,
+      });
+      events.push(
+        this.event('status', ctx.companyId, { ...source, status: 'cancelled' }),
+        this.event('updated', ctx.companyId, { ...target, status }),
+      );
+      return this.load(tx, ctx, access, id, true);
+    });
+    for (const event of events) await this.events.publish(event);
+    return result;
+  }
+
   // -------------------------------------------------------------------------
   // Delivery: riders
   // -------------------------------------------------------------------------
@@ -1310,6 +1571,7 @@ export class RestaurantOrdersService extends TenantScopedService {
     });
   }
 
+  /** The order, locked until commit, if it is in the caller's branch — else 404. */
   private async lock(
     tx: TenantClient,
     access: RestaurantAccess,
@@ -1321,6 +1583,8 @@ export class RestaurantOrdersService extends TenantScopedService {
     type: OrderType;
     status: OrderStatus;
     waiterId: string | null;
+    tableId: string | null;
+    paidAt: Date | null;
     preparingAt: Date | null;
     stockDeductedAt: Date | null;
     stockRestoredAt: Date | null;
@@ -1335,6 +1599,8 @@ export class RestaurantOrdersService extends TenantScopedService {
         type: true,
         status: true,
         waiterId: true,
+        tableId: true,
+        paidAt: true,
         preparingAt: true,
         stockDeductedAt: true,
         stockRestoredAt: true,
@@ -1553,11 +1819,28 @@ export class RestaurantOrdersService extends TenantScopedService {
     return costs;
   }
 
-  /** Put back what an order took, at the cost it left at. Returns the number of products. */
+  /**
+   * Put back what an order took — and what orders merged into it took — at the
+   * cost it left at. Returns the number of movements.
+   */
   private async restore(tx: TenantClient, ctx: AuthContext, orderId: string): Promise<number> {
+    const merged = await tx.restaurantOrder.findMany({
+      where: { mergedIntoId: orderId },
+      select: { id: true },
+    });
     const taken = await tx.stockMovement.findMany({
-      where: { referenceType: 'restaurant_order', referenceId: orderId, type: 'sale' },
-      select: { productId: true, warehouseId: true, quantity: true, unitCost: true },
+      where: {
+        referenceType: 'restaurant_order',
+        referenceId: { in: [orderId, ...merged.map((m) => m.id)] },
+        type: 'sale',
+      },
+      select: {
+        productId: true,
+        warehouseId: true,
+        quantity: true,
+        unitCost: true,
+        referenceId: true,
+      },
       orderBy: { sequence: 'asc' },
     });
     if (taken.length === 0) return 0;
@@ -1583,7 +1866,7 @@ export class RestaurantOrdersService extends TenantScopedService {
           quantity: toQuantity(m.quantity).abs(),
           unitCost: money(m.unitCost ?? '0'),
           referenceType: 'restaurant_order',
-          referenceId: orderId,
+          referenceId: m.referenceId ?? orderId,
           reason: 'restaurant_order_cancelled',
         }),
       ),

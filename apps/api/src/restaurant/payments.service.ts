@@ -36,6 +36,7 @@ import type { OrderPayload } from './orders.service.js';
 import {
   defaultCashMethod,
   expectedCash,
+  itemsShare,
   netByMethod,
   paymentProblem,
   refundProblem,
@@ -62,6 +63,7 @@ import type {
   UpdatePaymentMethodDto,
   UpdateReasonDto,
 } from './restaurant.dto.js';
+import { issueOrderReceipt } from './order-receipts.js';
 import { resolveReason } from './reasons.js';
 import { money } from './restaurant-rules.js';
 import { earnFor } from './loyalty.js';
@@ -602,6 +604,7 @@ export class RestaurantPaymentsService extends TenantScopedService {
         const before = summarize(total, rows);
         const problem = paymentProblem(amount, before.due);
         if (problem) throw fieldError({ amount: [problem] });
+        if (dto.items) await this.checkItems(tx, orderId, dto.items, total, before.due, amount);
         const tip = money(dto.tip ?? '0');
         if (tip.isPositive()) {
           const settings = await tx.restaurantSettings.findUnique({
@@ -610,9 +613,10 @@ export class RestaurantPaymentsService extends TenantScopedService {
           });
           if (!settings?.tips) throw fieldError({ tip: ['not_allowed'] });
         }
+        const paymentId = generateId();
         await tx.restaurantOrderPayment.create({
           data: {
-            id: generateId(),
+            id: paymentId,
             companyId: ctx.companyId,
             orderId,
             shiftId,
@@ -625,6 +629,16 @@ export class RestaurantPaymentsService extends TenantScopedService {
             createdBy: ctx.userId,
           },
         });
+        if (dto.items) {
+          await tx.restaurantPaymentItem.createMany({
+            data: dto.items.map((i) => ({
+              paymentId,
+              itemId: i.item_id,
+              companyId: ctx.companyId,
+              quantity: i.quantity,
+            })),
+          });
+        }
         const after = summarize(total, [
           ...rows,
           { methodId: method.id, kind: method.kind, amount },
@@ -633,6 +647,7 @@ export class RestaurantPaymentsService extends TenantScopedService {
           await tx.restaurantOrder.update({ where: { id: orderId }, data: { paidAt: new Date() } });
           // Phase 3: a paid order with a customer earns its stamps.
           await earnFor(tx, ctx, orderId);
+          await issueOrderReceipt(tx, ctx.companyId, orderId, 'sale');
         }
         await this.audit.record(tx, {
           companyId: ctx.companyId,
@@ -645,6 +660,7 @@ export class RestaurantPaymentsService extends TenantScopedService {
             amount: amount.toString(),
             due: after.due.toString(),
             shift_id: shiftId,
+            ...(dto.items ? { items: dto.items.length } : {}),
           },
           ipAddress: origin.ipAddress,
           userAgent: origin.userAgent,
@@ -668,7 +684,7 @@ export class RestaurantPaymentsService extends TenantScopedService {
         const access = await resolveAccess(tx, ctx);
         requireAction(access, 'payments.refund');
         if (await this.repeated(tx, dto.client_key, orderId)) return;
-        const { rows, shiftId } = await this.prepare(tx, ctx, access, orderId, true);
+        const { order, rows, shiftId } = await this.prepare(tx, ctx, access, orderId, true);
         const method = await tx.restaurantPaymentMethod.findFirst({
           where: { id: dto.method_id },
         });
@@ -694,6 +710,13 @@ export class RestaurantPaymentsService extends TenantScopedService {
             createdBy: ctx.userId,
           },
         });
+        // Everything given back: the tax authority hears of the return.
+        const { net } = summarize(money(order.total), [
+          ...rows,
+          { methodId: method.id, kind: method.kind, amount: amount.negate() },
+        ]);
+        if (!net.isPositive() && order.paidAt !== null)
+          await issueOrderReceipt(tx, ctx.companyId, orderId, 'return');
         await this.audit.record(tx, {
           companyId: ctx.companyId,
           userId: ctx.userId,
@@ -714,6 +737,42 @@ export class RestaurantPaymentsService extends TenantScopedService {
       if (!isUniqueViolation(error)) throw error;
     }
     return this.orders.get(ctx, orderId);
+  }
+
+  /** A payment by item: the items are still unpaid, and the amount is exactly their share. */
+  private async checkItems(
+    tx: TenantClient,
+    orderId: string,
+    picked: readonly { item_id: string; quantity: number }[],
+    total: Decimal,
+    due: Decimal,
+    amount: Decimal,
+  ): Promise<void> {
+    if (new Set(picked.map((p) => p.item_id)).size !== picked.length)
+      throw fieldError({ items: ['duplicate'] });
+    const lines = await tx.restaurantOrderItem.findMany({
+      where: { orderId },
+      select: {
+        id: true,
+        quantity: true,
+        lineTotal: true,
+        paidParts: { select: { quantity: true } },
+      },
+    });
+    const share = itemsShare({
+      lines: lines.map((l) => ({
+        id: l.id,
+        quantity: l.quantity,
+        paidQuantity: l.paidParts.reduce((sum, p) => sum + p.quantity, 0),
+        lineTotal: money(l.lineTotal),
+      })),
+      picked: picked.map((p) => ({ itemId: p.item_id, quantity: p.quantity })),
+      total,
+      due,
+    });
+    if (typeof share === 'string') throw fieldError({ items: [share] });
+    // The bill changed since the till worked it out: show it again, take nothing.
+    if (!share.equals(amount)) throw fieldError({ amount: ['not_equal'] });
   }
 
   /** A key already used: the same request again (no-op), or a reuse on another order (refused). */
@@ -978,6 +1037,7 @@ export class RestaurantPaymentsService extends TenantScopedService {
             data: { paidAt: now, settlementId },
           });
           await earnFor(tx, ctx, order.id);
+          await issueOrderReceipt(tx, ctx.companyId, order.id, 'sale');
         }
         await this.audit.record(tx, {
           companyId: ctx.companyId,

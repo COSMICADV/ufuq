@@ -118,7 +118,9 @@ export type FieldIssue =
   | 'past'
   // Stock on a past day, and cost changes.
   | 'future'
-  | 'unchanged';
+  | 'unchanged'
+  // Restaurants: two bills that cannot be joined yet (one is still cooking).
+  | 'not_ready';
 
 @Injectable()
 export abstract class TenantScopedService {

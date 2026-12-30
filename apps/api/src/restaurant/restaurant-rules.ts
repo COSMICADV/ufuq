@@ -37,7 +37,14 @@ export function isPosActivity(value: string | null | undefined): value is PosAct
 /** The company roles that act as the restaurant owner. */
 export const OWNER_ROLES: readonly string[] = ['admin', 'super_admin'];
 
-export const RESTAURANT_ROLES = ['cashier', 'waiter', 'kitchen', 'barista', 'delivery'] as const;
+export const RESTAURANT_ROLES = [
+  'cashier',
+  'supervisor',
+  'waiter',
+  'kitchen',
+  'barista',
+  'delivery',
+] as const;
 export const SUPERMARKET_ROLES = [
   'cashier',
   'supervisor',
@@ -101,6 +108,10 @@ export const ACTIONS = [
   'deliver',
   'tables.view',
   'waiter.assign',
+  // Move an order to another table, or join two tables' orders into one bill.
+  'tables.move',
+  // Give a discount above the company's limit, and approve one for a cashier (by PIN).
+  'discounts.approve',
   // Phase R3: money. A shift is the cashier's own drawer.
   'payments.take',
   'payments.refund',
@@ -115,24 +126,29 @@ export const ACTIONS = [
 ] as const;
 export type RestaurantAction = (typeof ACTIONS)[number];
 
+const CASHIER_ACTIONS: readonly RestaurantAction[] = [
+  'menu.view',
+  'orders.create',
+  'orders.view',
+  'orders.cancel',
+  'orders.prices',
+  'serve',
+  'pickup',
+  'deliver',
+  'tables.view',
+  'tables.move',
+  'waiter.assign',
+  'payments.take',
+  'payments.refund',
+  'shifts.use',
+  'stock.waste',
+  'delivery.manage',
+];
+
 export const ROLE_ACTIONS: Readonly<Record<RestaurantRoleKey, readonly RestaurantAction[]>> = {
-  cashier: [
-    'menu.view',
-    'orders.create',
-    'orders.view',
-    'orders.cancel',
-    'orders.prices',
-    'serve',
-    'pickup',
-    'deliver',
-    'tables.view',
-    'waiter.assign',
-    'payments.take',
-    'payments.refund',
-    'shifts.use',
-    'stock.waste',
-    'delivery.manage',
-  ],
+  cashier: CASHIER_ACTIONS,
+  // Works the till like a cashier, and approves what a cashier may not do alone.
+  supervisor: [...CASHIER_ACTIONS, 'discounts.approve'],
   waiter: ['waiter.view', 'serve', 'tables.view'],
   kitchen: ['kitchen.view', 'kitchen.update', 'stock.waste', 'stock.batch'],
   // The cafe's bar: drink tickets, waste and batch prep (cold brew, syrups).
@@ -140,7 +156,6 @@ export const ROLE_ACTIONS: Readonly<Record<RestaurantRoleKey, readonly Restauran
   // The rider: their own run on the delivery screen.
   delivery: ['delivery.ride'],
   // Supermarket roles: they hold no restaurant action (see the supermarket module).
-  supervisor: [],
   branch_manager: [],
   picker: [],
   buyer: [],
@@ -255,6 +270,37 @@ export function orderTotals(input: {
   }
   const tax = percentOf(net.add(service), input.taxRate);
   return { subtotal, discount: input.discount, service, tax, total: net.add(service).add(tax) };
+}
+
+/**
+ * Whether a discount typed at the till is above what a cashier may give
+ * alone: more than `limitPercent` of the subtotal. No limit: never.
+ */
+export function discountNeedsApproval(
+  discount: Decimal,
+  subtotal: Decimal,
+  limitPercent: Decimal | null,
+): boolean {
+  if (limitPercent === null || !discount.isPositive()) return false;
+  return discount.compare(percentOf(subtotal, limitPercent)) > 0;
+}
+
+// ---------------------------------------------------------------------------
+// Tables: one bill from two orders
+// ---------------------------------------------------------------------------
+
+/**
+ * The status two orders have once they are one bill, or null when they may
+ * not be joined yet: one still cooking and one already on the table would
+ * send served dishes back to the kitchen's screen.
+ */
+export function mergedStatus(a: OrderStatus, b: OrderStatus): OrderStatus | null {
+  const pair = [a, b];
+  const cooking = (s: OrderStatus): boolean => s === 'new' || s === 'preparing';
+  const done = (s: OrderStatus): boolean => s === 'ready' || s === 'served';
+  if (pair.every(cooking)) return pair.includes('preparing') ? 'preparing' : 'new';
+  if (pair.every(done)) return pair.includes('ready') ? 'ready' : 'served';
+  return null;
 }
 
 // ---------------------------------------------------------------------------
