@@ -423,7 +423,7 @@ describe('online — the order page', () => {
     const form = {
       name: 'Mona Hassan',
       phone: '0100 123 4567',
-      address: '12 Abbas El Akkad, Nasr City',
+      address: '12 Abbas El Akkad\nNasr City',
       payment: 'cash',
     };
     const small = await pub.post(`/${slug}/orders`).send({

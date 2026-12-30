@@ -258,12 +258,14 @@
   margin: 0;
   color: var(--text-secondary);
 }
+/* Only while an invoice is open: the shell loads this file on every page, and
+   without the :has() every other print in the product came out blank. */
 @media print {
-  body * {
+  body:has(#billing-invoice) * {
     visibility: hidden;
   }
-  #billing-invoice,
-  #billing-invoice * {
+  body:has(#billing-invoice) #billing-invoice,
+  body:has(#billing-invoice) #billing-invoice * {
     visibility: visible;
   }
   #billing-invoice {

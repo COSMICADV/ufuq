@@ -24,7 +24,11 @@ import {
   ValidateNested,
 } from 'class-validator';
 
-import { NoControlCharacters, TrimmedText } from '../company-structure/validation.js';
+import {
+  MultilineText,
+  NoControlCharacters,
+  TrimmedText,
+} from '../company-structure/validation.js';
 import { DecimalString, IsAmount } from '../payroll/dto/payroll.dto.js';
 
 import { ApprovalDto } from './approvals.dto.js';
@@ -44,6 +48,24 @@ function Text(max: number): PropertyDecorator {
     IsString()(target, key);
     MaxLength(max)(target, key);
     NoControlCharacters()(target, key);
+  };
+}
+
+/** Text written in a box of several lines. */
+function LongText(max: number): PropertyDecorator {
+  return (target, key) => {
+    MultilineText()(target, key);
+    IsString()(target, key);
+    MaxLength(max)(target, key);
+  };
+}
+
+/** The same, where an explicit null clears it. */
+function OptionalLongText(max: number): PropertyDecorator {
+  return (target, key) => {
+    IsOptional()(target, key);
+    ValidateIf((_: unknown, v: unknown) => v !== null)(target, key);
+    LongText(max)(target, key);
   };
 }
 
@@ -284,16 +306,16 @@ export class OptionDto {
 }
 
 class ItemFields {
-  @OptionalText(600)
+  @OptionalLongText(600)
   description?: string | null;
 
-  @OptionalText(1000)
+  @OptionalLongText(1000)
   ingredients?: string | null;
 
-  @OptionalText(4000)
+  @OptionalLongText(4000)
   recipe?: string | null;
 
-  @OptionalText(2000)
+  @OptionalLongText(2000)
   prep_instructions?: string | null;
 
   /** The item's code with the tax authority, for e-receipts. */
@@ -482,7 +504,7 @@ export class CreateOrderDto {
   customer_phone?: string | null;
 
   @ValidateIf((dto: CreateOrderDto) => dto.type === 'delivery')
-  @Text(400)
+  @LongText(400)
   @MinLength(3)
   delivery_address?: string | null;
 
@@ -584,7 +606,7 @@ export class StatusDto {
 export class CancelDto {
   /** Free text: required without a listed reason, else an optional note. */
   @ValidateIf((dto: CancelDto) => dto.reason_id === undefined || dto.reason !== undefined)
-  @Text(300)
+  @LongText(300)
   @MinLength(2)
   reason?: string;
 
@@ -1120,7 +1142,7 @@ export class PlaceMenuOrderDto {
   mode!: 'delivery' | 'pickup';
 
   @ValidateIf((dto: PlaceMenuOrderDto) => dto.mode === 'delivery')
-  @Text(400)
+  @LongText(400)
   @MinLength(5)
   address?: string | null;
 

@@ -560,7 +560,8 @@ function PayForm({
   const key = useRef(newClientKey());
   const method = active.find((m) => m.id === methodId);
 
-  useEffect(() => setAmount(due), [due]);
+  // By item, the next guest's share starts empty; by amount, at what is left.
+  useEffect(() => setAmount(picked ? '0.00' : due), [due]);
   const pick = (next: ReadonlyMap<string, number> | null): void => {
     setPicked(next);
     setProblem(null);

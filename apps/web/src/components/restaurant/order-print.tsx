@@ -103,7 +103,7 @@ export function OrderReceipt({
       <header>
         <strong>{me.receipt?.company || order.branch.name}</strong>
         {me.receipt?.company ? <span>{order.branch.name}</span> : null}
-        {branch?.address ? <span>{branch.address}</span> : null}
+        {branch?.address ? <span dir="auto">{branch.address}</span> : null}
         {branch?.phone ? <span dir="ltr">{branch.phone}</span> : null}
         {me.receipt?.tax_number ? (
           <span>{t('restaurant.print.tax_number', { number: me.receipt.tax_number })}</span>
@@ -122,7 +122,7 @@ export function OrderReceipt({
         {order.type === 'delivery' ? (
           <>
             {order.customer_phone ? <span dir="ltr">{order.customer_phone}</span> : null}
-            {order.delivery_address ? <span>{order.delivery_address}</span> : null}
+            {order.delivery_address ? <span dir="auto">{order.delivery_address}</span> : null}
           </>
         ) : null}
       </p>
@@ -145,7 +145,7 @@ export function OrderReceipt({
       <dl>
         {row(t('restaurant.totals.subtotal'), m(totals.subtotal))}
         {totals.discount !== '0.00'
-          ? row(t('restaurant.totals.discount'), `−${m(totals.discount)}`)
+          ? row(t('restaurant.totals.discount'), `\u200e−${m(totals.discount)}`)
           : null}
         {totals.service !== '0.00'
           ? row(t('restaurant.totals.service', { rate: totals.service_rate }), m(totals.service))

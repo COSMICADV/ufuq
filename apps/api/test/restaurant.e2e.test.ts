@@ -444,6 +444,7 @@ describe('restaurant — access and setup', () => {
       description: 'Beef, lettuce, tomato',
       price: '0.00',
       recipe: '180 g beef patty',
+      prep_instructions: 'Toast the bun.\r\nThree minutes a side.',
       sizes: [
         { name: 'Single', price: '120.00' },
         { name: 'Double', price: '170.00' },
@@ -455,6 +456,12 @@ describe('restaurant — access and setup', () => {
     });
     expect(item.status).toBe(201);
     burger = item.body.data.id as string;
+    // Steps are written on several lines; anything invisible is still refused.
+    expect(item.body.data.prep_instructions).toBe('Toast the bun.\nThree minutes a side.');
+    const hidden = await owner
+      .patch(`/restaurant/menu/items/${burger}`)
+      .send({ prep_instructions: 'Toast\u202e' });
+    expect(hidden.status).toBe(422);
     sizeLarge =
       (item.body.data.sizes as { id: string; name: string }[]).find((s) => s.name === 'Double')
         ?.id ?? '';

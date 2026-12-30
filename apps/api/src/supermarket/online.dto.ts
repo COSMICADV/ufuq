@@ -16,7 +16,11 @@ import {
   ValidateNested,
 } from 'class-validator';
 
-import { NoControlCharacters, TrimmedText } from '../company-structure/validation.js';
+import {
+  MultilineText,
+  NoControlCharacters,
+  TrimmedText,
+} from '../company-structure/validation.js';
 import { DecimalString, IsAmount } from '../payroll/dto/payroll.dto.js';
 
 import { PAY_KINDS } from './online-rules.js';
@@ -78,7 +82,9 @@ export class PlaceOrderDto {
   @MinLength(5)
   phone!: string;
 
-  @Text(400)
+  @MultilineText()
+  @IsString()
+  @MaxLength(400)
   @MinLength(5)
   address!: string;
 
