@@ -455,7 +455,7 @@
   font-weight: 600;
 }
 .pstart__art em {
-  color: var(--home-blue, #007cfc);
+  color: var(--home-blue, var(--readable-blue));
   font-style: italic;
 }
 .pstart__signin {

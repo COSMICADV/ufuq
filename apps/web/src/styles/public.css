@@ -314,6 +314,6 @@
   font-weight: 600;
 }
 .public-activity a {
-  color: #006fc0;
+  color: var(--readable-blue);
   font-weight: 500;
 }

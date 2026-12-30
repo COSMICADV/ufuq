@@ -72,7 +72,7 @@
   cursor: pointer;
 }
 .billing-period button.is-active {
-  background: #006fc0;
+  background: var(--fill-blue);
   color: #fff;
 }
 .billing-period__save {
@@ -103,8 +103,8 @@
   background: var(--bg-surface);
 }
 .billing-plan--current {
-  border-color: #006fc0;
-  box-shadow: 0 0 0 1px #006fc0;
+  border-color: var(--fill-blue);
+  box-shadow: 0 0 0 1px var(--fill-blue);
 }
 .billing-plan header {
   display: flex;
@@ -165,8 +165,8 @@
   inset-block-start: 0.45em;
   inline-size: 10px;
   block-size: 6px;
-  border-left: 2px solid #006fc0;
-  border-bottom: 2px solid #006fc0;
+  border-left: 2px solid var(--fill-blue);
+  border-bottom: 2px solid var(--fill-blue);
   transform: rotate(-45deg);
 }
 .billing-plan__action {
