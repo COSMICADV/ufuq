@@ -25,11 +25,23 @@ import type {
   MenuItem,
   Order,
   OrderEvent,
+  OrderInput,
   OrderType,
   PersonRef,
   RestaurantMe,
   Table,
 } from '../../lib/restaurant';
+import { loadDeliveryApps, loadZones, withOffers } from '../../lib/growth';
+import type { DeliveryApp, DeliveryZone } from '../../lib/growth';
+import { cached, discard, enqueue, flush, isOffline, queued } from '../../lib/offline';
+import type { QueuedSale } from '../../lib/offline';
+import {
+  needsConnection,
+  nextOfflineLabel,
+  offlineBody,
+  offlineOrder,
+  queueKey,
+} from '../../lib/restaurant-offline';
 import { choiceProblem, choicesMinor, defaultChoices, toggleChoice } from '../../lib/cafe';
 import { loadPaymentMethods } from '../../lib/restaurant';
 import type { PaymentMethod } from '../../lib/restaurant';
@@ -39,8 +51,10 @@ import { LoadingState } from '../settings/screen-states';
 import {
   BranchPicker,
   canDo,
+  clock,
   LiveIndicator,
   money,
+  Reserved,
   RestaurantGate,
   restaurantBase,
   SoundToggle,
@@ -153,6 +167,13 @@ function PosScreen({
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [address, setAddress] = useState('');
+  // Delivery: the branch's areas (none: no fee at the till) and the delivery apps.
+  const [zones, setZones] = useState<readonly DeliveryZone[]>([]);
+  const [zoneId, setZoneId] = useState('');
+  const [apps, setApps] = useState<readonly DeliveryApp[]>([]);
+  const [appId, setAppId] = useState<string | null>(null);
+  const [appRef, setAppRef] = useState('');
+  const [methods, setMethods] = useState<readonly PaymentMethod[]>([]);
   const [notes, setNotes] = useState('');
   const [discount, setDiscount] = useState('');
   const [discountReason, setDiscountReason] = useState('');
@@ -187,9 +208,34 @@ function PosScreen({
 
   const loadAll = useCallback(() => {
     setMenuError(false);
-    loadMenu(locale).then(setMenu, () => setMenuError(true));
+    cached('restaurant.menu', () => loadMenu(locale)).then(
+      (value) => setMenu(withOffers(value)),
+      () => setMenuError(true),
+    );
   }, [locale]);
   useEffect(loadAll, [loadAll]);
+  // Prices change by themselves when an offer starts or ends.
+  const changeIn = menu?.offers_change_in ?? null;
+  useEffect(() => {
+    if (changeIn === null) return;
+    // A moment into the minute, so the server's clock has turned too.
+    const timer = window.setTimeout(loadAll, changeIn * 60_000 + 2_000);
+    return () => window.clearTimeout(timer);
+  }, [changeIn, menu, loadAll]);
+  // A dish already in the order follows the menu's price of now.
+  useEffect(() => {
+    if (!menu) return;
+    setCart((current) =>
+      current.map((l) => ({ ...l, item: menu.items.find((i) => i.id === l.item.id) ?? l.item })),
+    );
+  }, [menu]);
+  useEffect(() => {
+    cached('restaurant.apps', () => loadDeliveryApps(locale)).then(setApps, () => undefined);
+    cached('restaurant.methods', () => loadPaymentMethods(locale)).then(
+      setMethods,
+      () => undefined,
+    );
+  }, [locale]);
   useEffect(() => {
     // No stamp card (or no right to read it) is simply no card.
     loadStampProgram(locale).then(
@@ -200,8 +246,19 @@ function PosScreen({
 
   const refreshTables = useCallback(() => {
     if (!branchId || !canDo(me, 'tables.view')) return;
-    loadTables(locale, branchId).then(setTables, () => undefined);
+    cached(`restaurant.tables.${branchId}`, () => loadTables(locale, branchId)).then(
+      setTables,
+      () => undefined,
+    );
   }, [locale, branchId, me]);
+  useEffect(() => {
+    setZoneId('');
+    if (!branchId) return;
+    cached(`restaurant.zones.${branchId}`, () => loadZones(locale, branchId)).then(
+      setZones,
+      () => undefined,
+    );
+  }, [locale, branchId]);
   useEffect(() => {
     refreshTables();
     if (branchId && canDo(me, 'tables.view'))
@@ -221,6 +278,36 @@ function PosScreen({
     [play, refreshTables],
   );
   const live = useLiveOrders(locale, 'active', branchId, onEvent);
+
+  // Orders this device could not send yet.
+  const owner = queueKey(me);
+  const [waiting, setWaiting] = useState<readonly QueuedSale[]>([]);
+  const [offlineNow, setOfflineNow] = useState(false);
+  const reload = live.reload;
+  const sync = useCallback(async (): Promise<void> => {
+    if (queued(owner).length > 0) {
+      const result = await flush(owner, (body) =>
+        createOrder(locale, body as unknown as OrderInput),
+      );
+      if (result.sent > 0) reload();
+      setOfflineNow(result.left > 0);
+    } else setOfflineNow(false);
+    setWaiting(queued(owner));
+  }, [locale, owner, reload]);
+  useEffect(() => {
+    void sync();
+    const timer = window.setInterval(() => void sync(), 20_000);
+    const online = (): void => void sync();
+    window.addEventListener('online', online);
+    // Lets the till open again after a reload without a connection.
+    if ('serviceWorker' in navigator)
+      void navigator.serviceWorker.register('/till-sw.js').catch(() => undefined);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('online', online);
+    };
+  }, [sync]);
+  const refused = waiting.filter((w) => w.error);
 
   const items = useMemo(() => {
     if (!menu) return [];
@@ -288,12 +375,19 @@ function PosScreen({
     serviceRate: branch?.service_rate ?? '0',
     pricesIncludeTax: me.cafe?.prices_include_tax ?? false,
   });
+  const zone = type === 'delivery' ? (zones.find((z) => z.id === zoneId) ?? null) : null;
+  // Outside VAT and service, as the server adds it.
+  const grand = fromMinor(toMinor(totals.total) + toMinor(zone?.fee ?? '0'));
   const count = cart.reduce((sum, l) => sum + l.quantity, 0);
   const limit = me.cafe?.discount_limit ?? null;
   const overLimit = limit !== null && manualMinor > percentMinor(toMinor(totals.subtotal), limit);
   // The cafe: a counter order is paid before it is made, in the same step.
   const counter =
-    (me.cafe?.counter_first ?? false) && type !== 'dine_in' && canDo(me, 'payments.take');
+    (me.cafe?.counter_first ?? false) &&
+    type !== 'dine_in' &&
+    // An app's order is already paid, through the app.
+    !appId &&
+    canDo(me, 'payments.take');
   const [paying, setPaying] = useState(false);
   const table = tables.find((x) => x.id === tableId) ?? null;
 
@@ -308,11 +402,80 @@ function PosScreen({
     setRegular(null);
     setFreeKey(null);
     setAddress('');
+    setZoneId('');
+    setAppRef('');
     setTableId(null);
     setWaiterId('default');
     setErrors({});
     setFailure(null);
     clientKey.current = newClientKey();
+  };
+
+  /** No connection: keep the order on this device, and give the kitchen its paper. */
+  const keep = (input: OrderInput): void => {
+    setOfflineNow(true);
+    if (!branch) return;
+    if (needsConnection(input)) {
+      setPaying(false);
+      setFailure(t('restaurant.offline.needs_connection'));
+      return;
+    }
+    const label = nextOfflineLabel();
+    const takenAt = new Date();
+    const kept = enqueue(owner, {
+      client_key: input.client_key,
+      queued_at: takenAt.toISOString(),
+      body: offlineBody(input, label, takenAt) as unknown as Record<string, unknown>,
+    });
+    if (!kept) {
+      // Nowhere to keep it: the same key is used when they try again.
+      setFailure(t('restaurant.pos.send_failed'));
+      return;
+    }
+    const order = offlineOrder({
+      input,
+      label,
+      takenAt,
+      branch,
+      table,
+      totals: {
+        subtotal: totals.subtotal,
+        discount: fromMinor(manualMinor),
+        service: totals.service,
+        tax: totals.tax,
+        delivery_fee: zone?.fee ?? '0.00',
+        total: grand,
+        tax_rate: branch.tax_rate,
+        service_rate: branch.service_rate,
+      },
+      methodName: (id) => methods.find((x) => x.id === id)?.name ?? '',
+      lines: cart.map((l) => ({
+        id: l.key,
+        menu_item_id: l.item.id,
+        name: l.item.name,
+        size_name: l.item.sizes.find((s) => s.id === l.sizeId)?.name ?? null,
+        quantity: l.quantity,
+        options: [
+          ...choiceNames(l.item, l.choiceIds).map((name) => ({ kind: 'choice' as const, name })),
+          ...l.item.options
+            .filter((o) => l.optionIds.includes(o.id))
+            .map((o) => ({ kind: o.kind, name: o.name })),
+        ],
+        notes: l.notes || null,
+        image_version: null,
+        line_total: fromMinor(unitMinor(l) * BigInt(l.quantity)),
+      })),
+    });
+    setPaying(false);
+    setWaiting(queued(owner));
+    setConfirmed(order);
+    // The kitchen's screen will not hear of it: its paper always prints.
+    printer.print(order, [
+      'ticket',
+      ...(auto.receipt && order.payment?.status === 'paid' ? (['receipt'] as const) : []),
+    ]);
+    reset();
+    setCartOpen(false);
   };
 
   const confirm = async (
@@ -325,6 +488,7 @@ function PosScreen({
       if (!customerName.trim()) problems.customer_name = t('validation.required');
       if (!customerPhone.trim()) problems.customer_phone = t('validation.required');
       if (!address.trim()) problems.delivery_address = t('validation.required');
+      if (zones.length > 0 && !zone) problems.zone_id = t('validation.required');
     }
     if (discount.trim() && !isMoney(discount)) problems.discount = t('validation.invalid');
     if (totals.discountTooLarge) problems.discount = t('restaurant.pos.discount_too_large');
@@ -341,45 +505,52 @@ function PosScreen({
       approved.current = given ? { minor: manualMinor, approval: given } : null;
     }
     // Nothing to pay (a free item alone) goes straight through.
-    if (counter && !payments && toMinor(totals.total) > 0n) {
+    if (counter && !payments && toMinor(grand) > 0n) {
       setPaying(true);
       return;
     }
     setSubmitting(true);
     setFailure(null);
+    const input: OrderInput = {
+      client_key: clientKey.current,
+      branch_id: branch.id,
+      type,
+      ...(type === 'dine_in' && tableId ? { table_id: tableId } : {}),
+      ...(type === 'dine_in' && waiterId !== 'default'
+        ? { waiter_id: waiterId === 'none' ? null : waiterId }
+        : {}),
+      ...(customerName.trim() ? { customer_name: customerName.trim() } : {}),
+      ...(customerPhone.trim() ? { customer_phone: customerPhone.trim() } : {}),
+      ...(type === 'delivery'
+        ? { delivery_address: address.trim(), ...(zone ? { zone_id: zone.id } : {}) }
+        : {}),
+      ...(appId && type === 'takeaway'
+        ? { app_id: appId, ...(appRef.trim() ? { app_reference: appRef.trim() } : {}) }
+        : {}),
+      ...(notes.trim() ? { notes: notes.trim() } : {}),
+      ...(discount.trim() && isMoney(discount) && toMinor(discount) > 0n
+        ? {
+            discount: fromMinor(toMinor(discount)),
+            ...(discountReason ? { discount_reason_id: discountReason } : {}),
+            ...(discountNote.trim() ? { discount_note: discountNote.trim() } : {}),
+            ...(approved.current ? { approval: approved.current.approval } : {}),
+          }
+        : {}),
+      ...(regular ? { customer_id: regular.customer.id } : {}),
+      ...(regular && freeLine ? { redeem_line: freeIndex } : {}),
+      items: cart.map((l) => ({
+        menu_item_id: l.item.id,
+        ...(l.sizeId ? { size_id: l.sizeId } : {}),
+        ...(l.optionIds.length > 0 ? { option_ids: l.optionIds } : {}),
+        ...(l.choiceIds.length > 0 ? { choice_ids: l.choiceIds } : {}),
+        quantity: l.quantity,
+        ...(l.notes ? { notes: l.notes } : {}),
+      })),
+      ...(payments ? { payments } : {}),
+    };
     try {
-      const order = await createOrder(locale, {
-        client_key: clientKey.current,
-        branch_id: branch.id,
-        type,
-        ...(type === 'dine_in' && tableId ? { table_id: tableId } : {}),
-        ...(type === 'dine_in' && waiterId !== 'default'
-          ? { waiter_id: waiterId === 'none' ? null : waiterId }
-          : {}),
-        ...(customerName.trim() ? { customer_name: customerName.trim() } : {}),
-        ...(customerPhone.trim() ? { customer_phone: customerPhone.trim() } : {}),
-        ...(type === 'delivery' ? { delivery_address: address.trim() } : {}),
-        ...(notes.trim() ? { notes: notes.trim() } : {}),
-        ...(discount.trim() && isMoney(discount) && toMinor(discount) > 0n
-          ? {
-              discount: fromMinor(toMinor(discount)),
-              ...(discountReason ? { discount_reason_id: discountReason } : {}),
-              ...(discountNote.trim() ? { discount_note: discountNote.trim() } : {}),
-              ...(approved.current ? { approval: approved.current.approval } : {}),
-            }
-          : {}),
-        ...(regular ? { customer_id: regular.customer.id } : {}),
-        ...(regular && freeLine ? { redeem_line: freeIndex } : {}),
-        items: cart.map((l) => ({
-          menu_item_id: l.item.id,
-          ...(l.sizeId ? { size_id: l.sizeId } : {}),
-          ...(l.optionIds.length > 0 ? { option_ids: l.optionIds } : {}),
-          ...(l.choiceIds.length > 0 ? { choice_ids: l.choiceIds } : {}),
-          quantity: l.quantity,
-          ...(l.notes ? { notes: l.notes } : {}),
-        })),
-        ...(payments ? { payments } : {}),
-      });
+      const order = await createOrder(locale, input);
+      setOfflineNow(false);
       setPaying(false);
       setConfirmed(order);
       printer.print(order, [
@@ -391,6 +562,10 @@ function PosScreen({
       live.reload();
       refreshTables();
     } catch (error) {
+      if (isOffline(error)) {
+        keep(input);
+        return;
+      }
       if (error instanceof ApiError && error.code === 'STOCK_INSUFFICIENT') {
         // Phase R2: an ingredient is short in the branch's kitchen store.
         const name =
@@ -420,6 +595,10 @@ function PosScreen({
                 : 'restaurant.discount.pin_wrong',
             ),
           );
+          return;
+        }
+        if (error.fields.app_reference) {
+          setFailure(t('restaurant.growth.app_twice'));
           return;
         }
         if (mapped.redeem_line && regular) {
@@ -484,6 +663,35 @@ function PosScreen({
       {/* Phase R3: the cashier's drawer. */}
       <ShiftBar locale={locale} t={t} me={me} branchId={branch?.id ?? null} />
 
+      {offlineNow || waiting.length > 0 ? (
+        <div className="store-offline" role="status">
+          {offlineNow ? <p>{t('restaurant.offline.no_connection')}</p> : null}
+          {waiting.length > refused.length ? (
+            <p>
+              {t('restaurant.offline.waiting', { count: String(waiting.length - refused.length) })}
+            </p>
+          ) : null}
+          {refused.map((w) => (
+            <p key={w.client_key}>
+              {t('restaurant.offline.refused', {
+                name: String(w.body.notes ?? '').split(' · ')[0] ?? '',
+                time: clock(w.queued_at, locale),
+              })}{' '}
+              <button
+                type="button"
+                className="restaurant-link"
+                onClick={() => {
+                  discard(owner, w.client_key);
+                  setWaiting(queued(owner));
+                }}
+              >
+                {t('restaurant.offline.dismiss')}
+              </button>
+            </p>
+          ))}
+        </div>
+      ) : null}
+
       {alerts.length > 0 ? (
         <div className="pos__alerts" role="alert">
           {alerts.map((a) => (
@@ -514,11 +722,12 @@ function PosScreen({
                 key={value}
                 type="button"
                 role="radio"
-                aria-checked={type === value}
+                aria-checked={type === value && !(value === 'takeaway' && appId)}
                 className="pos__type"
                 disabled={value === 'dine_in' && !canDo(me, 'tables.view')}
                 onClick={() => {
                   setType(value);
+                  setAppId(null);
                   setErrors({});
                   if (value === 'dine_in' && !tableId) setPickingTable(true);
                 }}
@@ -529,6 +738,23 @@ function PosScreen({
                 {t(`restaurant.type.${value}`)}
               </button>
             ))}
+            {apps.length > 0 && canDo(me, 'payments.take') ? (
+              <button
+                type="button"
+                role="radio"
+                aria-checked={appId !== null}
+                className="pos__type"
+                onClick={() => {
+                  // The app's courier collects it, like a take-away.
+                  setType('takeaway');
+                  setAppId(appId ?? apps[0]?.id ?? null);
+                  setErrors({});
+                }}
+              >
+                <span aria-hidden="true">📱</span>
+                {t('restaurant.growth.app_order')}
+              </button>
+            ) : null}
           </div>
           <div className="pos__filters">
             <input
@@ -617,6 +843,11 @@ function PosScreen({
                           ? t('restaurant.pos.from', { price: money(fromPrice(item), me, locale) })
                           : money(item.price, me, locale)}
                       </span>
+                      {item.offer ? (
+                        <span className="pos__offer">
+                          {item.offer.name} <bdi dir="ltr">−{Number(item.offer.percent)}%</bdi>
+                        </span>
+                      ) : null}
                       {!item.available ? (
                         <span className="pos__soldout">{t('restaurant.menu.unavailable')}</span>
                       ) : null}
@@ -646,13 +877,21 @@ function PosScreen({
 
           {confirmed ? (
             <div className="pos__confirmed" role="status">
-              <strong>{t('restaurant.pos.sent', { number: String(confirmed.number) })}</strong>
+              <strong>
+                {confirmed.offline_label
+                  ? t('restaurant.offline.saved', { name: confirmed.offline_label })
+                  : t('restaurant.pos.sent', { number: String(confirmed.number) })}
+              </strong>
               <span>
-                {confirmed.payment?.status === 'paid' && confirmed.type !== 'dine_in'
-                  ? t('restaurant.counter.paid_help', {
-                      name: confirmed.customer_name ?? `#${String(confirmed.number)}`,
-                    })
-                  : t('restaurant.pos.sent_help')}
+                {confirmed.offline_label
+                  ? t('restaurant.offline.saved_help')
+                  : confirmed.payment?.status === 'paid' &&
+                      confirmed.type !== 'dine_in' &&
+                      !confirmed.app
+                    ? t('restaurant.counter.paid_help', {
+                        name: confirmed.customer_name ?? `#${String(confirmed.number)}`,
+                      })
+                    : t('restaurant.pos.sent_help')}
               </span>
               <div className="pos__toolbar">
                 <Button
@@ -677,7 +916,7 @@ function PosScreen({
                 ) : null}
               </div>
               {/* Phase R3: take the money now (or later, from the order). */}
-              {canDo(me, 'payments.take') && confirmed.payment ? (
+              {canDo(me, 'payments.take') && confirmed.payment && !confirmed.offline_label ? (
                 <PaymentSection
                   key={confirmed.id}
                   locale={locale}
@@ -693,7 +932,7 @@ function PosScreen({
                     )
                       printer.print(next, ['receipt']);
                   }}
-                  startOpen={confirmed.type !== 'dine_in'}
+                  startOpen={confirmed.type !== 'dine_in' && confirmed.payment.status !== 'paid'}
                 />
               ) : null}
             </div>
@@ -768,6 +1007,31 @@ function PosScreen({
                 freeLine ? 1 : 0,
               )}
             />
+            {appId ? (
+              <div className="pos__customer">
+                <Field label={t('restaurant.growth.app_name')}>
+                  <Select value={appId} onChange={(e) => setAppId(e.target.value)}>
+                    {apps.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field
+                  label={t('restaurant.growth.app_reference')}
+                  {...(errors.app_reference ? { error: errors.app_reference } : {})}
+                >
+                  <Input
+                    value={appRef}
+                    maxLength={60}
+                    dir="ltr"
+                    autoComplete="off"
+                    onChange={(e) => setAppRef(e.target.value)}
+                  />
+                </Field>
+              </div>
+            ) : null}
             {type !== 'dine_in' ? (
               <div className="pos__customer">
                 <Field
@@ -801,6 +1065,22 @@ function PosScreen({
                   />
                 </Field>
               </div>
+            ) : null}
+            {type === 'delivery' && zones.length > 0 ? (
+              <Field
+                label={t('restaurant.growth.zone')}
+                required
+                {...(errors.zone_id ? { error: errors.zone_id } : {})}
+              >
+                <Select value={zoneId} onChange={(e) => setZoneId(e.target.value)}>
+                  <option value="">{t('restaurant.growth.choose_zone')}</option>
+                  {zones.map((z) => (
+                    <option key={z.id} value={z.id}>
+                      {z.name} · {money(z.fee, me, locale)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
             ) : null}
             {type === 'delivery' ? (
               <Field
@@ -948,9 +1228,15 @@ function PosScreen({
                 <dd>{money(totals.tax, me, locale)}</dd>
               </div>
             ) : null}
+            {zone ? (
+              <div>
+                <dt>{t('restaurant.print.delivery_fee')}</dt>
+                <dd>{money(zone.fee, me, locale)}</dd>
+              </div>
+            ) : null}
             <div className="pos__grand">
               <dt>{t('restaurant.totals.total')}</dt>
-              <dd>{money(totals.total, me, locale)}</dd>
+              <dd>{money(grand, me, locale)}</dd>
             </div>
           </dl>
 
@@ -970,7 +1256,7 @@ function PosScreen({
               onClick={() => void confirm()}
             >
               {t(counter ? 'restaurant.counter.charge' : 'restaurant.pos.confirm', {
-                total: money(totals.total, me, locale),
+                total: money(grand, me, locale),
               })}
             </Button>
           </div>
@@ -1002,7 +1288,7 @@ function PosScreen({
 
       <button type="button" className="pos__cart-bar" onClick={() => setCartOpen(true)}>
         <span>{t('restaurant.pos.view_order', { count: String(count) })}</span>
-        <strong>{money(totals.total, me, locale)}</strong>
+        <strong>{money(grand, me, locale)}</strong>
       </button>
 
       {choosing ? (
@@ -1024,7 +1310,7 @@ function PosScreen({
           t={t}
           me={me}
           locale={locale}
-          total={totals.total}
+          total={grand}
           busy={submitting}
           failure={failure}
           onClose={() => setPaying(false)}
@@ -1035,6 +1321,7 @@ function PosScreen({
       <TablePicker
         t={t}
         open={pickingTable}
+        timeZone={me.time_zone}
         tables={tables}
         selected={tableId}
         onClose={() => setPickingTable(false)}
@@ -1282,11 +1569,13 @@ function TablePicker({
   t,
   open,
   tables,
+  timeZone,
   selected,
   onClose,
   onPick,
 }: {
   readonly t: Translator;
+  readonly timeZone: string;
   readonly open: boolean;
   readonly tables: readonly Table[];
   readonly selected: string | null;
@@ -1319,6 +1608,7 @@ function TablePicker({
                     ? t('restaurant.tables.occupied', { number: String(table.occupied_by.number) })
                     : t('restaurant.tables.free')}
                 </small>
+                <Reserved t={t} table={table} timeZone={timeZone} />
               </button>
             </li>
           ))}
@@ -1355,7 +1645,7 @@ function CounterPay({
   const [tendered, setTendered] = useState('');
   const [tip, setTip] = useState('');
   useEffect(() => {
-    loadPaymentMethods(locale).then(
+    cached('restaurant.methods', () => loadPaymentMethods(locale)).then(
       (list) => {
         const active = list.filter((m) => m.active);
         setMethods(active);

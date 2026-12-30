@@ -7,9 +7,9 @@ import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import type { Order, OrderLine, RestaurantMe } from '../../lib/restaurant';
-import { stationTickets } from '../../lib/restaurant';
+import { comboName, soldLines, stationTickets } from '../../lib/restaurant';
 
-import { lineDetail, money } from './restaurant-parts';
+import { kitchenDetail, lineDetail, money } from './restaurant-parts';
 
 import '../../styles/order-print.css';
 
@@ -90,6 +90,7 @@ export function OrderReceipt({
   const { totals, payment } = order;
   if (!totals || !payment) return null;
   const branch = me.branches.find((b) => b.id === order.branch.id);
+  const number = order.offline_label ?? String(order.number);
   const m = (value: string): string => money(value, me, locale);
   const paid = payment.status === 'paid' || payment.status === 'partially_refunded';
   const row = (label: string, value: string, strong = false): React.JSX.Element => (
@@ -111,7 +112,7 @@ export function OrderReceipt({
       </header>
       <p className="rest-slip__title">
         {t(paid ? 'restaurant.print.receipt_number' : 'restaurant.print.bill_number', {
-          number: String(order.number),
+          number,
         })}
       </p>
       <p>
@@ -122,19 +123,21 @@ export function OrderReceipt({
         {order.type === 'delivery' ? (
           <>
             {order.customer_phone ? <span dir="ltr">{order.customer_phone}</span> : null}
+            {order.zone ? <span>{order.zone.name}</span> : null}
             {order.delivery_address ? <span dir="auto">{order.delivery_address}</span> : null}
           </>
         ) : null}
       </p>
       <table>
         <tbody>
-          {order.items.map((line) => {
+          {soldLines(order).map((line) => {
             const detail = lineDetail(line);
             return (
               <tr key={line.id}>
                 <td>
                   {line.quantity} × {line.name}
                   {detail ? <small>{detail}</small> : null}
+                  {line.offer ? <small>{line.offer}</small> : null}
                 </td>
                 <td>{line.line_total ? m(line.line_total) : ''}</td>
               </tr>
@@ -229,7 +232,10 @@ function KitchenTicket({
   return (
     <article className="rest-slip rest-slip--kitchen">
       <header>
-        <strong>#{order.number}</strong>
+        <strong>{order.offline_label ?? `#${String(order.number)}`}</strong>
+        {order.app ? (
+          <span>{[order.app.name, order.app.reference].filter(Boolean).join(' · ')}</span>
+        ) : null}
         <span>{where(order, locale)}</span>
         {station ? <span>{station}</span> : null}
       </header>
@@ -244,13 +250,15 @@ function KitchenTicket({
       </p>
       <ul>
         {lines.map((line) => {
-          const detail = lineDetail(line);
+          const detail = kitchenDetail(line);
+          const combo = comboName(order, line);
           return (
             <li key={line.id}>
               <strong>
                 {line.quantity} × {line.name}
               </strong>
               {detail ? <span>{detail}</span> : null}
+              {combo ? <span>{t('restaurant.growth.in_combo', { name: combo })}</span> : null}
               {line.notes ? <em>✎ {line.notes}</em> : null}
             </li>
           );

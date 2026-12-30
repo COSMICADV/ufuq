@@ -4,7 +4,7 @@ import { createTranslator } from '@ufuq/i18n';
 import type { Locale, Translator } from '@ufuq/i18n';
 import { useCallback, useState } from 'react';
 
-import { FULFILMENT, setOrderStatus } from '../../lib/restaurant';
+import { FULFILMENT, setOrderStatus, soldLines } from '../../lib/restaurant';
 import type { Order, OrderEvent, RestaurantMe } from '../../lib/restaurant';
 import { Button } from '../design-system';
 
@@ -241,7 +241,7 @@ function Handover({
                         </p>
                       )}
                       <ul className="ticket__lines">
-                        {order.items.map((line) => {
+                        {soldLines(order).map((line) => {
                           const detail = lineDetail(line);
                           return (
                             <li key={line.id}>
@@ -283,7 +283,9 @@ function Handover({
                       <strong>#{order.number}</strong>
                       <TypeTag t={t} order={order} />
                       <span className="handover__items">
-                        {order.items.map((l) => `${String(l.quantity)}× ${l.name}`).join(', ')}
+                        {soldLines(order)
+                          .map((l) => `${String(l.quantity)}× ${l.name}`)
+                          .join(', ')}
                       </span>
                       <StatusBadge t={t} status={order.status} type={order.type} />
                       <small>{clock(order.created_at, locale)}</small>

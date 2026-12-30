@@ -305,6 +305,29 @@ function Body({
             />
           </section>
 
+          {(report.apps ?? []).length > 0 ? (
+            <section className="store-card rsales__section">
+              <h2>{t('restaurant.growth.apps')}</h2>
+              <p className="store-muted">{t('restaurant.growth.apps_report_help')}</p>
+              <DataTable
+                headers={[
+                  t('restaurant.growth.app_name'),
+                  t('restaurant.sales.orders'),
+                  t('restaurant.growth.app_total'),
+                  t('restaurant.growth.app_commission'),
+                  t('restaurant.growth.app_owes'),
+                ]}
+                rows={(report.apps ?? []).map((a) => [
+                  report.names.apps?.find((x) => x.id === a.app_id)?.name ?? '—',
+                  formatDecimal(String(a.orders), { locale }),
+                  money(a.total),
+                  money(a.commission),
+                  money(a.net),
+                ])}
+              />
+            </section>
+          ) : null}
+
           {!report.branch_id && report.by_branch.length > 1 ? (
             <section className="store-card rsales__section">
               <h2>{t('restaurant.sales.branches')}</h2>

@@ -27,7 +27,15 @@ export interface MenuPageItem {
   readonly name: string;
   readonly description: string | null;
   readonly price: string;
-  readonly sizes: readonly { readonly id: string; readonly name: string; readonly price: string }[];
+  /** A timed offer running now; `price` is already less it. Older API: absent. */
+  readonly offer?: { readonly name: string; readonly percent: string } | null;
+  readonly full_price?: string;
+  readonly sizes: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly price: string;
+    readonly full_price?: string;
+  }[];
   readonly options: readonly {
     readonly id: string;
     readonly kind: string;
@@ -46,6 +54,13 @@ export interface MenuPage {
   readonly delivery_fee: string;
   readonly min_order: string;
   readonly note: string | null;
+  /** Areas with their own fee and smallest order. Older API: absent. */
+  readonly zones?: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly fee: string;
+    readonly min_order: string;
+  }[];
   readonly tax_rate: string;
   readonly prices_include_tax: boolean;
   readonly categories: readonly { readonly id: string; readonly name: string }[];
@@ -190,6 +205,7 @@ export function menuTotals(
   cart: readonly MenuCartLine[],
   page: Pick<MenuPage, 'tax_rate' | 'prices_include_tax' | 'delivery_fee' | 'min_order'>,
   mode: MenuMode,
+  zone: { readonly fee: string; readonly min_order: string } | null = null,
 ): MenuCartTotals {
   const lines = cart.map(
     (l) => unitMinor(l.item, l.sizeId, l.optionIds, l.choiceIds) * BigInt(l.quantity),
@@ -202,9 +218,10 @@ export function menuTotals(
     serviceRate: '0',
     pricesIncludeTax: page.prices_include_tax,
   });
-  const fee = mode === 'delivery' ? toMinor(page.delivery_fee) : 0n;
+  const area = mode === 'delivery' ? zone : null;
+  const fee = mode === 'delivery' ? toMinor(area?.fee ?? page.delivery_fee) : 0n;
   const subtotal = toMinor(food.subtotal);
-  const min = toMinor(page.min_order);
+  const min = toMinor(area?.min_order ?? page.min_order);
   return {
     subtotal: food.subtotal,
     tax: food.tax,
@@ -220,6 +237,7 @@ export interface MenuOrderInput {
   readonly phone: string;
   readonly mode: MenuMode;
   readonly address?: string;
+  readonly zone_id?: string;
   readonly note?: string;
   readonly payment: DoorPay;
   readonly items: readonly {
@@ -310,7 +328,6 @@ export function saveMenuOnlineSettings(
 
 /** Online and delivery fields of an order (older API: absent). */
 export interface DeliveryFields {
-  readonly channel?: 'pos' | 'online';
   readonly pay_on?: DoorPay | null;
   readonly rider?: { readonly id: string; readonly name: string } | null;
   readonly out_at?: string | null;

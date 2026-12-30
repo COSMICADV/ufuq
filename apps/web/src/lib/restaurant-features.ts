@@ -51,7 +51,7 @@ export const RESTAURANT_SECTIONS: readonly RestaurantSection[] = [
       { key: 'orders' },
       { key: 'kds' },
       { key: 'delivery' },
-      { key: 'reservations', soon: true },
+      { key: 'reservations' },
       { key: 'shifts' },
     ],
   },
@@ -63,7 +63,7 @@ export const RESTAURANT_SECTIONS: readonly RestaurantSection[] = [
       { key: 'loyalty' },
       { key: 'discounts' },
       { key: 'coupons', soon: true },
-      { key: 'promotions', soon: true },
+      { key: 'promotions' },
     ],
   },
   {
@@ -149,7 +149,7 @@ export const RESTAURANT_HIGHLIGHTS: readonly RestaurantFeature[] = [
   { key: 'recipes' },
   { key: 'qr' },
   { key: 'cloud' },
-  { key: 'offline', soon: true },
+  { key: 'offline' },
 ];
 
 export function sectionIsSoon(section: RestaurantSection): boolean {

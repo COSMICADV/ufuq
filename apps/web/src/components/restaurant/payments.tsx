@@ -21,6 +21,7 @@ import {
   savePaymentMethod,
   saveReason,
   toMinor,
+  soldLines,
 } from '../../lib/restaurant';
 import type {
   Order,
@@ -555,7 +556,7 @@ function PayForm({
   const [problem, setProblem] = useState<string | null>(null);
   // Splitting by item: how many of each line this payment covers; null: by amount.
   const [picked, setPicked] = useState<ReadonlyMap<string, number> | null>(null);
-  const units = order.items.reduce((sum, l) => sum + l.quantity, 0);
+  const units = soldLines(order).reduce((sum, l) => sum + l.quantity, 0);
   // One key per payment being taken: a retry cannot take it twice.
   const key = useRef(newClientKey());
   const method = active.find((m) => m.id === methodId);
@@ -644,7 +645,7 @@ function PayForm({
       ) : null}
       {picked ? (
         <ul className="pay-items">
-          {order.items.map((line) => {
+          {soldLines(order).map((line) => {
             const left = line.quantity - (line.paid_quantity ?? 0);
             const take = picked.get(line.id) ?? 0;
             const set = (quantity: number): void => pick(new Map(picked).set(line.id, quantity));

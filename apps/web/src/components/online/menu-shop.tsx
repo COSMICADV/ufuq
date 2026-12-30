@@ -32,13 +32,21 @@ import type {
   MenuTracking,
 } from '../../lib/menu-online';
 import { fromMinor, newClientKey, toMinor } from '../../lib/restaurant';
-import { Button, EmptyState, Field, Input, Modal, Textarea } from '../design-system';
+import { Button, EmptyState, Field, Input, Modal, Select, Textarea } from '../design-system';
 import { LanguageSwitch } from '../language-switch';
 
 import { ShopPage, ShopTracking } from './shop';
 
 function money(amount: string, currency: string, locale: Locale): string {
   return formatMoney(amount, currency, { locale, showDecimals: true });
+}
+
+/** The cheapest area, for a price shown before one is chosen. */
+function lowestZone<T extends { readonly fee: string }>(zones: readonly T[]): T | null {
+  return zones.reduce<T | null>(
+    (low, z) => (low === null || toMinor(z.fee) < toMinor(low.fee) ? z : low),
+    null,
+  );
 }
 
 const CART_KEY = (slug: string): string => `ufuq.menu.${slug}.cart`;
@@ -124,6 +132,10 @@ function MenuShop({
   const [checkout, setCheckout] = useState(false);
   const [form, setForm] = useState({ name: '', phone: '', address: '', note: '' });
   const [payment, setPayment] = useState<DoorPay>('cash');
+  // Areas with their own fee; until one is chosen, the lowest fee is what the page can promise.
+  const zones = page.zones ?? [];
+  const [zoneId, setZoneId] = useState('');
+  const zone = zones.find((z) => z.id === zoneId) ?? null;
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -175,7 +187,7 @@ function MenuShop({
   }, [cart, slug]);
 
   const cur = (amount: string): string => money(amount, page.currency, locale);
-  const totals = menuTotals(cart, page, mode);
+  const totals = menuTotals(cart, page, mode, zone ?? lowestZone(zones));
   const short = toMinor(totals.short) > 0n;
   const count = cart.reduce((sum, l) => sum + l.quantity, 0);
   const shown = category ? page.items.filter((i) => i.category_id === category) : page.items;
@@ -199,6 +211,7 @@ function MenuShop({
     if (form.phone.trim().length < 5) problems.phone = t('validation.required');
     if (mode === 'delivery' && form.address.trim().length < 5)
       problems.address = t('validation.required');
+    if (mode === 'delivery' && zones.length > 0 && !zone) problems.zone = t('validation.required');
     setErrors(problems);
     if (Object.keys(problems).length) return;
     setBusy(true);
@@ -209,7 +222,9 @@ function MenuShop({
         name: form.name.trim(),
         phone: form.phone.trim(),
         mode,
-        ...(mode === 'delivery' ? { address: form.address.trim() } : {}),
+        ...(mode === 'delivery'
+          ? { address: form.address.trim(), ...(zone ? { zone_id: zone.id } : {}) }
+          : {}),
         ...(form.note.trim() ? { note: form.note.trim() } : {}),
         payment,
         items: cartToItems(cart),
@@ -222,7 +237,7 @@ function MenuShop({
         const mapped = issueKeys(error);
         if (mapped.phone) problems.phone = t('shop.bad_phone');
         if (mapped.items?.includes('too_small'))
-          setFailure(t('shop.below_minimum', { amount: cur(page.min_order) }));
+          setFailure(t('shop.below_minimum', { amount: cur(zone?.min_order ?? page.min_order) }));
         else if (Object.keys(mapped).some((k) => k.startsWith('items')))
           setFailure(t('shop.items_changed'));
         else if (mapped.mode) setFailure(t('menu_shop.mode_closed'));
@@ -239,7 +254,9 @@ function MenuShop({
 
   const terms = [
     page.delivery
-      ? t('menu_shop.terms_delivery', { fee: cur(page.delivery_fee), min: cur(page.min_order) })
+      ? zones.length > 0
+        ? t('menu_shop.terms_zones', { fee: cur(lowestZone(zones)?.fee ?? '0') })
+        : t('menu_shop.terms_delivery', { fee: cur(page.delivery_fee), min: cur(page.min_order) })
       : null,
     page.pickup ? t('menu_shop.terms_pickup') : null,
   ].filter(Boolean);
@@ -315,6 +332,22 @@ function MenuShop({
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
             />
           </Field>
+          {mode === 'delivery' && zones.length > 0 ? (
+            <Field
+              label={t('menu_shop.zone')}
+              required
+              {...(errors.zone ? { error: errors.zone } : {})}
+            >
+              <Select value={zoneId} onChange={(e) => setZoneId(e.target.value)}>
+                <option value="">{t('menu_shop.choose_zone')}</option>
+                {zones.map((z) => (
+                  <option key={z.id} value={z.id}>
+                    {z.name} · {cur(z.fee)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : null}
           {mode === 'delivery' ? (
             <Field
               label={t('shop.address')}
@@ -372,6 +405,11 @@ function MenuShop({
               <dd>{cur(totals.total)}</dd>
             </div>
           </dl>
+          {short ? (
+            <p className="shop__failure" role="status">
+              {t('shop.short', { amount: cur(totals.short) })}
+            </p>
+          ) : null}
           <p className="shop__muted">{t('menu_shop.final_note')}</p>
           {failure ? (
             <p className="shop__failure" role="alert">
@@ -425,6 +463,17 @@ function MenuShop({
                       {item.sizes.length
                         ? t('menu_shop.from', { price: cur(fromPrice(item)) })
                         : cur(item.price)}
+                      {item.offer ? (
+                        <>
+                          {' '}
+                          {item.sizes.length === 0 && item.full_price ? (
+                            <s className="shop__was">{cur(item.full_price)}</s>
+                          ) : null}
+                          <small className="shop__offer">
+                            {item.offer.name} <bdi dir="ltr">−{Number(item.offer.percent)}%</bdi>
+                          </small>
+                        </>
+                      ) : null}
                     </span>
                     {single ? (
                       <div className="shop__qty">

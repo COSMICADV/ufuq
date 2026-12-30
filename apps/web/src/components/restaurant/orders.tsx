@@ -15,9 +15,10 @@ import {
   loadWaiters,
   setOrderWaiter,
   toMinor,
+  soldLines,
 } from '../../lib/restaurant';
 import type { Order, PersonRef, Reason, RestaurantMe } from '../../lib/restaurant';
-import { Button, Card, DataTable, Field, Modal, Select, Textarea } from '../design-system';
+import { Badge, Button, Card, DataTable, Field, Modal, Select, Textarea } from '../design-system';
 import { Cell, LoadingState } from '../settings/screen-states';
 
 import {
@@ -148,9 +149,12 @@ function OrdersScreen({
                 </Cell>,
                 <Cell key="type" label={t('restaurant.orders.type')}>
                   <TypeTag t={t} order={order} />
+                  <Channel t={t} order={order} />
                 </Cell>,
                 <Cell key="items" label={t('restaurant.orders.items')}>
-                  {order.items.map((l) => `${String(l.quantity)}× ${l.name}`).join(', ')}
+                  {soldLines(order)
+                    .map((l) => `${String(l.quantity)}× ${l.name}`)
+                    .join(', ')}
                 </Cell>,
                 <Cell key="total" label={t('restaurant.orders.total')}>
                   <span className="order-total">
@@ -384,6 +388,7 @@ export function OrderDetail({
           ) : null}
           <div className="order-detail__meta">
             <TypeTag t={t} order={order} />
+            <Channel t={t} order={order} />
             <StatusBadge t={t} status={order.status} type={order.type} />
             <span>
               {t('restaurant.orders.by', {
@@ -395,7 +400,11 @@ export function OrderDetail({
           {order.customer_name || order.customer_phone || order.delivery_address ? (
             <p className="order-detail__customer">
               {[order.customer_name, order.customer_phone].filter(Boolean).join(' · ')}
-              {order.delivery_address ? <small>{order.delivery_address}</small> : null}
+              {order.delivery_address ? (
+                <small>
+                  {[order.zone?.name, order.delivery_address].filter(Boolean).join(' · ')}
+                </small>
+              ) : null}
             </p>
           ) : null}
           {order.type === 'dine_in' ? (
@@ -435,7 +444,7 @@ export function OrderDetail({
             />
           ) : null}
           <ul className="order-detail__lines">
-            {order.items.map((line) => {
+            {soldLines(order).map((line) => {
               const detail = lineDetail(line);
               return (
                 <li key={line.id}>
@@ -443,6 +452,11 @@ export function OrderDetail({
                   <span>
                     <strong>{line.name}</strong>
                     {detail ? <small>{detail}</small> : null}
+                    {line.offer ? (
+                      <small>
+                        {line.offer} · <s>{money(line.full_price ?? '0', me, locale)}</s>
+                      </small>
+                    ) : null}
                     {line.notes ? <em>“{line.notes}”</em> : null}
                   </span>
                   {line.line_total ? <span>{money(line.line_total, me, locale)}</span> : null}
@@ -478,6 +492,12 @@ export function OrderDetail({
                 <div>
                   <dt>{t('restaurant.totals.tax', { rate: order.totals.tax_rate })}</dt>
                   <dd>{money(order.totals.tax, me, locale)}</dd>
+                </div>
+              ) : null}
+              {order.totals.delivery_fee && order.totals.delivery_fee !== '0.00' ? (
+                <div>
+                  <dt>{t('restaurant.print.delivery_fee')}</dt>
+                  <dd>{money(order.totals.delivery_fee, me, locale)}</dd>
                 </div>
               ) : null}
               <div className="pos__grand">
@@ -548,4 +568,21 @@ export function OrderDetail({
       )}
     </Modal>
   );
+}
+
+/** Where an order came from, when it was not taken at the till. */
+function Channel({
+  t,
+  order,
+}: {
+  readonly t: Translator;
+  readonly order: Order;
+}): React.JSX.Element | null {
+  if (order.app)
+    return (
+      <Badge tone="info">{[order.app.name, order.app.reference].filter(Boolean).join(' · ')}</Badge>
+    );
+  return order.channel === 'online' ? (
+    <Badge tone="info">{t('restaurant.delivery.online')}</Badge>
+  ) : null;
 }

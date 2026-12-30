@@ -46,6 +46,7 @@ import {
   BranchPicker,
   canDo,
   LiveIndicator,
+  Reserved,
   RestaurantGate,
   restaurantBase,
   useLiveOrders,
@@ -204,6 +205,15 @@ function Home({
               <span>{t('restaurant.e_receipts.title')}</span>
             </Link>
             <span className="medical-muted">{t('restaurant.e_receipts.hub_help')}</span>
+          </p>
+          <p className="restaurant-setup__more">
+            <Link
+              className="button button--secondary button--sm"
+              href={`${base}/restaurant/offers`}
+            >
+              <span>{t('restaurant.offers.title')}</span>
+            </Link>
+            <span className="medical-muted">{t('restaurant.offers.hub_help')}</span>
           </p>
           {/* The cafe: counter first, stations and choice groups. */}
           <p className="restaurant-setup__more">
@@ -643,6 +653,7 @@ function Tables({
                         })
                       : t('restaurant.tables.free')}
                 </small>
+                <Reserved t={t} table={table} timeZone={me.time_zone} />
               </button>
             </li>
           ))}

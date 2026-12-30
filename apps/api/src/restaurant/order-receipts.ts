@@ -119,6 +119,8 @@ export async function issueOrderReceipt(
     where: { id: orderId },
     include: {
       items: {
+        // A combo's parts have no price of their own.
+        where: { comboOf: null },
         orderBy: { sortOrder: 'asc' },
         include: { menuItem: { select: { etaItemCode: true } } },
       },

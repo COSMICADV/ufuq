@@ -12,6 +12,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsISO8601,
   IsOptional,
   IsString,
   IsUUID,
@@ -508,6 +509,24 @@ export class CreateOrderDto {
   @MinLength(3)
   delivery_address?: string | null;
 
+  /** The delivery area, required where the branch has any. */
+  @IsOptional()
+  @IsUUID()
+  zone_id?: string;
+
+  /** Typed in from a delivery app, whose courier collects it; its own number beside it. */
+  @IsOptional()
+  @IsUUID()
+  app_id?: string;
+
+  @OptionalText(60)
+  app_reference?: string | null;
+
+  /** Taken while the till had no connection: when. */
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  taken_at?: string;
+
   @OptionalText(500)
   notes?: string | null;
 
@@ -859,6 +878,17 @@ export class ChoiceDto {
   @IsOptional()
   @IsBoolean()
   available?: boolean;
+
+  /** A dish of the menu (and its size): the choice is a part of a combo. */
+  @IsOptional()
+  @ValidateIf((_: unknown, v: unknown) => v !== null)
+  @IsUUID()
+  menu_item_id?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_: unknown, v: unknown) => v !== null)
+  @IsUUID()
+  size_id?: string | null;
 }
 
 export class ChoiceGroupDto {
@@ -1145,6 +1175,10 @@ export class PlaceMenuOrderDto {
   @LongText(400)
   @MinLength(5)
   address?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  zone_id?: string;
 
   @OptionalText(500)
   note?: string | null;

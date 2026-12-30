@@ -751,7 +751,7 @@ export class RestaurantPaymentsService extends TenantScopedService {
     if (new Set(picked.map((p) => p.item_id)).size !== picked.length)
       throw fieldError({ items: ['duplicate'] });
     const lines = await tx.restaurantOrderItem.findMany({
-      where: { orderId },
+      where: { orderId, comboOf: null },
       select: {
         id: true,
         quantity: true,

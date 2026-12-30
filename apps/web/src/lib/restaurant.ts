@@ -163,6 +163,13 @@ export interface Table {
     readonly number: number;
     readonly status: OrderStatus;
   } | null;
+  /** Booked for now or the next hours. Older API: absent. */
+  readonly reserved?: {
+    readonly id: string;
+    readonly name: string;
+    readonly guests: number;
+    readonly starts_at: string;
+  } | null;
 }
 
 export interface MenuCategory {
@@ -186,6 +193,8 @@ export interface MenuGroup {
     readonly name: string;
     readonly price: string;
     readonly available: boolean;
+    /** A combo's part: the dish it stands for. */
+    readonly menu_item_id?: string | null;
   }[];
 }
 
@@ -208,6 +217,10 @@ export interface MenuItem {
   readonly name: string;
   readonly description: string | null;
   readonly price: string;
+  /** The timed offer it gets now. Older API: absent. */
+  readonly offer?: { readonly name: string; readonly percent: string } | null;
+  /** At the till, once the offer is taken off `price`. */
+  readonly full_price?: string;
   readonly available: boolean;
   readonly sort_order: number;
   readonly archived: boolean;
@@ -226,6 +239,8 @@ export interface Menu {
   readonly categories: readonly MenuCategory[];
   readonly items: readonly MenuItem[];
   readonly can_manage: boolean;
+  /** Minutes until an offer starts or ends. Older API: absent. */
+  readonly offers_change_in?: number | null;
 }
 
 export interface OrderLine {
@@ -239,6 +254,8 @@ export interface OrderLine {
     readonly name: string;
     /** A choice's group (Milk, Syrup). */
     readonly group?: string;
+    /** A combo's dish: the kitchen has a line of its own for it. */
+    readonly dish?: true;
     readonly price?: string;
   }[];
   readonly notes: string | null;
@@ -256,8 +273,12 @@ export interface OrderLine {
     readonly name: string;
     readonly sort_order: number;
   } | null;
+  /** A combo's part: the line that sold it. Older API: absent. */
+  readonly combo_of?: string | null;
   readonly unit_price?: string;
   readonly line_total?: string;
+  readonly offer?: string;
+  readonly full_price?: string;
 }
 
 export interface Order {
@@ -273,6 +294,16 @@ export interface Order {
   readonly customer?: { readonly id: string; readonly name: string; readonly phone: string } | null;
   readonly delivery_address: string | null;
   readonly notes: string | null;
+  /** Where it came from. Older API: absent. */
+  readonly channel?: 'pos' | 'online' | 'app';
+  readonly zone?: { readonly id: string; readonly name: string } | null;
+  readonly app?: {
+    readonly id: string;
+    readonly name: string;
+    readonly reference: string | null;
+  } | null;
+  /** Kept on this device until there is a connection: what the paper calls it. */
+  readonly offline_label?: string;
   readonly items: readonly OrderLine[];
   readonly created_by: string;
   readonly created_at: string;
@@ -298,6 +329,8 @@ export interface Order {
     readonly service_rate: string;
     /** Phase R2: ingredient cost when sold; null when no line had a recipe. */
     readonly cost?: string | null;
+    /** Owner only: what the delivery app keeps. */
+    readonly app_commission?: string;
   };
   /** Phase R3; absent for kitchen staff. */
   readonly payment?: OrderPayment;
@@ -595,6 +628,10 @@ export interface OrderInput {
   readonly customer_name?: string | null;
   readonly customer_phone?: string | null;
   readonly delivery_address?: string | null;
+  readonly zone_id?: string;
+  readonly app_id?: string;
+  readonly app_reference?: string;
+  readonly taken_at?: string;
   readonly notes?: string | null;
   readonly discount?: string;
   readonly discount_reason_id?: string;
@@ -691,6 +728,21 @@ export function canJoin(order: Order, other: Order): boolean {
   return cooking(order) === cooking(other);
 }
 
+/** What was sold: a combo's parts are only something to make. */
+export function soldLines<T extends { readonly combo_of?: string | null }>(order: {
+  readonly items: readonly T[];
+}): readonly T[] {
+  return order.items.filter((line) => !line.combo_of);
+}
+
+/** "in Lunch combo": the name of the combo a part belongs to. */
+export function comboName(
+  order: { readonly items: readonly OrderLine[] },
+  line: OrderLine,
+): string | null {
+  return line.combo_of ? (order.items.find((l) => l.id === line.combo_of)?.name ?? null) : null;
+}
+
 /** An order's lines by the station that makes them, in the order they were taken. */
 export function stationTickets(
   lines: readonly OrderLine[],
@@ -712,7 +764,7 @@ export function stationTickets(
  */
 export function itemsShare(order: Order, picked: ReadonlyMap<string, number>): bigint {
   const due = toMinor(order.payment?.due ?? '0');
-  const left = order.items.map((line) => ({
+  const left = soldLines(order).map((line) => ({
     line,
     left: line.quantity - (line.paid_quantity ?? 0),
     take: picked.get(line.id) ?? 0,

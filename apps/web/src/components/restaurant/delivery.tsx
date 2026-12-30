@@ -26,10 +26,11 @@ import type {
   RiderCash,
 } from '../../lib/menu-online';
 import { shopLink } from '../../lib/online';
-import { fromMinor, isMoney, newClientKey, toMinor } from '../../lib/restaurant';
+import { fromMinor, isMoney, newClientKey, soldLines, toMinor } from '../../lib/restaurant';
 import type { RestaurantMe } from '../../lib/restaurant';
 import { Badge, Button, Field, Input, Modal, Select, Toggle } from '../design-system';
 
+import { DeliverySetup } from './delivery-setup';
 import {
   BranchPicker,
   canDo,
@@ -90,7 +91,7 @@ function DeliveryBoard({
   readonly me: RestaurantMe;
 }): React.JSX.Element {
   const [branch, chooseBranch] = useWorkBranch(me);
-  const [tab, setTab] = useState<'board' | 'page'>('board');
+  const [tab, setTab] = useState<'board' | 'page' | 'setup'>('board');
   const branchId = branch?.id ?? null;
   const live = useLiveOrders(locale, 'delivery', branchId);
   const [riders, setRiders] = useState<readonly Rider[]>([]);
@@ -126,7 +127,7 @@ function DeliveryBoard({
         <LiveIndicator t={t} live={live.live} />
         {me.owner ? (
           <div className="restaurant-tabs" role="tablist">
-            {(['board', 'page'] as const).map((key) => (
+            {(['board', 'page', 'setup'] as const).map((key) => (
               <button
                 key={key}
                 type="button"
@@ -143,6 +144,8 @@ function DeliveryBoard({
       </div>
       {tab === 'page' && me.owner ? (
         <OrderPageSettings locale={locale} t={t} />
+      ) : tab === 'setup' && me.owner && branchId ? (
+        <DeliverySetup t={t} locale={locale} me={me} branchId={branchId} />
       ) : (
         <>
           {failure ? (
@@ -257,10 +260,12 @@ function OrderHead({
       </header>
       <p className="handover__who">
         {[order.customer_name, order.customer_phone].filter(Boolean).join(' · ')}
-        {order.delivery_address ? <small>{order.delivery_address}</small> : null}
+        {order.delivery_address ? (
+          <small>{[order.zone?.name, order.delivery_address].filter(Boolean).join(' · ')}</small>
+        ) : null}
       </p>
       <ul className="ticket__lines">
-        {order.items.map((line) => {
+        {soldLines(order).map((line) => {
           const detail = lineDetail(line);
           return (
             <li key={line.id}>

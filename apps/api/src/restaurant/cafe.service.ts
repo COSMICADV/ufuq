@@ -93,6 +93,9 @@ export interface ChoiceGroupPayload {
     readonly name: string;
     readonly price: string;
     readonly available: boolean;
+    /** A combo's part: the dish (and size) of the menu it stands for. */
+    readonly menu_item_id: string | null;
+    readonly size_id: string | null;
     /** Owner only: how many stock lines the choice changes. */
     readonly recipe_lines?: number;
   }[];
@@ -245,6 +248,8 @@ function groupPayload(row: GroupRow, owner: boolean): ChoiceGroupPayload {
       name: c.name,
       price: money(c.price).toString(),
       available: c.available,
+      menu_item_id: c.menuItemId,
+      size_id: c.sizeId,
       ...(owner ? { recipe_lines: c._count.recipeLines } : {}),
     })),
   };
@@ -451,6 +456,7 @@ export class CafeService extends TenantScopedService {
       return await this.tenant(ctx, async (tx) => {
         requireOwner(await resolveAccess(tx, ctx));
         checkGroup(dto);
+        await checkDishes(tx, dto);
         const id = generateId();
         await tx.menuOptionGroup.create({
           data: {
@@ -470,6 +476,8 @@ export class CafeService extends TenantScopedService {
             name: c.name,
             price: c.price,
             available: c.available ?? true,
+            menuItemId: c.menu_item_id ?? null,
+            sizeId: c.menu_item_id ? (c.size_id ?? null) : null,
             sortOrder: index,
           })),
         });
@@ -509,6 +517,7 @@ export class CafeService extends TenantScopedService {
       return await this.tenant(ctx, async (tx) => {
         requireOwner(await resolveAccess(tx, ctx));
         checkGroup(dto);
+        await checkDishes(tx, dto);
         const before = await tx.menuOptionGroup.findFirst({
           where: { id },
           include: { choices: { where: { archivedAt: null } } },
@@ -541,6 +550,8 @@ export class CafeService extends TenantScopedService {
                 name: c.name,
                 price: c.price,
                 available: c.available ?? true,
+                menuItemId: c.menu_item_id ?? null,
+                sizeId: c.menu_item_id ? (c.size_id ?? null) : null,
                 sortOrder: index,
               },
             });
@@ -553,6 +564,8 @@ export class CafeService extends TenantScopedService {
                 name: c.name,
                 price: c.price,
                 available: c.available ?? true,
+                menuItemId: c.menu_item_id ?? null,
+                sizeId: c.menu_item_id ? (c.size_id ?? null) : null,
                 sortOrder: index,
               },
             });
@@ -1379,6 +1392,7 @@ export class CafeService extends TenantScopedService {
           total: true,
           taxRate: true,
           items: {
+            where: { comboOf: null },
             select: { name: true, sizeName: true, quantity: true, lineTotal: true, cost: true },
           },
         },
@@ -1662,6 +1676,26 @@ function batchPayload(
     by,
     at: row.createdAt.toISOString(),
   };
+}
+
+/** A combo's parts are dishes on the menu; one sold in sizes says which size. */
+async function checkDishes(tx: TenantClient, dto: ChoiceGroupDto): Promise<void> {
+  const ids = [...new Set(dto.choices.flatMap((c) => (c.menu_item_id ? [c.menu_item_id] : [])))];
+  if (ids.length === 0) return;
+  const dishes = await tx.menuItem.findMany({
+    where: { id: { in: ids }, archivedAt: null },
+    select: { id: true, sizes: { select: { id: true } } },
+  });
+  dto.choices.forEach((c, index) => {
+    if (!c.menu_item_id) return;
+    const dish = dishes.find((d) => d.id === c.menu_item_id);
+    if (!dish) throw fieldError({ [`choices.${String(index)}.menu_item_id`]: ['not_found'] });
+    const size = c.size_id ?? null;
+    if (dish.sizes.length > 0 && size === null)
+      throw fieldError({ [`choices.${String(index)}.size_id`]: ['required'] });
+    if (size !== null && !dish.sizes.some((s) => s.id === size))
+      throw fieldError({ [`choices.${String(index)}.size_id`]: ['not_found'] });
+  });
 }
 
 function checkGroup(dto: ChoiceGroupDto): void {

@@ -6,6 +6,8 @@ import { WarehouseModule } from '../warehouse/warehouse.module.js';
 
 import { CafeController } from './cafe.controller.js';
 import { CafeService } from './cafe.service.js';
+import { RestaurantGrowthController } from './growth.controller.js';
+import { RestaurantGrowthService } from './growth.service.js';
 import { LoyaltyController } from './loyalty.controller.js';
 import { LoyaltyService } from './loyalty.service.js';
 import { RestaurantMenuService, MAX_MENU_IMAGE_BYTES } from './menu.service.js';
@@ -39,6 +41,7 @@ import { RestaurantStockHistoryService } from './stock-history.service.js';
     RestaurantOnlinePublicController,
     CafeController,
     LoyaltyController,
+    RestaurantGrowthController,
     RestaurantSalesController,
   ],
   providers: [
@@ -49,6 +52,7 @@ import { RestaurantStockHistoryService } from './stock-history.service.js';
     RestaurantPaymentsService,
     CafeService,
     LoyaltyService,
+    RestaurantGrowthService,
     RestaurantOnlineService,
     SystemActorService,
     RestaurantSalesService,

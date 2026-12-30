@@ -58,6 +58,8 @@ import type { PaymentStatus } from './payment-rules.js';
 import { resolveReason } from './reasons.js';
 import { recipeCost } from './recipe-rules.js';
 import { checkChoices, statusAfterMade, totalUse, unitRecipe } from './cafe-rules.js';
+import { offerFor, offerPrice } from './offer-rules.js';
+import { offersAt } from './offers.js';
 import { choiceRecipesOf } from './cafe-stock.js';
 import { activeProgram, earnFor, giveBack, stampsOf, useCard } from './loyalty.js';
 import { rewardProblem } from './loyalty-rules.js';
@@ -69,6 +71,7 @@ import {
   money,
   MONEY_SCALE,
   orderTotals,
+  percentOf,
   priceLine,
   transitionAction,
 } from './restaurant-rules.js';
@@ -79,6 +82,8 @@ export interface OrderOptionLine {
   readonly kind: 'extra' | 'customization' | 'choice';
   readonly name: string;
   readonly group?: string;
+  /** A combo's dish, which also has a line of its own to make. */
+  readonly dish?: true;
   /** Absent for kitchen staff. */
   readonly price?: string;
 }
@@ -98,8 +103,13 @@ export interface OrderLinePayload {
     readonly name: string;
     readonly sort_order: number;
   } | null;
+  /** A combo's part: the line that sold it. Something to make, never to pay for. */
+  readonly combo_of: string | null;
   readonly unit_price?: string;
   readonly line_total?: string;
+  /** Sold under a timed offer: its name, and one unit's price without it. */
+  readonly offer?: string;
+  readonly full_price?: string;
   /** Cafe: the station that makes it (null: any), and when it was made there. */
   readonly station: { readonly id: string; readonly name: string } | null;
   readonly made_at: string | null;
@@ -123,7 +133,14 @@ export interface OrderPayload {
   readonly customer: { readonly id: string; readonly name: string; readonly phone: string } | null;
   readonly delivery_address: string | null;
   /** 'online' for an order from the branch's order page. */
-  readonly channel: 'pos' | 'online';
+  readonly channel: 'pos' | 'online' | 'app';
+  readonly zone: { readonly id: string; readonly name: string } | null;
+  /** The delivery app it came from, and the app's own order number. */
+  readonly app: {
+    readonly id: string;
+    readonly name: string;
+    readonly reference: string | null;
+  } | null;
   /** How an online customer said they would pay; null otherwise. */
   readonly pay_on: 'cash' | 'card' | null;
   /** The delivery screen: the rider, when they left, and how they were paid at the door. */
@@ -154,6 +171,8 @@ export interface OrderPayload {
     readonly reward: string;
     /** An online delivery's fee, inside the total. */
     readonly delivery_fee: string;
+    /** Owner only: what the delivery app keeps. */
+    readonly app_commission?: string;
     readonly service: string;
     readonly tax: string;
     readonly total: string;
@@ -196,6 +215,8 @@ const ORDER_INCLUDE = {
   customer: { select: { id: true, name: true, phone: true } },
   rider: { select: { id: true, firstName: true, lastName: true } },
   table: { select: { id: true, label: true } },
+  zone: { select: { id: true, name: true } },
+  app: { select: { id: true, name: true } },
   waiter: { select: { id: true, firstName: true, lastName: true } },
   mergedInto: { select: { id: true, number: true } },
   etaReceipts: { where: { receiptType: 's' }, select: { uuid: true, status: true }, take: 1 },
@@ -239,10 +260,19 @@ interface StoredOption {
   /** Choices: the group it came from, and the choice itself (its recipe follows it). */
   readonly group?: string;
   readonly choice_id?: string;
+  /** A dish of its own: it has a line beside this one (combo_of). */
+  readonly dish?: true;
 }
 
 function iso(value: Date | null): string | null {
   return value ? value.toISOString() : null;
+}
+
+/** A combo's parts right after the line that sold them. */
+function withParts<T extends { id: string; comboOf: string | null }>(lines: readonly T[]): T[] {
+  return lines
+    .filter((l) => l.comboOf === null)
+    .flatMap((l) => [l, ...lines.filter((part) => part.comboOf === l.id)]);
 }
 
 /** `costs`: the owner only — what dishes cost is not the cashier's business. */
@@ -266,7 +296,9 @@ function orderPayload(
     customer_phone: row.customerPhone,
     customer: row.customer,
     delivery_address: row.deliveryAddress,
-    channel: row.channel === 'online' ? 'online' : 'pos',
+    channel: row.channel as OrderPayload['channel'],
+    zone: row.zone,
+    app: row.app ? { ...row.app, reference: row.appReference } : null,
     pay_on: (row.payOn as 'cash' | 'card' | null) ?? null,
     rider: row.rider
       ? { id: row.rider.id, name: `${row.rider.firstName} ${row.rider.lastName}`.trim() }
@@ -274,7 +306,7 @@ function orderPayload(
     out_at: iso(row.outAt),
     paid_by: (row.paidBy as 'cash' | 'card' | null) ?? null,
     notes: row.notes,
-    items: row.items.map((line) => {
+    items: withParts(row.items).map((line) => {
       const options = (Array.isArray(line.options)
         ? line.options
         : []) as unknown as StoredOption[];
@@ -283,11 +315,13 @@ function orderPayload(
         menu_item_id: line.menuItemId,
         name: line.name,
         size_name: line.sizeName,
+        combo_of: line.comboOf,
         quantity: line.quantity,
         options: options.map((o) => ({
           kind: o.kind,
           name: o.name,
           ...(o.group ? { group: o.group } : {}),
+          ...(o.dish ? { dish: true as const } : {}),
           ...(prices ? { price: o.price } : {}),
         })),
         notes: line.notes,
@@ -303,6 +337,12 @@ function orderPayload(
           ? {
               unit_price: money(line.unitPrice).toString(),
               line_total: money(line.lineTotal).toString(),
+              ...(line.offerName
+                ? {
+                    offer: line.offerName,
+                    full_price: money(line.fullPrice ?? line.unitPrice).toString(),
+                  }
+                : {}),
               paid_quantity: line.paidParts.reduce((sum, p) => sum + p.quantity, 0),
             }
           : {}),
@@ -331,6 +371,9 @@ function orderPayload(
             service: money(row.service).toString(),
             tax: money(row.tax).toString(),
             total: money(row.total).toString(),
+            ...(costs && row.appCommission !== null
+              ? { app_commission: money(row.appCommission).toString() }
+              : {}),
             tax_rate: money(row.taxRate).toString(),
             service_rate: money(row.serviceRate).toString(),
             ...(costs ? { cost: row.cost === null ? null : money(row.cost).toString() } : {}),
@@ -368,6 +411,31 @@ function paymentOf(row: OrderRow): NonNullable<OrderPayload['payment']> {
     })),
   };
 }
+
+/** How long a till may keep an order it could not send. */
+const OFFLINE_HOURS = 48;
+
+/** A choice is on sale while it is, and while the dish it stands for is. */
+export function choiceSellable(choice: {
+  readonly available: boolean;
+  readonly menuItem: { readonly available: boolean; readonly archivedAt: Date | null } | null;
+}): boolean {
+  return (
+    choice.available &&
+    (choice.menuItem === null || (choice.menuItem.available && choice.menuItem.archivedAt === null))
+  );
+}
+
+/** What making a combo's dish needs. */
+const COMBO_DISH = {
+  select: {
+    id: true,
+    name: true,
+    available: true,
+    archivedAt: true,
+    category: { select: { stationId: true } },
+  },
+} as const;
 
 function invalidTransition(): AppException {
   return new AppException(ERROR_CODES.INVALID_STATUS_TRANSITION, 409);
@@ -421,6 +489,54 @@ export class RestaurantOrdersService extends TenantScopedService {
         });
         // Paid at the counter: only someone who takes money may send payments with the order.
         if (dto.payments) requireAction(access, 'payments.take');
+
+        // Kept by a till that had no connection: priced as of then, sent now.
+        const takenAt = dto.taken_at && !online ? new Date(dto.taken_at) : null;
+        if (
+          takenAt &&
+          (takenAt.getTime() > Date.now() + 5 * 60_000 ||
+            takenAt.getTime() < Date.now() - OFFLINE_HOURS * 3_600_000)
+        )
+          throw fieldError({ taken_at: ['invalid'] });
+
+        // A delivery app's order: its courier collects it, and the app has the money.
+        const app = dto.app_id
+          ? await tx.deliveryApp.findFirst({ where: { id: dto.app_id, archivedAt: null } })
+          : null;
+        if (dto.app_id && !app) throw fieldError({ app_id: ['not_found'] });
+        if (app) {
+          if (dto.type !== 'takeaway') throw fieldError({ type: ['invalid'] });
+          if (dto.payments) throw fieldError({ payments: ['not_allowed'] });
+          requireAction(access, 'payments.take');
+          await tx.$queryRaw(
+            Prisma.sql`SELECT id FROM delivery_apps WHERE id = ${app.id}::uuid FOR UPDATE`,
+          );
+          // The same app order typed in twice is one order, not two.
+          if (
+            dto.app_reference &&
+            (await tx.restaurantOrder.findFirst({
+              where: {
+                appId: app.id,
+                appReference: { equals: dto.app_reference, mode: 'insensitive' },
+                status: { not: 'cancelled' },
+                createdAt: { gte: new Date(Date.now() - 24 * 3_600_000) },
+              },
+              select: { id: true },
+            }))
+          )
+            throw fieldError({ app_reference: ['already_taken'] });
+        }
+
+        // The delivery area sets the fee, wherever the order came from.
+        let zone: { id: string; fee: Decimal; minOrder: Decimal } | null = null;
+        if (dto.type === 'delivery') {
+          const zones = await tx.deliveryZone.findMany({ where: { branchId, archivedAt: null } });
+          const chosen = zones.find((z) => z.id === dto.zone_id);
+          if (dto.zone_id && !chosen) throw fieldError({ zone_id: ['not_found'] });
+          if (zones.length > 0 && !chosen) throw fieldError({ zone_id: ['required'] });
+          if (chosen)
+            zone = { id: chosen.id, fee: money(chosen.fee), minOrder: money(chosen.minOrder) };
+        }
 
         // Phase 3: the customer, from the company's one list.
         const customer = dto.customer_id
@@ -478,6 +594,7 @@ export class RestaurantOrdersService extends TenantScopedService {
                     choices: {
                       where: { archivedAt: null },
                       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+                      include: { menuItem: COMBO_DISH, size: { select: { name: true } } },
                     },
                   },
                 },
@@ -486,6 +603,7 @@ export class RestaurantOrdersService extends TenantScopedService {
           },
         });
         const byId = new Map(menuItems.map((m) => [m.id, m]));
+        const { running } = await offersAt(tx, ctx.companyId, takenAt ?? new Date());
         const lines = dto.items.map((line, index) => {
           const item = byId.get(line.menu_item_id);
           if (!item) throw fieldError({ [`items.${String(index)}.menu_item_id`]: ['not_found'] });
@@ -503,6 +621,10 @@ export class RestaurantOrdersService extends TenantScopedService {
           } else if (line.size_id) {
             throw fieldError({ [`items.${String(index)}.size_id`]: ['invalid'] });
           }
+          // Happy hour: the menu price less the offer; extras and choices keep theirs.
+          const offer = offerFor(running, item);
+          const fullPrice = basePrice;
+          if (offer) basePrice = offerPrice(basePrice, offer.percent);
           const optionIds = [...new Set(line.option_ids ?? [])];
           const options = optionIds.map((optionId) => {
             const option = item.options.find((o) => o.id === optionId);
@@ -519,7 +641,7 @@ export class RestaurantOrdersService extends TenantScopedService {
                 id: c.id,
                 name: c.name,
                 price: money(c.price),
-                available: c.available,
+                available: choiceSellable(c),
               })),
             })),
             line.choice_ids ?? [],
@@ -540,7 +662,24 @@ export class RestaurantOrdersService extends TenantScopedService {
             ],
             quantity: line.quantity,
           });
+          const dishes = item.groups.flatMap((g) => g.group.choices);
           return {
+            id: generateId(),
+            offerName: offer?.name ?? null,
+            fullPrice: offer ? priced.unitPrice.add(fullPrice.subtract(basePrice)) : null,
+            // A combo's dishes: each is made at its own station.
+            parts: checked.chosen.flatMap((c) => {
+              const choice = dishes.find((d) => d.id === c.choiceId);
+              return choice?.menuItem
+                ? [
+                    {
+                      item: choice.menuItem,
+                      sizeName: choice.size?.name ?? null,
+                      stationId: choice.menuItem.category.stationId,
+                    },
+                  ]
+                : [];
+            }),
             item,
             sizeName,
             sizeId,
@@ -563,6 +702,7 @@ export class RestaurantOrdersService extends TenantScopedService {
                   name: c.name,
                   price: c.price.toString(),
                   choice_id: c.choiceId,
+                  ...(dishes.find((d) => d.id === c.choiceId)?.menuItem ? { dish: true } : {}),
                 }),
               ),
             ],
@@ -618,18 +758,24 @@ export class RestaurantOrdersService extends TenantScopedService {
             ? ctx.userId
             : await checkApproval(tx, this.redis, ctx.companyId, branchId, dto.approval)
           : null;
-        if (online && totals.subtotal.compare(online.minOrder) < 0)
+        if (online && totals.subtotal.compare(zone?.minOrder ?? online.minOrder) < 0)
           throw fieldError({ items: ['too_small'] });
-        // Online delivery: the fee is inside what the customer pays (outside VAT and service).
+        // Delivery: the fee is inside what the customer pays (outside VAT and service).
         const deliveryFee =
-          online && dto.type === 'delivery' ? online.deliveryFee : Decimal.zero(MONEY_SCALE);
+          zone?.fee ??
+          (online && dto.type === 'delivery' ? online.deliveryFee : Decimal.zero(MONEY_SCALE));
         const grandTotal = totals.total.add(deliveryFee);
-        const paying = dto.payments
+        // What the app owes is counted at once, in its own payment method.
+        const payments =
+          app && grandTotal.isPositive()
+            ? [{ method_id: app.methodId, amount: grandTotal.toString() }]
+            : dto.payments;
+        const paying = payments
           ? await this.counterPayments(
               tx,
               ctx,
               branchId,
-              dto.payments,
+              payments,
               grandTotal,
               settings?.tips ?? false,
             )
@@ -688,7 +834,12 @@ export class RestaurantOrdersService extends TenantScopedService {
             tax: totals.tax.toString(),
             service: totals.service.toString(),
             total: grandTotal.toString(),
-            channel: online ? 'online' : 'pos',
+            channel: online ? 'online' : app ? 'app' : 'pos',
+            zoneId: zone?.id ?? null,
+            appId: app?.id ?? null,
+            appReference: app ? (dto.app_reference ?? null) : null,
+            appCommission: app ? percentOf(grandTotal, money(app.commission)).toString() : null,
+            ...(takenAt ? { createdAt: takenAt } : {}),
             deliveryFee: deliveryFee.toString(),
             payOn: online?.payOn ?? null,
             taxRate: branch.taxRate,
@@ -703,7 +854,9 @@ export class RestaurantOrdersService extends TenantScopedService {
         });
         await tx.restaurantOrderItem.createMany({
           data: lines.map((l, index) => ({
-            id: generateId(),
+            id: l.id,
+            offerName: l.offerName,
+            fullPrice: l.fullPrice?.toString() ?? null,
             companyId: ctx.companyId,
             orderId: id,
             menuItemId: l.item.id,
@@ -719,6 +872,27 @@ export class RestaurantOrdersService extends TenantScopedService {
             stationId: l.stationId,
           })),
         });
+        const parts = lines.flatMap((l, index) =>
+          l.parts.map((part) => ({ line: l, index, part })),
+        );
+        if (parts.length > 0) {
+          await tx.restaurantOrderItem.createMany({
+            data: parts.map(({ line, index, part }) => ({
+              id: generateId(),
+              companyId: ctx.companyId,
+              orderId: id,
+              comboOf: line.id,
+              menuItemId: part.item.id,
+              name: part.item.name,
+              sizeName: part.sizeName,
+              unitPrice: '0',
+              quantity: line.quantity,
+              lineTotal: '0',
+              sortOrder: index,
+              stationId: part.stationId,
+            })),
+          });
+        }
         if (paying) {
           await tx.restaurantOrderPayment.createMany({
             data: paying.map((p, index) => ({
@@ -772,6 +946,8 @@ export class RestaurantOrdersService extends TenantScopedService {
             type: dto.type,
             total: grandTotal.toString(),
             lines: lines.length,
+            ...(app ? { app: app.name, app_reference: dto.app_reference ?? null } : {}),
+            ...(takenAt ? { taken_offline_at: takenAt.toISOString() } : {}),
             ...(discountReason
               ? {
                   discount: manual.toString(),

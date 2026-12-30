@@ -1,12 +1,12 @@
 /*
  * 1to1OS — the till's service worker. It keeps exactly what reopening the
- * supermarket till needs without a connection, and nothing else:
+ * tills (/till, /pos) need without a connection, and nothing else:
  *   - the till page itself (network first; the last copy when offline);
  *   - the app's versioned static files (/_next/static/…, never changing).
  * Every other request, and every API call, goes to the network untouched.
  */
-const CACHE = 'ufuq-till-v1';
-const TILL = /^\/(ar|en|fr|de|it)\/(admin|app)\/till\/?$/;
+const CACHE = 'ufuq-till-v2';
+const TILL = /^\/(ar|en|fr|de|it)\/(admin|app)\/(till|pos)\/?$/;
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => {
