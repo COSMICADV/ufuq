@@ -1214,7 +1214,7 @@
     fill: none;
     stroke-linecap: round;
     vector-effect: non-scaling-stroke;
-    stroke: color-mix(in srgb, var(--home-blue, #007cfc) 55%, white);
+    stroke: color-mix(in srgb, var(--home-blue, var(--fill-blue)) 55%, white);
     stroke-width: 6;
   }
 
@@ -1921,4 +1921,29 @@
 }
 :root[data-theme='dark'] .home {
   --art-blue: #4aa3ff;
+}
+
+/* Violet and green: the public pages take the theme's own colours. */
+:root[data-theme='violet'] .home,
+:root[data-theme='green'] .home {
+  --home-ink: var(--text-primary);
+  --home-blue: var(--os-accent);
+  --home-sky: var(--os-soft);
+  --art-ink: var(--text-primary);
+  --art-blue: var(--os-accent);
+  --art-sky: var(--os-soft);
+  --glyph-ink: var(--text-primary);
+  --glyph-accent: var(--os-accent);
+}
+
+:root[data-theme='violet'] .home:not(.biz),
+:root[data-theme='green'] .home:not(.biz) {
+  --home-ink: var(--text-primary);
+  --home-blue: var(--os-accent);
+  --home-sky: var(--os-soft);
+  --art-ink: var(--text-primary);
+  --art-blue: var(--os-accent);
+  --art-sky: var(--os-soft);
+  --glyph-ink: var(--text-primary);
+  --glyph-accent: var(--os-accent);
 }

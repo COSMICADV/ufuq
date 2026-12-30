@@ -1,9 +1,28 @@
-/* Blue for text and links: deep enough on light grounds, light enough on dark. */
+/*
+ * The theme's accent, for pages that set their own colours:
+ * --readable-blue for text and links (deep on light grounds, light on dark),
+ * --fill-blue for buttons, borders and marks with white on them,
+ * --soft-blue for pale tints. Violet and green use their own accent.
+ */
 :root {
   --readable-blue: #006fc0;
+  --fill-blue: #006fc0;
+  --soft-blue: #e8f2ff;
+  --art-blue: #0785ff;
+}
+:root[data-theme='violet'],
+:root[data-theme='green'] {
+  --readable-blue: var(--os-accent);
+  --fill-blue: var(--os-accent);
+  --soft-blue: var(--os-soft);
+  --art-blue: var(--os-accent);
+  --art-sky: var(--os-soft);
 }
 :root[data-theme='dark'] {
   --readable-blue: #4aa3ff;
+  --fill-blue: #006fc0;
+  --soft-blue: #1b3566;
+  --art-blue: #4aa3ff;
 }
 
 /*

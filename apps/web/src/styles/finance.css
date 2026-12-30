@@ -504,7 +504,7 @@ button.fin-row:hover {
   color: var(--fin-plus, #12946a);
 }
 .fin-type--transfer[aria-checked='true'] {
-  color: var(--fin-blue, #006fc0);
+  color: var(--fin-blue, var(--readable-blue));
 }
 .fin-amount {
   font-size: 24px;
@@ -601,9 +601,9 @@ button.fin-row:hover {
   display: grid;
   gap: 12px;
   padding: 14px;
-  border: 1px dashed color-mix(in srgb, var(--fin-blue, #006fc0) 35%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--fin-blue, var(--fill-blue)) 35%, transparent);
   border-radius: 16px;
-  background: color-mix(in srgb, var(--fin-blue, #006fc0) 4%, transparent);
+  background: color-mix(in srgb, var(--fin-blue, var(--fill-blue)) 4%, transparent);
 }
 .fin-receipts__head {
   display: flex;
@@ -655,7 +655,7 @@ button.fin-row:hover {
   object-fit: cover;
 }
 .receipt-thumb.is-pending .receipt-thumb__view {
-  border: 2px solid var(--fin-blue, #006fc0);
+  border: 2px solid var(--fin-blue, var(--fill-blue));
 }
 .receipt-thumb__pdf {
   color: var(--fin-minus, #d64545);
@@ -759,7 +759,7 @@ button.fin-row:hover {
   inline-size: 26px;
   block-size: 26px;
   border-radius: 50%;
-  background: #006fc0;
+  background: var(--fill-blue);
   border: 3px solid #fff;
   transform: translate(-50%, -50%);
 }
@@ -877,7 +877,7 @@ button.fin-row:hover {
   font-weight: 500;
 }
 .receipt-card__status--ready {
-  background: color-mix(in srgb, #006fc0 12%, #fff);
+  background: color-mix(in srgb, var(--fill-blue) 12%, #fff);
   color: var(--readable-blue);
 }
 .receipt-card__status--saved {
@@ -1045,7 +1045,7 @@ button.fin-row:hover {
   inset-block: 0;
   inset-inline-start: 0;
   border-radius: inherit;
-  background: var(--fin-blue, #006fc0);
+  background: var(--fin-blue, var(--fill-blue));
 }
 .budget-bar--warning .budget-bar__fill {
   background: #ffb020;

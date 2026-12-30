@@ -833,8 +833,8 @@ body {
   letter-spacing: -0.02em;
 }
 .os-auth__doors em {
-  /* The doors are light cards in every theme. */
-  color: #006fc0;
+  /* The doors are light cards in every theme: the deep fill colour reads on them. */
+  color: var(--fill-blue);
 }
 .os-auth__waves {
   position: absolute;

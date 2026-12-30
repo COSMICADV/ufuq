@@ -118,7 +118,7 @@
 .brand-check input {
   inline-size: 18px;
   block-size: 18px;
-  accent-color: #006fc0;
+  accent-color: var(--fill-blue);
 }
 
 .brand-actions {
@@ -202,7 +202,7 @@
   gap: 12px;
   padding: 12px;
   border: 1px solid var(--border-subtle);
-  border-block-start: 4px solid #006fc0;
+  border-block-start: 4px solid var(--fill-blue);
   border-radius: var(--radius-md);
   /* A printed document's header: paper and ink in every theme. */
   background: #ffffff;
@@ -374,7 +374,7 @@
 }
 .brand-steps li[aria-current='step'] .brand-steps__num,
 .brand-steps li[data-done='true'] .brand-steps__num {
-  background: #006fc0;
+  background: var(--fill-blue);
   color: #fff;
 }
 .brand-setup {
