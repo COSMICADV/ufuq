@@ -1,6 +1,9 @@
 /**
- * The visitor's colour theme — four looks over the same design tokens
- * (packages/design-tokens/src/tokens.css, `<html data-theme="…">`).
+ * The visitor's colour theme — six looks over the same design tokens
+ * (packages/design-tokens/src/tokens.css): blue, violet and green, each light
+ * or dark. The light ones set `<html data-theme="…">`; the dark ones are the
+ * dark theme (`data-theme="dark"`, so every dark rule applies) with the
+ * colour in `data-accent="violet|green"`.
  *
  * The choice is the visitor's alone and lives in their browser
  * (`localStorage`); nothing is sent to the API. A small inline script in the
@@ -8,7 +11,7 @@
  * default theme first.
  */
 
-export const THEMES = ['light', 'violet', 'green', 'dark'] as const;
+export const THEMES = ['light', 'dark', 'violet', 'violet-dark', 'green', 'green-dark'] as const;
 export type Theme = (typeof THEMES)[number];
 
 /** White, navy and blue: what a visitor sees until they choose. */
@@ -39,10 +42,16 @@ export function themeLabelKey(theme: Theme): string {
 
 /**
  * The `data-theme` value for a theme: none for the default, so the tokens'
- * plain `:root` block applies.
+ * plain `:root` block applies; `dark` for every dark theme.
  */
 export function themeAttribute(theme: Theme): string | null {
-  return theme === DEFAULT_THEME ? null : theme;
+  if (theme === DEFAULT_THEME) return null;
+  return theme.endsWith('-dark') ? 'dark' : theme;
+}
+
+/** The `data-accent` value: the colour of a dark violet or dark green theme. */
+export function themeAccent(theme: Theme): string | null {
+  return theme.endsWith('-dark') ? theme.slice(0, -'-dark'.length) : null;
 }
 
 /**
@@ -54,7 +63,7 @@ export const THEME_BOOT_SCRIPT = `(function(){try{var t=localStorage.getItem(${J
   THEME_STORAGE_KEY,
 )});var l=${JSON.stringify(LEGACY_THEMES)};if(t&&l[t])t=l[t];if(t&&t!=='${DEFAULT_THEME}'&&${JSON.stringify(
   THEMES,
-)}.indexOf(t)>-1){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();`;
+)}.indexOf(t)>-1){var d=t.slice(-5)==='-dark';document.documentElement.setAttribute('data-theme',d?'dark':t);if(d)document.documentElement.setAttribute('data-accent',t.slice(0,-5));}}catch(e){}})();`;
 
 /** The theme stored in this browser, or the default. */
 export function readStoredTheme(): Theme {
@@ -68,11 +77,12 @@ export function readStoredTheme(): Theme {
 /** Apply a theme to the document and remember it in this browser. */
 export function applyTheme(theme: Theme): void {
   const attribute = themeAttribute(theme);
-  if (attribute === null) {
-    document.documentElement.removeAttribute('data-theme');
-  } else {
-    document.documentElement.setAttribute('data-theme', attribute);
-  }
+  const accent = themeAccent(theme);
+  const root = document.documentElement;
+  if (attribute === null) root.removeAttribute('data-theme');
+  else root.setAttribute('data-theme', attribute);
+  if (accent === null) root.removeAttribute('data-accent');
+  else root.setAttribute('data-accent', accent);
   try {
     window.localStorage.setItem(THEME_STORAGE_KEY, theme);
   } catch {

@@ -136,7 +136,7 @@
   color: #0b1e4b;
 }
 :root[data-theme='dark'] .billing-plan__price strong {
-  color: #9cc3ff;
+  color: var(--readable-blue);
 }
 .billing-plan__price span,
 .billing-plan__total {

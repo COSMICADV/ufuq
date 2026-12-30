@@ -496,3 +496,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Dark themes: the tile is a light accent, so its icon is navy. */
+:root[data-theme='dark'] .rest-card__icon {
+  color: #06142e;
+}

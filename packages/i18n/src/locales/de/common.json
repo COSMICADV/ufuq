@@ -2429,10 +2429,12 @@
   },
   "theme": {
     "label": "Design",
-    "light": "Standard",
+    "light": "Blau",
     "violet": "Violett",
     "green": "Grün",
-    "dark": "Dunkel"
+    "dark": "Dunkelblau",
+    "violet-dark": "Dunkelviolett",
+    "green-dark": "Dunkelgrün"
   },
   "insights": {
     "title": "Einblicke",
