@@ -398,10 +398,19 @@ if (!existsSync(apiDist) || !existsSync(webBuild)) {
         return '/admin → /ar, /en, /fr, and /ar for anything unsupported';
       });
 
-      await checkAsync('the root offers the languages', async () => {
-        const response = await fetch(`${webBase}/`, { redirect: 'manual' });
-        assert(response.status === 200, `status ${response.status}`);
-        return '/ → the language picker';
+      await checkAsync('the root opens the home page in the visitor’s language', async () => {
+        const target = async (headers) => {
+          const response = await fetch(`${webBase}/`, { redirect: 'manual', headers });
+          assert(response.status >= 300 && response.status < 400, `status ${response.status}`);
+          return new URL(response.headers.get('location') ?? '', webBase).pathname;
+        };
+        assert((await target({})) === '/ar', 'no language did not reach /ar');
+        assert((await target({ 'accept-language': 'en' })) === '/en', 'en did not reach /en');
+        assert(
+          (await target({ 'accept-language': 'en', cookie: 'ufuq_lang=de' })) === '/de',
+          'the language last used did not win',
+        );
+        return '/ → /ar, the browser’s language, or the one last used';
       });
     },
   );
