@@ -468,6 +468,7 @@ function ItemDialog({
   const [ingredients, setIngredients] = useState(item?.ingredients ?? '');
   const [recipe, setRecipe] = useState(item?.recipe ?? '');
   const [prep, setPrep] = useState(item?.prep_instructions ?? '');
+  const [etaCode, setEtaCode] = useState(item?.eta_item_code ?? '');
   const [available, setAvailable] = useState(item?.available ?? true);
   const [archived, setArchived] = useState(item?.archived ?? false);
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
@@ -505,6 +506,7 @@ function ItemDialog({
         ingredients: ingredients.trim() || null,
         recipe: recipe.trim() || null,
         prep_instructions: prep.trim() || null,
+        eta_item_code: etaCode.trim() || null,
         available,
         ...(saved ? { archived } : {}),
         sizes: sizes.map((s) => ({ name: s.name.trim(), price: s.price.trim() })),
@@ -745,17 +747,6 @@ function ItemDialog({
             ))}
           </fieldset>
         ) : null}
-        <Field
-          label={t('restaurant.menu.ingredients')}
-          helper={t('restaurant.menu.ingredients_help')}
-        >
-          <Textarea
-            rows={2}
-            maxLength={1000}
-            value={ingredients}
-            onChange={(e) => setIngredients(e.target.value)}
-          />
-        </Field>
         <section className="menu-recipe-link">
           <div>
             <strong>{t('restaurant.recipe.costing_title')}</strong>
@@ -776,20 +767,44 @@ function ItemDialog({
             {t('restaurant.recipe.open')}
           </Button>
         </section>
-        <Field label={t('restaurant.menu.recipe')} helper={t('restaurant.menu.recipe_help')}>
-          <Textarea
-            rows={3}
-            maxLength={4000}
-            value={recipe}
-            onChange={(e) => setRecipe(e.target.value)}
-          />
-        </Field>
-        <Field label={t('restaurant.menu.prep')}>
+        {/* Notes from before recipes were built from stock: kept only where one was written. */}
+        {item?.ingredients ? (
+          <Field
+            label={t('restaurant.menu.ingredients')}
+            helper={t('restaurant.menu.old_notes_help')}
+          >
+            <Textarea
+              rows={2}
+              maxLength={1000}
+              value={ingredients}
+              onChange={(e) => setIngredients(e.target.value)}
+            />
+          </Field>
+        ) : null}
+        {item?.recipe ? (
+          <Field label={t('restaurant.menu.recipe')} helper={t('restaurant.menu.old_notes_help')}>
+            <Textarea
+              rows={3}
+              maxLength={4000}
+              value={recipe}
+              onChange={(e) => setRecipe(e.target.value)}
+            />
+          </Field>
+        ) : null}
+        <Field label={t('restaurant.menu.prep')} helper={t('restaurant.menu.prep_help')}>
           <Textarea
             rows={2}
             maxLength={2000}
             value={prep}
             onChange={(e) => setPrep(e.target.value)}
+          />
+        </Field>
+        <Field label={t('restaurant.menu.eta_code')} helper={t('restaurant.menu.eta_code_help')}>
+          <Input
+            dir="ltr"
+            maxLength={100}
+            value={etaCode}
+            onChange={(e) => setEtaCode(e.target.value)}
           />
         </Field>
         <Toggle

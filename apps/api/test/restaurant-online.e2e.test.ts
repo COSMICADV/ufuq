@@ -417,7 +417,7 @@ describe('restaurant online — ordering', () => {
         ...base,
         client_key: 'menu-small-0001',
         mode: 'delivery',
-        address: '12 Tahrir St, Dokki',
+        address: '12 Tahrir St\r\nDokki',
         items: [{ menu_item_id: fries, quantity: 1 }],
       });
     expect(small.body.error.fields.items).toContain('too_small');

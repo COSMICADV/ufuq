@@ -37,7 +37,9 @@ export type EtaStatus = 'queued' | 'submitted' | 'valid' | 'invalid' | 'failed';
 
 export interface EtaReceipt {
   readonly id: string;
-  readonly sale_id: string;
+  /** The store sale, or the restaurant order, it reports: one of the two. */
+  readonly sale_id: string | null;
+  readonly order_id?: string | null;
   readonly branch: string;
   readonly type: 's' | 'r';
   readonly receipt_number: string;

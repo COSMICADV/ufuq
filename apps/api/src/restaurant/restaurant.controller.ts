@@ -33,6 +33,8 @@ import type { RequestOrigin } from '../common/request-context.js';
 import { RequestLocale } from '../common/request-locale.js';
 
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- NestJS reads DTO classes via emitDecoratorMetadata at runtime; `import type` would erase them from `design:paramtypes`.
+import { SetPinDto } from './approvals.dto.js';
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- as above.
 import {
   BranchQueryDto,
   CancelDto,
@@ -52,6 +54,8 @@ import {
   UpdateStaffDto,
   UpdateTableDto,
   WaiterDto,
+  MergeOrderDto,
+  MoveTableDto,
   CloseShiftDto,
   OpenShiftDto,
   PaymentDto,
@@ -126,6 +130,17 @@ export class RestaurantController {
     @RequestLocale() locale: Locale,
   ): Promise<SingleResponse<RestaurantMePayload>> {
     return single(await this.setup.me(ctx), { locale });
+  }
+
+  /** PUT /restaurant/pin — a supervisor or the owner sets the PIN they approve with. */
+  @Put('pin')
+  async setPin(
+    @CurrentUser() ctx: AuthContext,
+    @Body() dto: SetPinDto,
+    @RequestContext() origin: RequestOrigin,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<{ has_pin: true }>> {
+    return single(await this.setup.setPin(ctx, dto, origin), { locale });
   }
 
   // --- Branches -------------------------------------------------------------
@@ -638,6 +653,31 @@ export class RestaurantController {
     @RequestLocale() locale: Locale,
   ): Promise<SingleResponse<OrderPayload>> {
     return single(await this.orders.setWaiter(ctx, id, dto.waiter_id, origin), { locale });
+  }
+
+  /** PATCH /restaurant/orders/:id/table — the guests moved to another table. */
+  @Patch('orders/:id/table')
+  async moveTable(
+    @CurrentUser() ctx: AuthContext,
+    @Param('id', uuid) id: string,
+    @Body() dto: MoveTableDto,
+    @RequestContext() origin: RequestOrigin,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<OrderPayload>> {
+    return single(await this.orders.moveTable(ctx, id, dto.table_id, origin), { locale });
+  }
+
+  /** POST /restaurant/orders/:id/merge — another table's order joins this bill. */
+  @Post('orders/:id/merge')
+  @HttpCode(200)
+  async merge(
+    @CurrentUser() ctx: AuthContext,
+    @Param('id', uuid) id: string,
+    @Body() dto: MergeOrderDto,
+    @RequestContext() origin: RequestOrigin,
+    @RequestLocale() locale: Locale,
+  ): Promise<SingleResponse<OrderPayload>> {
+    return single(await this.orders.merge(ctx, id, dto.order_id, origin), { locale });
   }
 
   /**

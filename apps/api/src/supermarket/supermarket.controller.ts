@@ -21,6 +21,8 @@ import type { RequestOrigin } from '../common/request-context.js';
 import { RequestLocale } from '../common/request-locale.js';
 
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- NestJS reads DTO classes via emitDecoratorMetadata at runtime; `import type` would erase them from `design:paramtypes`.
+import { SetPinDto } from '../restaurant/approvals.dto.js';
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- as above.
 import {
   CashMoveDto,
   CloseTillDto,
@@ -29,7 +31,6 @@ import {
   OpenTillDto,
   ReturnSaleDto,
   SalesQueryDto,
-  SetPinDto,
   ShiftsQueryDto,
   StyleGridDto,
   UpdateProductDto,

@@ -3838,14 +3838,16 @@
       "waiter": "Serveur",
       "kitchen": "Cuisine",
       "delivery": "Livreur",
-      "barista": "Barista"
+      "barista": "Barista",
+      "supervisor": "Superviseur"
     },
     "role_help": {
       "cashier": "Prend les commandes à la caisse, remet les commandes à emporter et en livraison, et peut annuler les commandes non terminées.",
       "waiter": "Est averti dès qu'une commande sur place est prête, voit la table et les plats, et la marque servie.",
       "kitchen": "Voit chaque nouvelle commande immédiatement sur l'écran cuisine, sans prix, et la marque en préparation puis prête.",
       "delivery": "Livre les commandes et remet les espèces à la caisse.",
-      "barista": "Voit les tickets de boissons au bar, les marque préparés et note les pertes et préparations."
+      "barista": "Voit les tickets de boissons au bar, les marque préparés et note les pertes et préparations.",
+      "supervisor": "Travaille à la caisse comme un caissier et approuve par code PIN les remises au-dessus de votre limite."
     },
     "type": {
       "dine_in": "Sur place",
@@ -4036,9 +4038,7 @@
       "add_custom": "Personnalisation",
       "rows_invalid": "Chaque ligne doit avoir un nom et un prix valide.",
       "ingredients": "Ingrédients",
-      "ingredients_help": "Servira à l'inventaire dans la prochaine phase.",
       "recipe": "Notes de recette",
-      "recipe_help": "Vous seul voyez la recette.",
       "prep": "Instructions de préparation",
       "photo": "Photo",
       "photo_help": "Une photo carrée et nette rend mieux à la caisse.",
@@ -4050,7 +4050,11 @@
       "photo_refused": "Cette photo ne peut pas être utilisée. Essayez-en une autre.",
       "photo_failed": "L'envoi de la photo a échoué. Réessayez.",
       "save_and_photo": "Enregistrer puis ajouter la photo",
-      "saved_add_photo": "Enregistré. Ajoutez la photo ci-dessus ou touchez Terminé."
+      "saved_add_photo": "Enregistré. Ajoutez la photo ci-dessus ou touchez Terminé.",
+      "old_notes_help": "Une ancienne note que vous seul voyez. Effacez-la une fois la recette créée à partir du stock.",
+      "prep_help": "La cuisine peut les ouvrir sur chaque bon.",
+      "eta_code": "Code article de l'administration fiscale",
+      "eta_code_help": "Uniquement pour les reçus électroniques. Laissez vide pour utiliser votre code par défaut."
     },
     "pos": {
       "title": "Caisse",
@@ -4212,7 +4216,8 @@
       "large_text": "Grand texte",
       "settings_help": "Les réglages sont enregistrés sur cet appareil uniquement.",
       "station": "Poste",
-      "all_stations": "Tous les postes"
+      "all_stations": "Tous les postes",
+      "how": "Préparation"
     },
     "recipe": {
       "title": "Recette et coût : {name}",
@@ -4277,7 +4282,13 @@
         "paid": "Payée",
         "partially_refunded": "Remboursée en partie",
         "refunded": "Remboursée"
-      }
+      },
+      "split_title": "Comment partager",
+      "by_amount": "Par montant",
+      "by_item": "Par article",
+      "items_help": "Leur part de l'addition, service, TVA et remise compris.",
+      "item_left": "{count} à payer",
+      "item_paid": "Payé"
     },
     "shift": {
       "none": "Aucun service ouvert. Ouvrez-en un pour encaisser.",
@@ -4331,7 +4342,9 @@
       "when": "Quand",
       "sales": "Net encaissé",
       "difference": "Écart",
-      "close_for": "Fermer"
+      "close_for": "Fermer",
+      "reasons_discount": "Motifs de remise",
+      "reasons_discount_help": "Le caissier en choisit un en accordant une remise."
     },
     "counter": {
       "charge": "Encaisser · {total}",
@@ -4691,6 +4704,52 @@
     },
     "buying": {
       "help": "Commandez à vos fournisseurs, recevez en succursale, vérifiez et payez leurs factures."
+    },
+    "print": {
+      "receipt": "Imprimer le reçu",
+      "bill": "Imprimer l'addition",
+      "ticket": "Imprimer le bon de cuisine",
+      "auto_receipt": "Reçu auto",
+      "auto_receipt_help": "Sur cet appareil, imprimer le reçu dès que la commande est payée.",
+      "auto_ticket": "Bon de cuisine auto",
+      "auto_ticket_help": "Sur cet appareil, imprimer le bon de cuisine dès que la commande est confirmée.",
+      "receipt_number": "Reçu n° {number}",
+      "bill_number": "Addition n° {number} — à payer",
+      "tax_number": "N° d'enregistrement fiscal : {number}",
+      "served_by": "Pris par {name}",
+      "delivery_fee": "Frais de livraison",
+      "e_receipt": "Reçu électronique",
+      "thanks": "Merci de votre visite."
+    },
+    "discount": {
+      "reason": "Motif de la remise",
+      "why_approval": "Une remise de plus de {limit} % demande un superviseur.",
+      "pin_wrong": "Ce code PIN n'est pas correct. Confirmez à nouveau pour réessayer.",
+      "pin_locked": "Trop de codes erronés. Ce code PIN est bloqué pendant 15 minutes.",
+      "pin_help": "Vous tapez ce code PIN de 4 à 6 chiffres à la caisse pour approuver une remise au-dessus de la limite.",
+      "limit_title": "Limite de remise",
+      "limit_help": "Ce que le caissier peut déduire seul. Au-delà, un superviseur ou vous approuvez avec un code PIN.",
+      "limit_on": "Limiter les remises des caissiers",
+      "limit_percent": "Remise maximale (% de la commande)",
+      "who_approves": "Vous approuvez avec votre propre code PIN. Pour qu'une autre personne approuve, donnez-lui le rôle Superviseur dans l'équipe ; elle définit son code à la caisse."
+    },
+    "join": {
+      "move": "Changer de table",
+      "merge": "Ajouter une autre table à cette addition",
+      "move_to": "Vers quelle table ?",
+      "merge_which": "Quelle commande rejoint cette addition ?",
+      "merge_help": "Ses articles passent sur la commande n° {number}, et cette commande est fermée. C'est définitif.",
+      "add": "Ajouter",
+      "none": "Aucune commande ne peut rejoindre cette addition. Les deux doivent être impayées, et toutes deux en préparation ou toutes deux terminées.",
+      "not_ready": "L'une des deux est encore en préparation. Réunissez-les une fois terminées.",
+      "paid": "Une partie de l'une des additions est déjà payée ; elles ne peuvent plus être réunies.",
+      "merged_into": "Ses articles ont été ajoutés à la commande n° {number}."
+    },
+    "e_receipts": {
+      "title": "Reçus électroniques",
+      "help": "Envoyer chaque commande payée à l'administration fiscale égyptienne.",
+      "hub_help": "Votre compte fiscal et ce qui a été envoyé.",
+      "refunds": "Un reçu est envoyé quand la commande est entièrement payée, et un retour quand tout est remboursé. Un remboursement partiel n'est pas envoyé : réglez-le avec votre comptable."
     }
   },
   "restaurants": {
@@ -4752,7 +4811,7 @@
         "items": {
           "reviews": "Avis clients",
           "customers": "Fichier clients",
-          "loyalty": "Points de fidélité",
+          "loyalty": "Cartes de fidélité",
           "discounts": "Remises",
           "coupons": "Coupons",
           "promotions": "Promotions"
@@ -4770,7 +4829,7 @@
           "consumption": "Déduction automatique à chaque vente",
           "purchases": "Bons de commande",
           "counts": "Inventaires",
-          "waste": "Pertes et péremption"
+          "waste": "Pertes"
         }
       },
       "team": {

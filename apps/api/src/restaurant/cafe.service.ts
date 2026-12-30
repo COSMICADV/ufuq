@@ -68,6 +68,8 @@ export interface CafeSettingsPayload {
   readonly counter_first: boolean;
   readonly prices_include_tax: boolean;
   readonly tips: boolean;
+  /** Percent of the subtotal a cashier may take off alone; null: no limit. */
+  readonly discount_limit: string | null;
 }
 
 export interface StationPayload {
@@ -294,6 +296,7 @@ export class CafeService extends TenantScopedService {
           ? { pricesIncludeTax: dto.prices_include_tax }
           : {}),
         ...(dto.tips !== undefined ? { tips: dto.tips } : {}),
+        ...(dto.discount_limit !== undefined ? { discountLimit: dto.discount_limit } : {}),
       };
       await tx.restaurantSettings.upsert({
         where: { companyId: ctx.companyId },
@@ -1567,6 +1570,7 @@ export async function cafeSettings(
     counter_first: row?.counterFirst ?? false,
     prices_include_tax: row?.pricesIncludeTax ?? false,
     tips: row?.tips ?? false,
+    discount_limit: row?.discountLimit ? money(row.discountLimit).toString() : null,
   };
 }
 

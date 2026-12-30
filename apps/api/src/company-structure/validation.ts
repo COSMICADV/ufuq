@@ -61,6 +61,30 @@ export function NoControlCharacters(options?: ValidationOptions): PropertyDecora
 }
 
 /**
+ * The same rule for a box people write several lines in (a recipe's steps, an
+ * address): line breaks and tabs are what they meant to type; everything else
+ * `NoControlCharacters` refuses is still refused.
+ */
+export function MultilineText(options?: ValidationOptions): PropertyDecorator {
+  return (target, propertyName) => {
+    Transform(({ value }) =>
+      typeof value === 'string' ? value.replace(/\r\n?/g, '\n').trim() : value,
+    )(target, propertyName);
+    registerDecorator({
+      name: 'multilineText',
+      target: target.constructor,
+      propertyName: propertyName as string,
+      options: options ?? {},
+      validator: {
+        validate: (value: unknown) =>
+          typeof value !== 'string' || !CONTROL_CHARACTERS.test(value.replace(/[\n\t]/g, '')),
+        defaultMessage: () => 'invalid',
+      },
+    });
+  };
+}
+
+/**
  * DOCUMENT 08 §5.5 — "normalise Arabic digits to Latin for numeric fields".
  * An Arabic keyboard produces ٠–٩ (and Persian keyboards ۰–۹); a form that
  * refuses them is a form an Arabic-first product cannot ship.

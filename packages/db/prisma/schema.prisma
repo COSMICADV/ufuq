@@ -351,6 +351,8 @@ enum AuditAction {
   RESTAURANT_ORDER_STATUS_CHANGED      @map("restaurant_order.status_changed")
   RESTAURANT_ORDER_CANCELLED           @map("restaurant_order.cancelled")
   RESTAURANT_ORDER_WAITER_CHANGED      @map("restaurant_order.waiter_changed")
+  RESTAURANT_ORDER_TABLE_CHANGED       @map("restaurant_order.table_changed")
+  RESTAURANT_ORDER_MERGED              @map("restaurant_order.merged")
   MENU_ITEM_RECIPE_CHANGED             @map("menu_item.recipe_changed")
   RESTAURANT_SHIFT_OPENED              @map("restaurant_shift.opened")
   RESTAURANT_SHIFT_CLOSED              @map("restaurant_shift.closed")
@@ -616,6 +618,7 @@ model Company {
   restaurantReasons        RestaurantReason[]
   restaurantShifts         RestaurantShift[]
   restaurantOrderPayments  RestaurantOrderPayment[]
+  restaurantPaymentItems   RestaurantPaymentItem[]
   menuItemOptions          MenuItemOption[]
   restaurantTables         RestaurantTable[]
   restaurantOrders         RestaurantOrder[]
@@ -885,13 +888,13 @@ model Employee {
   careTeams          PatientCareTeam[]
   medicalVisits      MedicalVisit[]      @relation("visit_doctor")
 
-  restaurantStaff RestaurantStaff?
-  branchCovers    StaffBranchCover[]
-  riderOrders     StoreOnlineOrder[]     @relation("online_rider")
-  restaurantRides RestaurantOrder[]      @relation("restaurant_rider")
+  restaurantStaff  RestaurantStaff?
+  branchCovers     StaffBranchCover[]
+  riderOrders      StoreOnlineOrder[]     @relation("online_rider")
+  restaurantRides  RestaurantOrder[]      @relation("restaurant_rider")
   riderSettlements StoreRiderSettlement[]
-  waiterTables    RestaurantTable[] @relation("table_default_waiter")
-  waiterOrders    RestaurantOrder[] @relation("order_waiter")
+  waiterTables     RestaurantTable[]      @relation("table_default_waiter")
+  waiterOrders     RestaurantOrder[]      @relation("order_waiter")
 
   @@unique([companyId, employeeCode])
   @@unique([companyId, email])
@@ -1904,8 +1907,8 @@ model Product {
   soldByWeight       Boolean                 @default(false) @map("sold_by_weight")
   barcodes           ProductBarcode[]
   storeSaleLines     StoreSaleLine[]
-  onlineLines        StoreOnlineOrderLine[] @relation("online_line_product")
-  onlineSwaps        StoreOnlineOrderLine[] @relation("online_line_swap")
+  onlineLines        StoreOnlineOrderLine[]  @relation("online_line_product")
+  onlineSwaps        StoreOnlineOrderLine[]  @relation("online_line_swap")
   /// Supermarket: a branch manager may order it for their own branch without approval (bread, milk).
   orderDirect        Boolean                 @default(false) @map("order_direct")
   purchaseOrderLines PurchaseOrderLine[]
@@ -3037,6 +3040,8 @@ model MenuItem {
   price            Decimal   @db.Decimal(15, 2)
   ingredients      String?   @db.VarChar(1000)
   recipe           String?   @db.VarChar(4000)
+  /// The item's code with the tax authority, for e-receipts.
+  etaItemCode      String?   @map("eta_item_code") @db.VarChar(100)
   prepInstructions String?   @map("prep_instructions") @db.VarChar(2000)
   available        Boolean   @default(true)
   sortOrder        Int       @default(0) @map("sort_order")
@@ -3137,64 +3142,74 @@ model RestaurantTable {
 }
 
 model RestaurantOrder {
-  id              String                @id @db.Uuid
-  companyId       String                @map("company_id") @db.Uuid
-  branchId        String                @map("branch_id") @db.Uuid
-  number          Int
-  type            RestaurantOrderType
-  status          RestaurantOrderStatus @default(new)
-  tableId         String?               @map("table_id") @db.Uuid
-  waiterId        String?               @map("waiter_id") @db.Uuid
-  customerName    String?               @map("customer_name") @db.VarChar(120)
-  customerPhone   String?               @map("customer_phone") @db.VarChar(40)
-  deliveryAddress String?               @map("delivery_address") @db.VarChar(400)
-  notes           String?               @db.VarChar(500)
-  subtotal        Decimal               @db.Decimal(15, 2)
-  discount        Decimal               @default(0) @db.Decimal(15, 2)
-  tax             Decimal               @default(0) @db.Decimal(15, 2)
-  service         Decimal               @default(0) @db.Decimal(15, 2)
-  total           Decimal               @db.Decimal(15, 2)
-  taxRate         Decimal               @map("tax_rate") @db.Decimal(5, 2)
-  serviceRate     Decimal               @map("service_rate") @db.Decimal(5, 2)
-  clientKey       String                @map("client_key") @db.VarChar(64)
-  createdBy       String                @map("created_by") @db.Uuid
-  preparingAt     DateTime?             @map("preparing_at") @db.Timestamptz(3)
-  readyAt         DateTime?             @map("ready_at") @db.Timestamptz(3)
-  fulfilledAt     DateTime?             @map("fulfilled_at") @db.Timestamptz(3)
-  cancelledAt     DateTime?             @map("cancelled_at") @db.Timestamptz(3)
-  cancelReason    String?               @map("cancel_reason") @db.VarChar(300)
+  id                 String                @id @db.Uuid
+  companyId          String                @map("company_id") @db.Uuid
+  branchId           String                @map("branch_id") @db.Uuid
+  number             Int
+  type               RestaurantOrderType
+  status             RestaurantOrderStatus @default(new)
+  tableId            String?               @map("table_id") @db.Uuid
+  waiterId           String?               @map("waiter_id") @db.Uuid
+  customerName       String?               @map("customer_name") @db.VarChar(120)
+  customerPhone      String?               @map("customer_phone") @db.VarChar(40)
+  deliveryAddress    String?               @map("delivery_address") @db.VarChar(400)
+  notes              String?               @db.VarChar(500)
+  subtotal           Decimal               @db.Decimal(15, 2)
+  discount           Decimal               @default(0) @db.Decimal(15, 2)
+  tax                Decimal               @default(0) @db.Decimal(15, 2)
+  service            Decimal               @default(0) @db.Decimal(15, 2)
+  total              Decimal               @db.Decimal(15, 2)
+  taxRate            Decimal               @map("tax_rate") @db.Decimal(5, 2)
+  serviceRate        Decimal               @map("service_rate") @db.Decimal(5, 2)
+  clientKey          String                @map("client_key") @db.VarChar(64)
+  createdBy          String                @map("created_by") @db.Uuid
+  preparingAt        DateTime?             @map("preparing_at") @db.Timestamptz(3)
+  readyAt            DateTime?             @map("ready_at") @db.Timestamptz(3)
+  fulfilledAt        DateTime?             @map("fulfilled_at") @db.Timestamptz(3)
+  cancelledAt        DateTime?             @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason       String?               @map("cancel_reason") @db.VarChar(300)
   /// Ingredient cost at the time of the order; null when no line had a recipe.
-  cost            Decimal?              @db.Decimal(15, 2)
-  stockDeductedAt DateTime?             @map("stock_deducted_at") @db.Timestamptz(3)
+  cost               Decimal?              @db.Decimal(15, 2)
+  stockDeductedAt    DateTime?             @map("stock_deducted_at") @db.Timestamptz(3)
   /// Phase R3: when the payments first covered the total (a refund does not clear it).
-  paidAt          DateTime?             @map("paid_at") @db.Timestamptz(3)
-  stockRestoredAt DateTime?             @map("stock_restored_at") @db.Timestamptz(3)
+  paidAt             DateTime?             @map("paid_at") @db.Timestamptz(3)
+  stockRestoredAt    DateTime?             @map("stock_restored_at") @db.Timestamptz(3)
   /// The cafe, phase 3: the customer (one list per company) and the stamp card's free item.
-  customerId      String?               @map("customer_id") @db.Uuid
-  reward          Decimal               @default(0) @db.Decimal(15, 2)
+  customerId         String?               @map("customer_id") @db.Uuid
+  reward             Decimal               @default(0) @db.Decimal(15, 2)
   /// Online ordering: where it came from, how the customer will pay, the fee inside the total.
-  channel         String                @default("pos") @db.VarChar(8)
-  deliveryFee     Decimal               @default(0) @map("delivery_fee") @db.Decimal(15, 2)
-  payOn           String?               @map("pay_on") @db.VarChar(8)
+  channel            String                @default("pos") @db.VarChar(8)
+  deliveryFee        Decimal               @default(0) @map("delivery_fee") @db.Decimal(15, 2)
+  payOn              String?               @map("pay_on") @db.VarChar(8)
   /// The delivery screen: the rider, when they left, how they were paid, and their settlement.
-  riderId         String?               @map("rider_id") @db.Uuid
-  outAt           DateTime?             @map("out_at") @db.Timestamptz(3)
-  paidBy          String?               @map("paid_by") @db.VarChar(8)
-  settlementId    String?               @map("settlement_id") @db.Uuid
-  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  riderId            String?               @map("rider_id") @db.Uuid
+  outAt              DateTime?             @map("out_at") @db.Timestamptz(3)
+  paidBy             String?               @map("paid_by") @db.VarChar(8)
+  settlementId       String?               @map("settlement_id") @db.Uuid
+  /// Why the discount was given, and who approved it above the company's limit.
+  discountReasonId   String?               @map("discount_reason_id") @db.Uuid
+  discountReason     String?               @map("discount_reason") @db.VarChar(300)
+  discountApprovedBy String?               @map("discount_approved_by") @db.Uuid
+  /// Closed because its lines joined this order's bill.
+  mergedIntoId       String?               @map("merged_into_id") @db.Uuid
+  createdAt          DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company  Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  branch   RestaurantBranch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  customer StoreCustomer?           @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  loyalty  LoyaltyEntry[]
-  rider      Employee?             @relation("restaurant_rider", fields: [riderId], references: [id], onDelete: Restrict)
-  settlement StoreRiderSettlement? @relation(fields: [settlementId], references: [id], onDelete: Restrict)
-  table    RestaurantTable?         @relation(fields: [tableId], references: [id], onDelete: Restrict)
-  waiter   Employee?                @relation("order_waiter", fields: [waiterId], references: [id], onDelete: SetNull)
-  items    RestaurantOrderItem[]
-  events   RestaurantOrderEvent[]
-  payments RestaurantOrderPayment[]
+  company           Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch            RestaurantBranch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  customer          StoreCustomer?           @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  loyalty           LoyaltyEntry[]
+  rider             Employee?                @relation("restaurant_rider", fields: [riderId], references: [id], onDelete: Restrict)
+  settlement        StoreRiderSettlement?    @relation(fields: [settlementId], references: [id], onDelete: Restrict)
+  table             RestaurantTable?         @relation(fields: [tableId], references: [id], onDelete: Restrict)
+  waiter            Employee?                @relation("order_waiter", fields: [waiterId], references: [id], onDelete: SetNull)
+  items             RestaurantOrderItem[]
+  events            RestaurantOrderEvent[]
+  payments          RestaurantOrderPayment[]
+  discountReasonRow RestaurantReason?        @relation(fields: [discountReasonId], references: [id], onDelete: Restrict)
+  mergedInto        RestaurantOrder?         @relation("restaurant_order_merge", fields: [mergedIntoId], references: [id], onDelete: Restrict)
+  mergedFrom        RestaurantOrder[]        @relation("restaurant_order_merge")
+  etaReceipts       EtaReceipt[]
 
   @@unique([branchId, number])
   @@unique([companyId, clientKey])
@@ -3204,6 +3219,7 @@ model RestaurantOrder {
   @@index([waiterId])
   @@index([customerId])
   @@index([riderId, status])
+  @@index([mergedIntoId])
   @@map("restaurant_orders")
 }
 
@@ -3227,10 +3243,11 @@ model RestaurantOrderItem {
   madeAt     DateTime? @map("made_at") @db.Timestamptz(3)
   madeBy     String?   @map("made_by") @db.Uuid
 
-  company  Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  order    RestaurantOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  menuItem MenuItem?       @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
-  station  PrepStation?    @relation(fields: [stationId], references: [id], onDelete: SetNull)
+  company   Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  order     RestaurantOrder         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem  MenuItem?               @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
+  paidParts RestaurantPaymentItem[]
+  station   PrepStation?            @relation(fields: [stationId], references: [id], onDelete: SetNull)
 
   @@index([orderId])
   @@index([menuItemId])
@@ -3270,6 +3287,7 @@ enum RestaurantPaymentKind {
 enum RestaurantReasonKind {
   cancel
   refund
+  discount
 
   @@map("restaurant_reason_kind")
 }
@@ -3311,8 +3329,9 @@ model RestaurantReason {
   sortOrder Int                  @default(0) @map("sort_order") @db.SmallInt
   createdAt DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  company  Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  payments RestaurantOrderPayment[]
+  company          Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  payments         RestaurantOrderPayment[]
+  discountedOrders RestaurantOrder[]
 
   @@map("restaurant_reasons")
 }
@@ -3364,6 +3383,7 @@ model RestaurantOrderPayment {
   createdBy  String                @map("created_by") @db.Uuid
   createdAt  DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  items         RestaurantPaymentItem[]
   company       Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
   order         RestaurantOrder         @relation(fields: [orderId], references: [id], onDelete: Restrict)
   shift         RestaurantShift         @relation(fields: [shiftId], references: [id], onDelete: Restrict)
@@ -3375,6 +3395,22 @@ model RestaurantOrderPayment {
   @@index([orderId])
   @@index([shiftId])
   @@map("restaurant_order_payments")
+}
+
+/// The items a payment covers, when the bill is split by item.
+model RestaurantPaymentItem {
+  paymentId String @map("payment_id") @db.Uuid
+  itemId    String @map("item_id") @db.Uuid
+  companyId String @map("company_id") @db.Uuid
+  quantity  Int    @db.SmallInt
+
+  payment RestaurantOrderPayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  item    RestaurantOrderItem    @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  company Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([paymentId, itemId])
+  @@index([itemId])
+  @@map("restaurant_payment_items")
 }
 
 // ===========================================================================
@@ -3872,12 +3908,12 @@ model StoreCustomer {
   updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
   archivedAt  DateTime? @map("archived_at") @db.Timestamptz(3)
 
-  company Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  sales   StoreSale[]
-  orders  RestaurantOrder[]
-  onlineOrders StoreOnlineOrder[]
-  cards   LoyaltyCard[]
-  entries StoreCustomerEntry[]
+  company        Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sales          StoreSale[]
+  orders         RestaurantOrder[]
+  onlineOrders   StoreOnlineOrder[]
+  cards          LoyaltyCard[]
+  entries        StoreCustomerEntry[]
   gymMemberships GymMembership[]
   gymCheckins    GymCheckin[]
   gymBookings    GymBooking[]
@@ -4015,7 +4051,9 @@ model EtaPos {
 model EtaReceipt {
   id             String    @id @db.Uuid
   companyId      String    @map("company_id") @db.Uuid
-  saleId         String    @map("sale_id") @db.Uuid
+  /// A store sale's receipt, or a restaurant order's: exactly one of the two.
+  saleId         String?   @map("sale_id") @db.Uuid
+  orderId        String?   @map("order_id") @db.Uuid
   branchId       String    @map("branch_id") @db.Uuid
   /// s: sale; r: return
   receiptType    String    @map("receipt_type") @db.VarChar(1)
@@ -4034,11 +4072,13 @@ model EtaReceipt {
   submittedAt    DateTime? @map("submitted_at") @db.Timestamptz(3)
 
   company Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  sale    StoreSale        @relation(fields: [saleId], references: [id], onDelete: Restrict)
+  sale    StoreSale?       @relation(fields: [saleId], references: [id], onDelete: Restrict)
+  order   RestaurantOrder? @relation(fields: [orderId], references: [id], onDelete: Restrict)
   branch  RestaurantBranch @relation(fields: [branchId], references: [id], onDelete: Restrict)
 
   @@unique([companyId, uuid])
   @@unique([saleId, receiptType])
+  @@unique([orderId, receiptType])
   @@index([status, nextAttemptAt])
   @@map("eta_receipts")
 }
@@ -4053,6 +4093,8 @@ model RestaurantSettings {
   counterFirst     Boolean  @default(false) @map("counter_first")
   pricesIncludeTax Boolean  @default(false) @map("prices_include_tax")
   tips             Boolean  @default(false)
+  /// Percent of the subtotal a cashier may take off without a supervisor; null: no limit.
+  discountLimit    Decimal? @map("discount_limit") @db.Decimal(5, 2)
   updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -4402,13 +4444,13 @@ model StoreOnlineOrder {
   cancelledAt  DateTime? @map("cancelled_at") @db.Timestamptz(3)
   updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
 
-  company    Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  branch     RestaurantBranch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  customer   StoreCustomer           @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  picker     User?                   @relation("online_picker", fields: [pickerId], references: [id], onDelete: SetNull)
-  rider      Employee?               @relation("online_rider", fields: [riderId], references: [id], onDelete: Restrict)
-  sale       StoreSale?              @relation(fields: [saleId], references: [id], onDelete: Restrict)
-  settlement StoreRiderSettlement?   @relation(fields: [settlementId], references: [id], onDelete: Restrict)
+  company    Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch     RestaurantBranch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  customer   StoreCustomer          @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  picker     User?                  @relation("online_picker", fields: [pickerId], references: [id], onDelete: SetNull)
+  rider      Employee?              @relation("online_rider", fields: [riderId], references: [id], onDelete: Restrict)
+  sale       StoreSale?             @relation(fields: [saleId], references: [id], onDelete: Restrict)
+  settlement StoreRiderSettlement?  @relation(fields: [settlementId], references: [id], onDelete: Restrict)
   lines      StoreOnlineOrderLine[]
 
   @@unique([branchId, number])
@@ -4463,11 +4505,11 @@ model StoreRiderSettlement {
   createdBy    String   @map("created_by") @db.Uuid
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  company      Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  branch       RestaurantBranch   @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  rider        Employee           @relation(fields: [riderId], references: [id], onDelete: Restrict)
-  shift        RestaurantShift    @relation(fields: [shiftId], references: [id], onDelete: Restrict)
-  onlineOrders StoreOnlineOrder[]
+  company          Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch           RestaurantBranch   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  rider            Employee           @relation(fields: [riderId], references: [id], onDelete: Restrict)
+  shift            RestaurantShift    @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  onlineOrders     StoreOnlineOrder[]
   restaurantOrders RestaurantOrder[]
 
   @@unique([companyId, clientKey])

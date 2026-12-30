@@ -3838,14 +3838,16 @@
       "waiter": "Cameriere",
       "kitchen": "Cucina",
       "delivery": "Fattorino",
-      "barista": "Barista"
+      "barista": "Barista",
+      "supervisor": "Supervisore"
     },
     "role_help": {
       "cashier": "Prende gli ordini in cassa, consegna asporto e delivery e può annullare gli ordini non completati.",
       "waiter": "Viene avvisato appena un ordine al tavolo è pronto, vede tavolo e piatti e lo segna come servito.",
       "kitchen": "Vede subito ogni nuovo ordine sullo schermo cucina, senza prezzi, e lo segna in preparazione e pronto.",
       "delivery": "Consegna gli ordini e porta i contanti alla cassa.",
-      "barista": "Vede gli scontrini delle bevande al bar, li segna pronti e registra scarti e preparazioni."
+      "barista": "Vede gli scontrini delle bevande al bar, li segna pronti e registra scarti e preparazioni.",
+      "supervisor": "Lavora in cassa come un cassiere e approva con un PIN gli sconti sopra il tuo limite."
     },
     "type": {
       "dine_in": "Al tavolo",
@@ -4036,9 +4038,7 @@
       "add_custom": "Personalizzazione",
       "rows_invalid": "Ogni riga richiede nome e prezzo valido.",
       "ingredients": "Ingredienti",
-      "ingredients_help": "Servirà al magazzino nella prossima fase.",
       "recipe": "Note sulla ricetta",
-      "recipe_help": "Solo tu vedi la ricetta.",
       "prep": "Istruzioni di preparazione",
       "photo": "Foto",
       "photo_help": "Una foto quadrata e nitida rende meglio in cassa.",
@@ -4050,7 +4050,11 @@
       "photo_refused": "Questa foto non è utilizzabile. Provane un'altra.",
       "photo_failed": "Caricamento non riuscito. Riprova.",
       "save_and_photo": "Salva, poi aggiungi foto",
-      "saved_add_photo": "Salvato. Aggiungi la foto sopra o tocca Fatto."
+      "saved_add_photo": "Salvato. Aggiungi la foto sopra o tocca Fatto.",
+      "old_notes_help": "Una vecchia nota che vedi solo tu. Cancellala quando la ricetta è creata dagli articoli di magazzino.",
+      "prep_help": "La cucina può aprirle da ogni comanda.",
+      "eta_code": "Codice articolo dell'autorità fiscale",
+      "eta_code_help": "Solo per gli scontrini elettronici. Lascia vuoto per usare il codice predefinito."
     },
     "pos": {
       "title": "Cassa",
@@ -4212,7 +4216,8 @@
       "large_text": "Testo grande",
       "settings_help": "Le impostazioni sono salvate solo su questo dispositivo.",
       "station": "Postazione",
-      "all_stations": "Tutte le postazioni"
+      "all_stations": "Tutte le postazioni",
+      "how": "Come si prepara"
     },
     "recipe": {
       "title": "Ricetta e costo: {name}",
@@ -4277,7 +4282,13 @@
         "paid": "Pagato",
         "partially_refunded": "Rimborsato in parte",
         "refunded": "Rimborsato"
-      }
+      },
+      "split_title": "Come dividere",
+      "by_amount": "Per importo",
+      "by_item": "Per articolo",
+      "items_help": "La loro quota del conto, con servizio, IVA e sconto.",
+      "item_left": "{count} da pagare",
+      "item_paid": "Pagato"
     },
     "shift": {
       "none": "Nessun turno aperto. Aprine uno per incassare.",
@@ -4331,7 +4342,9 @@
       "when": "Quando",
       "sales": "Netto incassato",
       "difference": "Differenza",
-      "close_for": "Chiudi"
+      "close_for": "Chiudi",
+      "reasons_discount": "Motivi di sconto",
+      "reasons_discount_help": "Il cassiere ne sceglie uno quando fa uno sconto."
     },
     "counter": {
       "charge": "Incassa · {total}",
@@ -4691,6 +4704,52 @@
     },
     "buying": {
       "help": "Ordina ai fornitori, ricevi in filiale, controlla e paga le loro fatture."
+    },
+    "print": {
+      "receipt": "Stampa ricevuta",
+      "bill": "Stampa conto",
+      "ticket": "Stampa comanda",
+      "auto_receipt": "Ricevuta automatica",
+      "auto_receipt_help": "Su questo dispositivo, stampa la ricevuta appena l'ordine è pagato.",
+      "auto_ticket": "Comanda automatica",
+      "auto_ticket_help": "Su questo dispositivo, stampa la comanda appena l'ordine è confermato.",
+      "receipt_number": "Ricevuta n. {number}",
+      "bill_number": "Conto n. {number} — da pagare",
+      "tax_number": "N. registrazione fiscale: {number}",
+      "served_by": "Preso da {name}",
+      "delivery_fee": "Costo di consegna",
+      "e_receipt": "Scontrino elettronico",
+      "thanks": "Grazie della visita."
+    },
+    "discount": {
+      "reason": "Motivo dello sconto",
+      "why_approval": "Uno sconto oltre il {limit}% richiede un supervisore.",
+      "pin_wrong": "Il PIN non è corretto. Conferma di nuovo per riprovare.",
+      "pin_locked": "Troppi PIN errati. Questo PIN è bloccato per 15 minuti.",
+      "pin_help": "Digiti questo PIN di 4–6 cifre in cassa per approvare uno sconto oltre il limite.",
+      "limit_title": "Limite di sconto",
+      "limit_help": "Quanto un cassiere può scontare da solo. Oltre, approvi tu o un supervisore con un PIN.",
+      "limit_on": "Limita gli sconti dei cassieri",
+      "limit_percent": "Sconto massimo (% dell'ordine)",
+      "who_approves": "Approvi con il tuo PIN. Per far approvare un altro, dagli il ruolo Supervisore nel team; imposterà il PIN in cassa."
+    },
+    "join": {
+      "move": "Sposta a un altro tavolo",
+      "merge": "Aggiungi un altro tavolo a questo conto",
+      "move_to": "A quale tavolo?",
+      "merge_which": "Quale ordine si aggiunge a questo conto?",
+      "merge_help": "I suoi articoli passano all'ordine n. {number} e quell'ordine si chiude. Non si può annullare.",
+      "add": "Aggiungi",
+      "none": "Nessun ordine può unirsi ora. Entrambi devono essere da pagare e tutti e due in preparazione o tutti e due pronti.",
+      "not_ready": "Uno dei due è ancora in preparazione. Uniscili quando sono pronti entrambi.",
+      "paid": "Parte di uno dei conti è già pagata: non si possono più unire.",
+      "merged_into": "I suoi articoli sono stati aggiunti all'ordine n. {number}."
+    },
+    "e_receipts": {
+      "title": "Scontrini elettronici",
+      "help": "Invia ogni ordine pagato all'autorità fiscale egiziana.",
+      "hub_help": "Il tuo account fiscale e ciò che è stato inviato.",
+      "refunds": "Lo scontrino parte quando l'ordine è pagato per intero, e il reso quando è tutto rimborsato. Un rimborso parziale non viene inviato: gestiscilo con il commercialista."
     }
   },
   "restaurants": {
@@ -4752,7 +4811,7 @@
         "items": {
           "reviews": "Recensioni dei clienti",
           "customers": "Anagrafica clienti",
-          "loyalty": "Punti fedeltà",
+          "loyalty": "Carte fedeltà",
           "discounts": "Sconti",
           "coupons": "Coupon",
           "promotions": "Promozioni"
@@ -4770,7 +4829,7 @@
           "consumption": "Scarico automatico a ogni vendita",
           "purchases": "Ordini di acquisto",
           "counts": "Inventari",
-          "waste": "Scarti e scadenze"
+          "waste": "Sprechi"
         }
       },
       "team": {

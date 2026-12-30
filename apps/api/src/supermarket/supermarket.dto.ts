@@ -23,8 +23,9 @@ import {
 
 import { NoControlCharacters, TrimmedText } from '../company-structure/validation.js';
 import { DecimalString, IsAmount } from '../payroll/dto/payroll.dto.js';
+import { ApprovalDto } from '../restaurant/approvals.dto.js';
 
-import { PIN_PATTERN, SALE_LINES_MAX } from './supermarket-rules.js';
+import { SALE_LINES_MAX } from './supermarket-rules.js';
 
 const CLIENT_KEY = /^[A-Za-z0-9_-]{8,64}$/;
 /** Up to 999,999,999.999 — three decimals for weighed goods. */
@@ -42,27 +43,6 @@ function Text(max: number): PropertyDecorator {
 }
 
 /** A supervisor (or the owner) approving at the till with their PIN. */
-export class ApprovalDto {
-  @IsUUID()
-  user_id!: string;
-
-  @IsString()
-  @Matches(PIN_PATTERN)
-  pin!: string;
-}
-
-export class SetPinDto {
-  @IsString()
-  @Matches(PIN_PATTERN)
-  pin!: string;
-
-  /** The account password, so a borrowed session cannot set a PIN. */
-  @IsString()
-  @MinLength(1)
-  @MaxLength(200)
-  password!: string;
-}
-
 // ---------------------------------------------------------------------------
 // Products
 // ---------------------------------------------------------------------------

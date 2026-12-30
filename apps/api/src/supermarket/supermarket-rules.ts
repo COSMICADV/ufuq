@@ -21,7 +21,6 @@ import type { PaymentKind } from '../restaurant/payment-rules.js';
 export const MONEY_SCALE = 2;
 export const QUANTITY_SCALE = 3;
 export const SALE_LINES_MAX = 300;
-export const PIN_PATTERN = /^[0-9]{4,6}$/;
 
 // ---------------------------------------------------------------------------
 // Roles and actions

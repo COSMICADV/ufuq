@@ -16,9 +16,11 @@ import {
   loadTables,
   loadWaiters,
   newClientKey,
+  percentMinor,
   toMinor,
 } from '../../lib/restaurant';
 import type {
+  Approval,
   Menu,
   MenuItem,
   Order,
@@ -48,6 +50,9 @@ import {
   useWorkBranch,
 } from './restaurant-parts';
 import type { Surface } from './restaurant-parts';
+import { useApproval } from '../supermarket/supermarket-parts';
+import { ApprovalPinButton, DiscountReason } from './discounts';
+import { useAutoPrint, useOrderPrinter } from './order-print';
 import { PaymentSection, ShiftBar } from './payments';
 import { RegularBox } from './regular-box';
 import type { ChosenRegular } from './regular-box';
@@ -150,6 +155,10 @@ function PosScreen({
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
   const [discount, setDiscount] = useState('');
+  const [discountReason, setDiscountReason] = useState('');
+  const [discountNote, setDiscountNote] = useState('');
+  // A supervisor's approval of this order's discount; any change to it asks again.
+  const approved = useRef<{ readonly minor: bigint; readonly approval: Approval } | null>(null);
   // Phase 3: the regular customer, their stamp card, and the line it makes free.
   const [regular, setRegular] = useState<ChosenRegular | null>(null);
   const [freeKey, setFreeKey] = useState<string | null>(null);
@@ -166,6 +175,13 @@ function PosScreen({
   const clientKey = useRef(newClientKey());
   const [sound, setSound, play] = useSound();
   const [alerts, setAlerts] = useState<readonly OrderEvent[]>([]);
+  const printer = useOrderPrinter(me, locale);
+  const [auto, setAuto] = useAutoPrint();
+  const approval = useApproval(
+    { approvers: me.approvers ?? [], actions: me.actions },
+    locale,
+    'discounts.approve',
+  );
 
   const branchId = branch?.id ?? null;
 
@@ -273,6 +289,8 @@ function PosScreen({
     pricesIncludeTax: me.cafe?.prices_include_tax ?? false,
   });
   const count = cart.reduce((sum, l) => sum + l.quantity, 0);
+  const limit = me.cafe?.discount_limit ?? null;
+  const overLimit = limit !== null && manualMinor > percentMinor(toMinor(totals.subtotal), limit);
   // The cafe: a counter order is paid before it is made, in the same step.
   const counter =
     (me.cafe?.counter_first ?? false) && type !== 'dine_in' && canDo(me, 'payments.take');
@@ -283,6 +301,8 @@ function PosScreen({
     setCart([]);
     setNotes('');
     setDiscount('');
+    setDiscountNote('');
+    approved.current = null;
     setCustomerName('');
     setCustomerPhone('');
     setRegular(null);
@@ -308,8 +328,18 @@ function PosScreen({
     }
     if (discount.trim() && !isMoney(discount)) problems.discount = t('validation.invalid');
     if (totals.discountTooLarge) problems.discount = t('restaurant.pos.discount_too_large');
+    if (manualMinor > 0n && !discountReason && discountNote.trim().length < 2)
+      problems.discount_note = t('restaurant.pay.reason_required');
     setErrors(problems);
     if (Object.keys(problems).length > 0 || !branch) return;
+    if (overLimit && approved.current?.minor !== manualMinor) {
+      const given = await approval.ask(
+        branch.id,
+        t('restaurant.discount.why_approval', { limit: limit ?? '0' }),
+      );
+      if (given === null) return;
+      approved.current = given ? { minor: manualMinor, approval: given } : null;
+    }
     // Nothing to pay (a free item alone) goes straight through.
     if (counter && !payments && toMinor(totals.total) > 0n) {
       setPaying(true);
@@ -331,7 +361,12 @@ function PosScreen({
         ...(type === 'delivery' ? { delivery_address: address.trim() } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
         ...(discount.trim() && isMoney(discount) && toMinor(discount) > 0n
-          ? { discount: fromMinor(toMinor(discount)) }
+          ? {
+              discount: fromMinor(toMinor(discount)),
+              ...(discountReason ? { discount_reason_id: discountReason } : {}),
+              ...(discountNote.trim() ? { discount_note: discountNote.trim() } : {}),
+              ...(approved.current ? { approval: approved.current.approval } : {}),
+            }
           : {}),
         ...(regular ? { customer_id: regular.customer.id } : {}),
         ...(regular && freeLine ? { redeem_line: freeIndex } : {}),
@@ -347,6 +382,10 @@ function PosScreen({
       });
       setPaying(false);
       setConfirmed(order);
+      printer.print(order, [
+        ...(auto.ticket ? (['ticket'] as const) : []),
+        ...(auto.receipt && order.payment?.status === 'paid' ? (['receipt'] as const) : []),
+      ]);
       reset();
       setCartOpen(false);
       live.reload();
@@ -370,6 +409,19 @@ function PosScreen({
       } else if (error instanceof ApiError && error.status === 422) {
         const mapped = issueKeys(error);
         setErrors(Object.fromEntries(Object.entries(mapped).map(([k, v]) => [k, t(v)])));
+        if (error.fields.approval) {
+          // A wrong or locked PIN: the next confirm asks for it again.
+          approved.current = null;
+          setPaying(false);
+          setFailure(
+            t(
+              error.fields.approval.includes('locked')
+                ? 'restaurant.discount.pin_locked'
+                : 'restaurant.discount.pin_wrong',
+            ),
+          );
+          return;
+        }
         if (mapped.redeem_line && regular) {
           // The card changed under the cashier (used at another till): read it again.
           setFreeKey(null);
@@ -399,10 +451,27 @@ function PosScreen({
 
   return (
     <div className="pos">
+      {printer.sheet}
+      {approval.dialog}
       <div className="pos__toolbar">
         <BranchPicker t={t} me={me} branch={branch} onChange={chooseBranch} />
         <LiveIndicator t={t} live={live.live} />
         <SoundToggle t={t} on={sound} onChange={setSound} />
+        {(['ticket', 'receipt'] as const).map((part) => (
+          <button
+            key={part}
+            type="button"
+            className="restaurant-chip"
+            aria-pressed={auto[part]}
+            title={t(`restaurant.print.auto_${part}_help`)}
+            onClick={() => setAuto(part, !auto[part])}
+          >
+            🖨 {t(`restaurant.print.auto_${part}`)}
+          </button>
+        ))}
+        {canDo(me, 'discounts.approve') ? (
+          <ApprovalPinButton t={t} locale={locale} me={me} />
+        ) : null}
         {canDo(me, 'pickup') ? (
           <Link className="restaurant-chip" href={`${base}/pickup`}>
             {t('restaurant.nav.pickup')}
@@ -585,6 +654,28 @@ function PosScreen({
                     })
                   : t('restaurant.pos.sent_help')}
               </span>
+              <div className="pos__toolbar">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => printer.print(confirmed, ['ticket'])}
+                >
+                  {t('restaurant.print.ticket')}
+                </Button>
+                {confirmed.payment ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => printer.print(confirmed, ['receipt'])}
+                  >
+                    {t(
+                      confirmed.payment.status === 'paid'
+                        ? 'restaurant.print.receipt'
+                        : 'restaurant.print.bill',
+                    )}
+                  </Button>
+                ) : null}
+              </div>
               {/* Phase R3: take the money now (or later, from the order). */}
               {canDo(me, 'payments.take') && confirmed.payment ? (
                 <PaymentSection
@@ -593,7 +684,15 @@ function PosScreen({
                   t={t}
                   me={me}
                   order={confirmed}
-                  onOrder={setConfirmed}
+                  onOrder={(next) => {
+                    setConfirmed(next);
+                    if (
+                      auto.receipt &&
+                      next.payment?.status === 'paid' &&
+                      confirmed.payment?.status !== 'paid'
+                    )
+                      printer.print(next, ['receipt']);
+                  }}
                   startOpen={confirmed.type !== 'dine_in'}
                 />
               ) : null}
@@ -794,6 +893,24 @@ function PosScreen({
               />
             </Field>
           </div>
+          {manualMinor > 0n ? (
+            <>
+              <DiscountReason
+                t={t}
+                locale={locale}
+                reasonId={discountReason}
+                note={discountNote}
+                {...(errors.discount_note ? { error: errors.discount_note } : {})}
+                onReason={setDiscountReason}
+                onNote={setDiscountNote}
+              />
+              {overLimit && !canDo(me, 'discounts.approve') ? (
+                <p className="medical-muted">
+                  {t('restaurant.discount.why_approval', { limit: limit ?? '0' })}
+                </p>
+              ) : null}
+            </>
+          ) : null}
 
           <dl className="pos__totals">
             <div>

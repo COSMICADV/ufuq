@@ -372,6 +372,7 @@ describe('cafe — setting up', () => {
       counter_first: true,
       prices_include_tax: true,
       tips: true,
+      discount_limit: null,
     });
 
     const s1 = await owner.post('/restaurant/stations').send({ name: 'Bar', sort_order: 1 });

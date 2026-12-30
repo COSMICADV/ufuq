@@ -1,10 +1,12 @@
 /**
- * Supermarket, phase 3: e-receipts to the Egyptian Tax Authority.
+ * E-receipts to the Egyptian Tax Authority, for every business that sells
+ * from a till: shops (supermarket phase 3) and restaurants and cafes.
  *
  * The owner turns e-receipts on with the company's tax registration number,
  * trade name, activity code and API client, and registers each branch's POS
  * (its serial and pre-shared key, as the tax authority issued them). From
- * then on every sale and return is issued as a receipt (see `commerce.ts`)
+ * then on every sale and return is issued as a receipt (see `commerce.ts`, and
+ * `restaurant/order-receipts.ts` for orders)
  * and this service's runner sends what is queued, a batch per POS, retrying
  * with growing gaps. Secrets are written once and never returned.
  */
@@ -27,10 +29,11 @@ import {
   notFound,
   TenantScopedService,
 } from '../company-structure/tenant-scoped.service.js';
+import { requireOwner, resolvePosAccess } from '../restaurant/restaurant-access.js';
+import { RESTAURANT_ACTIVITY } from '../restaurant/restaurant-rules.js';
 
 import { ETA_HOSTS, ETA_MAX_ATTEMPTS, nextAttempt } from './eta-rules.js';
 import type { EtaPosDto, EtaReceiptsQueryDto, EtaSettingsDto } from './eta.dto.js';
-import { requireOwner, resolveSupermarket } from './supermarket-access.js';
 
 /** How the runner reaches the tax authority; replaced in tests. */
 export const ETA_FETCH = Symbol('ufuq.eta.fetch');
@@ -65,7 +68,9 @@ export interface EtaSettingsPayload {
 
 export interface EtaReceiptPayload {
   readonly id: string;
-  readonly sale_id: string;
+  /** The store sale, or the restaurant order, it reports: one of the two. */
+  readonly sale_id: string | null;
+  readonly order_id: string | null;
   readonly branch: string;
   readonly type: string;
   readonly receipt_number: string;
@@ -124,7 +129,7 @@ export class EtaService extends TenantScopedService {
 
   settings(ctx: AuthContext): Promise<EtaSettingsPayload> {
     return this.tenant(ctx, async (tx) => {
-      requireOwner(await resolveSupermarket(tx, ctx));
+      requireOwner(await resolvePosAccess(tx, ctx), true);
       return this.payload(tx, ctx.companyId);
     });
   }
@@ -135,7 +140,8 @@ export class EtaService extends TenantScopedService {
     origin: RequestOrigin,
   ): Promise<EtaSettingsPayload> {
     return this.tenant(ctx, async (tx) => {
-      requireOwner(await resolveSupermarket(tx, ctx));
+      const access = await resolvePosAccess(tx, ctx);
+      requireOwner(access, true);
       const before = await tx.etaSettings.findUnique({ where: { companyId: ctx.companyId } });
       const value = <T>(given: T | undefined, current: T): T =>
         given === undefined ? current : given;
@@ -159,6 +165,10 @@ export class EtaService extends TenantScopedService {
             ['activity_code', next.activityCode],
             ['client_id', next.clientId],
             ['client_secret', next.clientSecret],
+            // Service, delivery and dishes without a code of their own are sold under it.
+            ...(access.activity === RESTAURANT_ACTIVITY
+              ? ([['default_item_code', next.defaultItemCode]] as const)
+              : []),
           ] as const
         ).filter(([, v]) => !v);
         if (missing.length > 0)
@@ -196,7 +206,7 @@ export class EtaService extends TenantScopedService {
     origin: RequestOrigin,
   ): Promise<EtaSettingsPayload> {
     return this.tenant(ctx, async (tx) => {
-      requireOwner(await resolveSupermarket(tx, ctx));
+      requireOwner(await resolvePosAccess(tx, ctx), true);
       const branch = await tx.restaurantBranch.findFirst({
         where: { id: branchId, archivedAt: null },
         select: { id: true },
@@ -239,7 +249,7 @@ export class EtaService extends TenantScopedService {
 
   receipts(ctx: AuthContext, query: EtaReceiptsQueryDto): Promise<EtaReceiptPayload[]> {
     return this.tenant(ctx, async (tx) => {
-      requireOwner(await resolveSupermarket(tx, ctx));
+      requireOwner(await resolvePosAccess(tx, ctx), true);
       const rows = await tx.etaReceipt.findMany({
         where: query.status ? { status: query.status } : {},
         orderBy: { createdAt: 'desc' },
@@ -249,6 +259,7 @@ export class EtaService extends TenantScopedService {
       return rows.map((r) => ({
         id: r.id,
         sale_id: r.saleId,
+        order_id: r.orderId,
         branch: r.branch.name,
         type: r.receiptType,
         receipt_number: r.receiptNumber,
@@ -265,7 +276,7 @@ export class EtaService extends TenantScopedService {
   /** Send a failed or refused receipt again, now. */
   retry(ctx: AuthContext, id: string, origin: RequestOrigin): Promise<EtaSettingsPayload> {
     return this.tenant(ctx, async (tx) => {
-      requireOwner(await resolveSupermarket(tx, ctx));
+      requireOwner(await resolvePosAccess(tx, ctx), true);
       const row = await tx.etaReceipt.findFirst({ where: { id }, select: { status: true } });
       if (!row) throw notFound();
       if (row.status !== 'failed' && row.status !== 'invalid')

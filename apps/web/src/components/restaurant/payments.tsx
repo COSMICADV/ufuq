@@ -9,6 +9,7 @@ import {
   closeShift,
   fromMinor,
   isMoney,
+  itemsShare,
   loadCurrentShift,
   loadPaymentMethods,
   loadReasons,
@@ -35,6 +36,7 @@ import { Badge, Button, Field, Input, Modal, Select, Toggle } from '../design-sy
 import { ErrorState, LoadingState } from '../settings/screen-states';
 import { useResource } from '../settings/use-resource';
 
+import { DiscountLimitPanel } from './discounts';
 import { canDo, clock, money, RestaurantGate, restaurantBase } from './restaurant-parts';
 import type { Surface } from './restaurant-parts';
 
@@ -551,11 +553,20 @@ function PayForm({
   const [received, setReceived] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Splitting by item: how many of each line this payment covers; null: by amount.
+  const [picked, setPicked] = useState<ReadonlyMap<string, number> | null>(null);
+  const units = order.items.reduce((sum, l) => sum + l.quantity, 0);
   // One key per payment being taken: a retry cannot take it twice.
   const key = useRef(newClientKey());
   const method = active.find((m) => m.id === methodId);
 
-  useEffect(() => setAmount(due), [due]);
+  // By item, the next guest's share starts empty; by amount, at what is left.
+  useEffect(() => setAmount(picked ? '0.00' : due), [due]);
+  const pick = (next: ReadonlyMap<string, number> | null): void => {
+    setPicked(next);
+    setProblem(null);
+    setAmount(next === null ? due : fromMinor(itemsShare(order, next)));
+  };
 
   const change = useMemo(() => {
     if (method?.kind !== 'cash' || !moneyInput(received) || !moneyInput(amount)) return null;
@@ -579,7 +590,15 @@ function PayForm({
         client_key: key.current,
         method_id: methodId,
         amount: fromMinor(toMinor(amount.trim())),
+        ...(picked
+          ? {
+              items: [...picked]
+                .filter(([, quantity]) => quantity > 0)
+                .map(([item_id, quantity]) => ({ item_id, quantity })),
+            }
+          : {}),
       });
+      setPicked((current) => (current ? new Map() : null));
       key.current = newClientKey();
       setReceived('');
       moneyMoved();
@@ -607,11 +626,71 @@ function PayForm({
           </button>
         ))}
       </div>
+      {units > 1 ? (
+        <div className="pay-methods" role="radiogroup" aria-label={t('restaurant.pay.split_title')}>
+          {([false, true] as const).map((byItem) => (
+            <button
+              key={String(byItem)}
+              type="button"
+              role="radio"
+              aria-checked={byItem === (picked !== null)}
+              className={`pay-methods__option${byItem === (picked !== null) ? ' is-selected' : ''}`}
+              onClick={() => pick(byItem ? new Map() : null)}
+            >
+              {t(byItem ? 'restaurant.pay.by_item' : 'restaurant.pay.by_amount')}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {picked ? (
+        <ul className="pay-items">
+          {order.items.map((line) => {
+            const left = line.quantity - (line.paid_quantity ?? 0);
+            const take = picked.get(line.id) ?? 0;
+            const set = (quantity: number): void => pick(new Map(picked).set(line.id, quantity));
+            return (
+              <li key={line.id}>
+                <span>
+                  {line.name}
+                  <small>
+                    {left === 0
+                      ? t('restaurant.pay.item_paid')
+                      : t('restaurant.pay.item_left', { count: String(left) })}
+                  </small>
+                </span>
+                <span className="pos__qty">
+                  <button
+                    type="button"
+                    aria-label={t('restaurant.pos.less')}
+                    disabled={take === 0}
+                    onClick={() => set(take - 1)}
+                  >
+                    −
+                  </button>
+                  <span aria-live="polite">{take}</span>
+                  <button
+                    type="button"
+                    aria-label={t('restaurant.pos.more')}
+                    disabled={take >= left}
+                    onClick={() => set(take + 1)}
+                  >
+                    +
+                  </button>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
       <div className="pay-form__row">
-        <Field label={t('restaurant.pay.amount')} helper={t('restaurant.pay.split_help')}>
+        <Field
+          label={t('restaurant.pay.amount')}
+          helper={t(picked ? 'restaurant.pay.items_help' : 'restaurant.pay.split_help')}
+        >
           <Input
             dir="ltr"
             inputMode="decimal"
+            readOnly={picked !== null}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
           />
@@ -831,6 +910,8 @@ function PaymentsScreen({
       <MethodsPanel locale={locale} t={t} />
       <ReasonsPanel locale={locale} t={t} kind="cancel" />
       <ReasonsPanel locale={locale} t={t} kind="refund" />
+      <ReasonsPanel locale={locale} t={t} kind="discount" />
+      <DiscountLimitPanel locale={locale} t={t} me={me} />
       <ShiftsPanel locale={locale} t={t} me={me} />
     </div>
   );

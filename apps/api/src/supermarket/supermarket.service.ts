@@ -20,7 +20,6 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import { hashPassword, verifyPassword } from '@ufuq/auth';
 import { generateId, Prisma } from '@ufuq/db';
 import type { PrismaClient, TenantClient } from '@ufuq/db';
 import { Decimal } from '@ufuq/money';
@@ -39,11 +38,13 @@ import {
   notFound,
   TenantScopedService,
 } from '../company-structure/tenant-scoped.service.js';
+import { approversOf, checkApproval, savePin } from '../restaurant/approvals.js';
+import type { Approver } from '../restaurant/approvals.js';
+import type { ApprovalDto, SetPinDto } from '../restaurant/approvals.dto.js';
 import { ensureCashMethod, SHIFT_INCLUDE, shiftPayload } from '../restaurant/payments.service.js';
 import type { ShiftPayload } from '../restaurant/payments.service.js';
 import type { PaymentKind } from '../restaurant/payment-rules.js';
 import { resolveReason } from '../restaurant/reasons.js';
-import { OWNER_ROLES } from '../restaurant/restaurant-rules.js';
 import { StockLedgerService } from '../warehouse/stock-ledger.service.js';
 import type { LedgerEntry } from '../warehouse/stock-ledger.service.js';
 
@@ -57,7 +58,6 @@ import {
 } from './supermarket-access.js';
 import type { SupermarketAccess } from './supermarket-access.js';
 import type {
-  ApprovalDto,
   CashMoveDto,
   CloseTillDto,
   CreateSaleDto,
@@ -65,7 +65,6 @@ import type {
   OpenTillDto,
   ReturnSaleDto,
   SalesQueryDto,
-  SetPinDto,
   ShiftsQueryDto,
   UpdateProductDto,
   VoidSaleDto,
@@ -91,10 +90,6 @@ import {
   vatIncluded,
 } from './supermarket-rules.js';
 import type { SupermarketAction, SupermarketRole, Tender } from './supermarket-rules.js';
-
-/** After this many wrong PINs a PIN is locked for PIN_LOCK_SECONDS. */
-const PIN_ATTEMPTS = 5;
-const PIN_LOCK_SECONDS = 15 * 60;
 
 // ---------------------------------------------------------------------------
 // Payloads
@@ -134,11 +129,7 @@ export interface SupermarketMePayload {
   }[];
   readonly refund_reasons: readonly { readonly id: string; readonly name: string }[];
   /** Who can approve at a till: supervisors of a branch (with its id) and the owner (null). */
-  readonly approvers: readonly {
-    readonly user_id: string;
-    readonly name: string;
-    readonly branch_id: string | null;
-  }[];
+  readonly approvers: readonly Approver[];
 }
 
 export interface CatalogueProduct {
@@ -511,14 +502,16 @@ export class SupermarketService extends TenantScopedService {
         orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
         select: { id: true, name: true },
       });
-      const pins = await tx.posPin.findMany({ select: { userId: true } });
-      const withPin = new Set(pins.map((p) => p.userId));
-      const approvers = await this.approverList(tx, withPin, access.owner ? null : access.branchId);
+      const ownPin = await tx.posPin.findUnique({
+        where: { userId: ctx.userId },
+        select: { userId: true },
+      });
+      const approvers = await approversOf(tx, access.owner ? null : access.branchId);
       return {
         ...base,
         branch,
         branches,
-        has_pin: withPin.has(ctx.userId),
+        has_pin: ownPin !== null,
         methods: methods.map((m) => ({
           id: m.id,
           name: m.name,
@@ -531,42 +524,6 @@ export class SupermarketService extends TenantScopedService {
     });
   }
 
-  private async approverList(
-    tx: TenantClient,
-    withPin: ReadonlySet<string>,
-    branchId: string | null,
-  ): Promise<SupermarketMePayload['approvers']> {
-    const supervisors = await tx.restaurantStaff.findMany({
-      where: {
-        role: { in: ['supervisor', 'branch_manager'] },
-        active: true,
-        ...(branchId ? { branchId } : {}),
-        employee: { status: 'active', deletedAt: null, userId: { not: null } },
-        branch: { archivedAt: null },
-      },
-      select: {
-        branchId: true,
-        employee: { select: { firstName: true, lastName: true, userId: true } },
-      },
-    });
-    const owners = await tx.user.findMany({
-      where: { status: 'active', role: { key: { in: [...OWNER_ROLES] } } },
-      select: { id: true, email: true, employee: { select: { firstName: true, lastName: true } } },
-    });
-    return [
-      ...supervisors
-        .filter((s) => s.employee.userId !== null && withPin.has(s.employee.userId))
-        .map((s) => ({
-          user_id: s.employee.userId as string,
-          name: `${s.employee.firstName} ${s.employee.lastName}`.trim(),
-          branch_id: s.branchId,
-        })),
-      ...owners
-        .filter((o) => withPin.has(o.id))
-        .map((o) => ({ user_id: o.id, name: personName(o), branch_id: null })),
-    ];
-  }
-
   /** A supervisor or the owner sets the PIN they approve with, confirming their password. */
   async setPin(
     ctx: AuthContext,
@@ -576,33 +533,9 @@ export class SupermarketService extends TenantScopedService {
     await this.tenant(ctx, async (tx) => {
       const access = await resolveSupermarket(tx, ctx);
       requireAction(access, 'approve');
-      const user = await tx.user.findUnique({
-        where: { id: ctx.userId },
-        select: { passwordHash: true },
-      });
-      if (!user?.passwordHash || !(await verifyPassword(user.passwordHash, dto.password)))
-        throw fieldError({ password: ['invalid'] });
-      const pinHash = await hashPassword(dto.pin);
-      await tx.posPin.upsert({
-        where: { userId: ctx.userId },
-        create: { userId: ctx.userId, companyId: ctx.companyId, pinHash },
-        update: { pinHash },
-      });
-      await this.audit.record(tx, {
-        companyId: ctx.companyId,
-        userId: ctx.userId,
-        action: 'POS_PIN_CHANGED',
-        entityType: 'user',
-        entityId: ctx.userId,
-        ipAddress: origin.ipAddress,
-        userAgent: origin.userAgent,
-      });
+      await savePin(tx, ctx, this.audit, dto, origin);
     });
     return { has_pin: true };
-  }
-
-  private pinKey(companyId: string, userId: string, kind: 'fail' | 'lock'): string {
-    return `pos:pin-${kind}:${companyId}:${userId}`;
   }
 
   /**
@@ -618,49 +551,7 @@ export class SupermarketService extends TenantScopedService {
     approval: ApprovalDto | undefined,
   ): Promise<string> {
     if (allows(access, 'approve')) return ctx.userId;
-    if (!approval) throw fieldError({ approval: ['required'] });
-    const lockKey = this.pinKey(ctx.companyId, approval.user_id, 'lock');
-    if ((await this.redis.ttl(lockKey)) > 0) throw fieldError({ approval: ['locked'] });
-    const pin = await tx.posPin.findUnique({
-      where: { userId: approval.user_id },
-      select: { pinHash: true },
-    });
-    const allowed = pin !== null && (await this.mayApprove(tx, approval.user_id, branchId));
-    const valid = allowed && pin !== null && (await verifyPassword(pin.pinHash, approval.pin));
-    if (!valid) {
-      // Wrong PINs are counted per approver over a window; the fifth locks the PIN.
-      const failKey = this.pinKey(ctx.companyId, approval.user_id, 'fail');
-      const count = await this.redis.incr(failKey);
-      if (count === 1) await this.redis.expire(failKey, PIN_LOCK_SECONDS);
-      if (count >= PIN_ATTEMPTS) {
-        await this.redis.incr(lockKey);
-        await this.redis.expire(lockKey, PIN_LOCK_SECONDS);
-      }
-      throw fieldError({ approval: ['invalid'] });
-    }
-    return approval.user_id;
-  }
-
-  /** The owner, or an active supervisor of this branch. */
-  private async mayApprove(tx: TenantClient, userId: string, branchId: string): Promise<boolean> {
-    const user = await tx.user.findFirst({
-      where: { id: userId, status: 'active' },
-      select: { role: { select: { key: true } }, employee: { select: { id: true } } },
-    });
-    if (!user) return false;
-    if (OWNER_ROLES.includes(user.role.key)) return true;
-    if (!user.employee) return false;
-    const staff = await tx.restaurantStaff.findFirst({
-      where: {
-        employeeId: user.employee.id,
-        role: { in: ['supervisor', 'branch_manager'] },
-        active: true,
-        branchId,
-        employee: { status: 'active', deletedAt: null },
-      },
-      select: { employeeId: true },
-    });
-    return staff !== null;
+    return checkApproval(tx, this.redis, ctx.companyId, branchId, approval);
   }
 
   // -------------------------------------------------------------------------
