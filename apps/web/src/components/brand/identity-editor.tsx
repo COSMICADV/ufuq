@@ -568,7 +568,17 @@ export function PreviewPanel({
           <strong style={{ color: secondary }}>{name}</strong>
           {text.phone ? <span dir="ltr">{text.phone}</span> : null}
         </div>
-        <span className="brand-preview__chip" style={{ background: primary }}>
+        <span
+          className="brand-preview__chip"
+          style={{
+            background: primary,
+            // White or navy, whichever reads better on the colour they chose.
+            color:
+              contrastRatio(primary, '#FFFFFF') >= contrastRatio(primary, '#0B1E4B')
+                ? '#FFFFFF'
+                : '#0B1E4B',
+          }}
+        >
           {t('brand.preview.button')}
         </span>
       </div>

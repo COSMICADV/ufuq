@@ -53,15 +53,27 @@ export type Translator = (key: string, values?: Readonly<Record<string, string>>
  * Build a translator for one locale and namespace. A missing key throws, so an
  * untranslated string cannot ship silently.
  */
+/**
+ * One translator per language and section, made once and reused: screens put
+ * `t` in effect and callback dependencies, so a new function on every render
+ * would re-run them on every render (a reload loop where they set state).
+ */
+const TRANSLATORS = new Map<string, Translator>();
+
 export function createTranslator(locale: Locale, namespace: Namespace = 'common'): Translator {
+  const cacheKey = `${locale}:${namespace}`;
+  const kept = TRANSLATORS.get(cacheKey);
+  if (kept) return kept;
   const tree = CATALOGUE[locale][namespace];
-  return (key, values) => {
+  const translator: Translator = (key, values) => {
     const template = lookup(tree, key);
     if (template === undefined) {
       throw new MissingMessageError(locale, `${namespace}.${key}`);
     }
     return values ? interpolate(template, values) : template;
   };
+  TRANSLATORS.set(cacheKey, translator);
+  return translator;
 }
 
 export function getMessages(locale: Locale, namespace: Namespace = 'common'): MessageTree {

@@ -219,7 +219,7 @@ export function HomePage({ locale }: { readonly locale: Locale }): React.JSX.Ele
 
       <header className="home-header">
         <div className="home-header__inner">
-          <a className="home-logo" href="/" aria-label={`1to1OS — ${t('entry.languages')}`}>
+          <a className="home-logo" href={paths.home} aria-label="1to1OS">
             <ProductLogo />
           </a>
           <div className="home-header__tools">

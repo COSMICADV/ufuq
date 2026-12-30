@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { createTranslator, formatDateTime } from '@ufuq/i18n';
 import type { Locale, Translator } from '@ufuq/i18n';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { ApiError, issueKeys } from '../../../lib/api-client';
 import {
@@ -30,7 +30,9 @@ import { PersonalIcon } from '../personal-shell';
  * they book and cancel themselves.
  */
 export function MyGymScreen({ locale }: { readonly locale: Locale }): React.JSX.Element {
-  const t = createTranslator(locale);
+  // One translator per language: `load` depends on it, so a new one on every
+  // render would reload the gyms in a loop.
+  const t = useMemo(() => createTranslator(locale), [locale]);
   const [gyms, setGyms] = useState<readonly MyGymRow[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);

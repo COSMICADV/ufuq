@@ -1067,6 +1067,10 @@ a.button {
   font-size: var(--font-caption);
   font-weight: 600;
 }
+/* Dark theme: lighter initials, so they read on the avatar's dark circle. */
+:root[data-theme='dark'] .avatar {
+  color: #7cbcff;
+}
 .avatar--lg {
   inline-size: 64px;
   block-size: 64px;

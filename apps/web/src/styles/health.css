@@ -180,7 +180,7 @@ a.health-section:hover {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--fin-blue, #1e7aff);
+  color: var(--fin-blue, #006fc0);
   font: inherit;
   font-size: 13px;
   font-weight: 500;

@@ -388,7 +388,7 @@
   outline-offset: 2px;
 }
 .biz-activity.is-selected {
-  border-color: #1e7aff;
+  border-color: #006fc0;
 }
 .biz-activity img {
   inline-size: clamp(76px, 7vw, 108px);
@@ -414,7 +414,7 @@
   inline-size: 26px;
   block-size: 26px;
   border-radius: 50%;
-  background: #1e7aff;
+  background: #006fc0;
 }
 .biz-activity__check svg {
   inline-size: 16px;
@@ -470,7 +470,7 @@
   padding: 5px 14px;
   border-radius: 999px;
   background: #eaf3fc;
-  color: #1e7aff;
+  color: var(--readable-blue);
   font-weight: 500;
 }
 .biz-activity-panel__actions {
@@ -494,7 +494,7 @@
   padding: 8px 14px;
   border: 0;
   background: none;
-  color: #1e7aff;
+  color: var(--readable-blue);
   font: inherit;
   font-weight: 500;
   cursor: pointer;
@@ -517,7 +517,7 @@
   cursor: pointer;
 }
 .biz-subtype.is-selected {
-  border-color: #1e7aff;
+  border-color: #006fc0;
   background: #f4f9ff;
 }
 .biz-subtype strong {

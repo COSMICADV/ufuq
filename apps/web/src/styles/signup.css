@@ -4,7 +4,7 @@
  */
 .signup {
   --su-ink: #0b214a;
-  --su-blue: #0785ff;
+  --su-blue: #006fc0;
   --su-muted: #4f5b78;
   --su-line: #dce4f2;
   --su-card: #ffffff;
@@ -18,6 +18,7 @@
   color: var(--su-ink);
 }
 :root[data-theme='dark'] .signup {
+  --su-blue: #4aa3ff;
   --su-ink: var(--text-primary);
   --su-muted: var(--text-secondary);
   --su-line: var(--border-default);

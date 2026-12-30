@@ -7,17 +7,18 @@
 
 .home {
   --home-ink: #0b214a;
-  --home-blue: #0785ff;
+  --home-blue: #006fc0;
   --glyph-ink: var(--home-ink);
   --glyph-accent: var(--home-blue);
-  --home-sky: #ddf1ff;
+  --home-sky: #e8f2ff;
   --home-card: #ffffff;
   --home-line: #e9eef6;
   --home-muted: #5b6782;
   --home-radius: 28px;
   --home-width: 1180px;
   --art-ink: var(--home-ink);
-  --art-blue: var(--home-blue);
+  /* The drawings keep the bright brand blue; text and buttons take the deeper one. */
+  --art-blue: #0785ff;
   --art-sky: var(--home-sky);
   --art-paper: var(--home-card);
 
@@ -848,8 +849,8 @@
  */
 .home:not(.biz) {
   --home-ink: #021e52;
-  --home-blue: #007cfc;
-  --home-sky: #ddedfc;
+  --home-blue: #006fc0;
+  --home-sky: #e8f2ff;
   --home-card: #fefefe;
   background: #fcfcfc;
 }
@@ -1909,4 +1910,15 @@
   .home--v2 .lang-menu__toggle {
     padding-inline: 10px;
   }
+}
+
+/* Dark theme: navy text on the light-blue buttons and tile, so it reads. */
+:root[data-theme='dark'] .home-button--solid,
+:root[data-theme='dark'] .biz-cta,
+:root[data-theme='dark'] .biz-hub__core,
+:root[data-theme='dark'] .home-steps li:last-child::before {
+  color: #06142e !important;
+}
+:root[data-theme='dark'] .home {
+  --art-blue: #4aa3ff;
 }

@@ -86,6 +86,11 @@ describe('message catalogue', () => {
     expect(createTranslator('en')('app.name')).toBe('1to1OS');
   });
 
+  it('gives the same translator each time for one language, so screens do not reload in a loop', () => {
+    expect(createTranslator('ar')).toBe(createTranslator('ar'));
+    expect(createTranslator('ar')).not.toBe(createTranslator('en'));
+  });
+
   it('throws on a missing key rather than rendering one', () => {
     expect(() => createTranslator('ar')('app.does_not_exist')).toThrow(MissingMessageError);
   });
