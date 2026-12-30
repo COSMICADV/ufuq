@@ -27,6 +27,7 @@ import {
   useSound,
   useWorkBranch,
 } from './restaurant-parts';
+import { useOrderPrinter } from './order-print';
 import type { LiveState, Surface } from './restaurant-parts';
 
 /**
@@ -181,6 +182,7 @@ function KitchenScreen({
     [play],
   );
   const live = useLiveOrders(locale, 'kitchen', branchId, onEvent);
+  const printer = useOrderPrinter(me, locale);
 
   const loadDone = useCallback(() => {
     if (!branchId) return;
@@ -398,6 +400,7 @@ function KitchenScreen({
       role="application"
       aria-label={t('restaurant.kds.title')}
     >
+      {printer.sheet}
       <header className="kd-bar">
         <Link className="kd-bar__exit" href={restaurantBase(locale, surface)}>
           <span aria-hidden="true">←</span>
@@ -655,6 +658,9 @@ function KitchenScreen({
                   onAdvance={() => advance(order)}
                   onTick={(line) => toggleLine(order, line)}
                   onRecall={() => recall(order)}
+                  onPrint={() =>
+                    printer.print({ ...order, items: visibleLines(order) }, ['ticket'])
+                  }
                 />
               ))}
             </div>
@@ -800,6 +806,7 @@ function Card({
   onAdvance,
   onTick,
   onRecall,
+  onPrint,
 }: {
   readonly t: Translator;
   readonly locale: Locale;
@@ -815,6 +822,7 @@ function Card({
   readonly onAdvance: () => void;
   readonly onTick: (line: OrderLine) => void;
   readonly onRecall: () => void;
+  readonly onPrint: () => void;
 }): React.JSX.Element {
   const status = order.status as Active;
   const since = status === 'ready' && order.ready_at ? order.ready_at : order.created_at;
@@ -882,6 +890,12 @@ function Card({
                   {line.notes ? <span className="kd-line__note">✎ {line.notes}</span> : null}
                 </span>
               </button>
+              {line.prep ? (
+                <details className="kd-prep">
+                  <summary>{t('restaurant.kds.how')}</summary>
+                  <p>{line.prep}</p>
+                </details>
+              ) : null}
             </li>
           );
         })}
@@ -911,6 +925,15 @@ function Card({
             </>
           ) : (
             <>
+              <button
+                type="button"
+                className="kd-btn kd-btn--ghost"
+                aria-label={t('restaurant.print.ticket')}
+                title={t('restaurant.print.ticket')}
+                onClick={onPrint}
+              >
+                🖨
+              </button>
               <span className="kd-card__progress">
                 {doneCount}/{lines.length}
               </span>

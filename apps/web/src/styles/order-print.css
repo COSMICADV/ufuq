@@ -1,0 +1,139 @@
+/* An order on an 80 mm roll: the receipt, the bill and the kitchen's tickets.
+   Black on white in every theme, since it is paper. */
+
+.rest-print {
+  display: none;
+}
+
+@page rest-slip {
+  margin: 3mm;
+}
+
+@media print {
+  body.rest-printing > *:not(.rest-print) {
+    display: none !important;
+  }
+  body.rest-printing {
+    background: #fff;
+  }
+  body.rest-printing > .rest-print {
+    display: block;
+    page: rest-slip;
+  }
+}
+
+.rest-slip {
+  display: grid;
+  gap: 8px;
+  max-inline-size: 72mm;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #000;
+  background: #fff;
+}
+.rest-slip + .rest-slip {
+  break-before: page;
+}
+.rest-slip p,
+.rest-slip dl,
+.rest-slip ul {
+  margin: 0;
+  padding: 0;
+}
+.rest-slip > header,
+.rest-slip > p {
+  display: grid;
+  gap: 1px;
+  color: #000;
+}
+.rest-slip > header {
+  justify-items: center;
+  text-align: center;
+}
+.rest-slip > header strong {
+  font-size: 16px;
+}
+.rest-slip > .rest-slip__title {
+  padding-block: 4px;
+  border-block: 1px solid #000;
+  font-weight: 700;
+  text-align: center;
+}
+.rest-slip table {
+  min-inline-size: 0;
+  inline-size: 100%;
+  border-collapse: collapse;
+  background: none;
+}
+.rest-slip td {
+  padding: 3px 0;
+  border: 0;
+  border-block-end: 1px dashed #000;
+  vertical-align: top;
+  color: #000;
+}
+.rest-slip td:last-child {
+  padding-inline-start: 6px;
+  text-align: end;
+  white-space: nowrap;
+}
+.rest-slip small {
+  display: block;
+  font-size: 11px;
+  color: #000;
+}
+.rest-slip dl {
+  display: grid;
+  gap: 2px;
+}
+.rest-slip dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rest-slip dd {
+  margin: 0;
+  white-space: nowrap;
+}
+.rest-slip dl > .rest-slip__total {
+  font-size: 15px;
+  font-weight: 700;
+}
+.rest-slip > .rest-slip__uuid {
+  display: block;
+  font-size: 9px;
+  overflow-wrap: anywhere;
+}
+.rest-slip > .rest-slip__thanks {
+  text-align: center;
+}
+
+/* The kitchen reads it from a step away. */
+.rest-slip--kitchen {
+  font-size: 14px;
+}
+.rest-slip--kitchen > header strong {
+  font-size: 26px;
+}
+.rest-slip--kitchen > header span {
+  font-size: 16px;
+  font-weight: 700;
+}
+.rest-slip--kitchen ul {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+}
+.rest-slip--kitchen li {
+  display: grid;
+  padding-block-end: 6px;
+  border-block-end: 1px dashed #000;
+}
+.rest-slip--kitchen li strong {
+  font-size: 17px;
+}
+.rest-slip--kitchen em,
+.rest-slip > .rest-slip__note {
+  font-style: normal;
+  font-weight: 700;
+}

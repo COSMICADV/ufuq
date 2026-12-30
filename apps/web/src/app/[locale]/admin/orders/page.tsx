@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { isLocale } from '@ufuq/i18n';
 
 import { RestaurantOrders } from '../../../../components/restaurant/orders';
+import '../../../../styles/supermarket.css';
 import '../../../../styles/restaurant.css';
 
 interface PageProps {

@@ -196,6 +196,15 @@ function Home({
             </Link>
             <span className="medical-muted">{t('restaurant.payments.hub_help')}</span>
           </p>
+          <p className="restaurant-setup__more">
+            <Link
+              className="button button--secondary button--sm"
+              href={`${base}/restaurant/e-receipts`}
+            >
+              <span>{t('restaurant.e_receipts.title')}</span>
+            </Link>
+            <span className="medical-muted">{t('restaurant.e_receipts.hub_help')}</span>
+          </p>
           {/* The cafe: counter first, stations and choice groups. */}
           <p className="restaurant-setup__more">
             <Link className="button button--secondary button--sm" href={`${base}/restaurant/cafe`}>
@@ -1154,7 +1163,7 @@ function StaffDialog({
   const r = member.restaurant;
   const [values, setValues] = useState<ShiftValues>({
     branchId: r?.branch.id ?? me.branches[0]?.id ?? '',
-    // A supervisor is a supermarket role; a restaurant never holds one.
+    // A role this business does not use any more reads as a cashier until saved.
     role:
       r && (RESTAURANT_ROLES as readonly string[]).includes(r.role)
         ? (r.role as RestaurantRole)

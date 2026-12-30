@@ -852,3 +852,17 @@
     transition: none !important;
   }
 }
+
+/* How to make it: closed until someone asks, so tickets stay short. */
+.kd-prep {
+  padding: 0 12px 8px;
+  font-size: 0.9em;
+}
+.kd-prep summary {
+  min-block-size: 32px;
+  cursor: pointer;
+}
+.kd-prep p {
+  margin: 0;
+  white-space: pre-wrap;
+}

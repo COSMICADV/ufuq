@@ -3838,14 +3838,16 @@
       "waiter": "Kellner",
       "kitchen": "Küche",
       "delivery": "Lieferung",
-      "barista": "Barista"
+      "barista": "Barista",
+      "supervisor": "Schichtleiter"
     },
     "role_help": {
       "cashier": "Nimmt Bestellungen an der Kasse an, übergibt Abhol- und Lieferbestellungen und kann offene Bestellungen stornieren.",
       "waiter": "Wird sofort benachrichtigt, wenn eine Bestellung im Haus fertig ist, sieht Tisch und Speisen und markiert sie als serviert.",
       "kitchen": "Sieht jede neue Bestellung sofort auf dem Küchenbildschirm, ohne Preise, und markiert sie als in Zubereitung und fertig.",
       "delivery": "Liefert Bestellungen aus und gibt das Bargeld an der Kasse ab.",
-      "barista": "Sieht Getränkebons am Bar-Bildschirm, markiert sie als fertig und erfasst Verluste und Vorbereitung."
+      "barista": "Sieht Getränkebons am Bar-Bildschirm, markiert sie als fertig und erfasst Verluste und Vorbereitung.",
+      "supervisor": "Arbeitet an der Kasse wie ein Kassierer und gibt Rabatte über Ihrem Limit per PIN frei."
     },
     "type": {
       "dine_in": "Im Haus",
@@ -4036,9 +4038,7 @@
       "add_custom": "Anpassung",
       "rows_invalid": "Jede Zeile braucht Name und gültigen Preis.",
       "ingredients": "Zutaten",
-      "ingredients_help": "Wird in der nächsten Phase für den Bestand genutzt.",
       "recipe": "Rezeptnotizen",
-      "recipe_help": "Nur Sie sehen das Rezept.",
       "prep": "Zubereitung",
       "photo": "Foto",
       "photo_help": "Ein klares, quadratisches Foto wirkt an der Kasse am besten.",
@@ -4050,7 +4050,11 @@
       "photo_refused": "Dieses Foto ist nicht verwendbar. Versuchen Sie ein anderes.",
       "photo_failed": "Foto-Upload fehlgeschlagen. Erneut versuchen.",
       "save_and_photo": "Speichern, dann Foto",
-      "saved_add_photo": "Gespeichert. Foto oben hinzufügen oder Fertig tippen."
+      "saved_add_photo": "Gespeichert. Foto oben hinzufügen oder Fertig tippen.",
+      "old_notes_help": "Eine alte Notiz, die nur Sie sehen. Löschen Sie sie, sobald das Rezept aus Lagerartikeln besteht.",
+      "prep_help": "Die Küche kann das auf jedem Bon öffnen.",
+      "eta_code": "Artikelcode der Steuerbehörde",
+      "eta_code_help": "Nur für E-Belege. Leer lassen, um Ihren Standardcode zu verwenden."
     },
     "pos": {
       "title": "Kasse",
@@ -4212,7 +4216,8 @@
       "large_text": "Große Schrift",
       "settings_help": "Einstellungen werden nur auf diesem Gerät gespeichert.",
       "station": "Station",
-      "all_stations": "Alle Stationen"
+      "all_stations": "Alle Stationen",
+      "how": "Zubereitung"
     },
     "recipe": {
       "title": "Rezept und Kosten: {name}",
@@ -4277,7 +4282,13 @@
         "paid": "Bezahlt",
         "partially_refunded": "Teilweise erstattet",
         "refunded": "Erstattet"
-      }
+      },
+      "split_title": "Wie teilen",
+      "by_amount": "Nach Betrag",
+      "by_item": "Nach Artikel",
+      "items_help": "Ihr Anteil an der Rechnung, mit Service, MwSt. und Rabatt.",
+      "item_left": "{count} offen",
+      "item_paid": "Bezahlt"
     },
     "shift": {
       "none": "Keine Schicht offen. Öffnen Sie eine, um zu kassieren.",
@@ -4331,7 +4342,9 @@
       "when": "Wann",
       "sales": "Netto kassiert",
       "difference": "Differenz",
-      "close_for": "Schließen"
+      "close_for": "Schließen",
+      "reasons_discount": "Rabattgründe",
+      "reasons_discount_help": "Die Kasse wählt einen beim Rabatt."
     },
     "counter": {
       "charge": "Kassieren · {total}",
@@ -4691,6 +4704,52 @@
     },
     "buying": {
       "help": "Bei Lieferanten bestellen, in der Filiale annehmen, Rechnungen prüfen und bezahlen."
+    },
+    "print": {
+      "receipt": "Beleg drucken",
+      "bill": "Rechnung drucken",
+      "ticket": "Küchenbon drucken",
+      "auto_receipt": "Beleg automatisch",
+      "auto_receipt_help": "Auf diesem Gerät den Beleg drucken, sobald eine Bestellung bezahlt ist.",
+      "auto_ticket": "Küchenbon automatisch",
+      "auto_ticket_help": "Auf diesem Gerät den Küchenbon drucken, sobald eine Bestellung bestätigt ist.",
+      "receipt_number": "Beleg Nr. {number}",
+      "bill_number": "Rechnung Nr. {number} — noch offen",
+      "tax_number": "Steuernummer: {number}",
+      "served_by": "Aufgenommen von {name}",
+      "delivery_fee": "Liefergebühr",
+      "e_receipt": "E-Beleg",
+      "thanks": "Vielen Dank für Ihren Besuch."
+    },
+    "discount": {
+      "reason": "Grund für den Rabatt",
+      "why_approval": "Ein Rabatt über {limit} % braucht die Schichtleitung.",
+      "pin_wrong": "Diese PIN stimmt nicht. Zum erneuten Versuch noch einmal bestätigen.",
+      "pin_locked": "Zu viele falsche PINs. Diese PIN ist 15 Minuten gesperrt.",
+      "pin_help": "Diese 4- bis 6-stellige PIN geben Sie an der Kasse ein, um einen Rabatt über dem Limit freizugeben.",
+      "limit_title": "Rabattlimit",
+      "limit_help": "Wie viel ein Kassierer allein nachlassen darf. Darüber geben die Schichtleitung oder Sie per PIN frei.",
+      "limit_on": "Rabatte der Kassierer begrenzen",
+      "limit_percent": "Höchster Rabatt (% der Bestellung)",
+      "who_approves": "Sie geben mit Ihrer eigenen PIN frei. Soll jemand anderes freigeben, geben Sie ihm im Team die Rolle Schichtleiter; die PIN legt er an der Kasse fest."
+    },
+    "join": {
+      "move": "An anderen Tisch",
+      "merge": "Weiteren Tisch auf diese Rechnung",
+      "move_to": "An welchen Tisch?",
+      "merge_which": "Welche Bestellung kommt auf diese Rechnung?",
+      "merge_help": "Ihre Artikel wechseln zu Bestellung Nr. {number}, und jene Bestellung wird geschlossen. Das lässt sich nicht rückgängig machen.",
+      "add": "Hinzufügen",
+      "none": "Zurzeit kann keine Bestellung dazu. Beide müssen unbezahlt sein und entweder beide in Zubereitung oder beide fertig.",
+      "not_ready": "Eine der beiden wird noch zubereitet. Erst zusammenlegen, wenn beide fertig sind.",
+      "paid": "Eine der Rechnungen ist bereits teilweise bezahlt und lässt sich nicht mehr zusammenlegen.",
+      "merged_into": "Die Artikel wurden zu Bestellung Nr. {number} hinzugefügt."
+    },
+    "e_receipts": {
+      "title": "E-Belege",
+      "help": "Jede bezahlte Bestellung an die ägyptische Steuerbehörde senden.",
+      "hub_help": "Ihr Konto bei der Steuerbehörde und was gesendet wurde.",
+      "refunds": "Ein Beleg wird gesendet, wenn eine Bestellung ganz bezahlt ist, und eine Rücknahme, wenn alles erstattet wurde. Eine Teilerstattung wird nicht gesendet: Klären Sie sie mit Ihrer Buchhaltung."
     }
   },
   "restaurants": {
@@ -4752,7 +4811,7 @@
         "items": {
           "reviews": "Kundenfeedback",
           "customers": "Kundendatenbank",
-          "loyalty": "Treuepunkte",
+          "loyalty": "Treuekarten",
           "discounts": "Rabatte",
           "coupons": "Gutscheine",
           "promotions": "Aktionen"
@@ -4770,7 +4829,7 @@
           "consumption": "Automatischer Abzug bei jedem Verkauf",
           "purchases": "Bestellungen beim Lieferanten",
           "counts": "Inventur",
-          "waste": "Schwund und Haltbarkeit"
+          "waste": "Verluste"
         }
       },
       "team": {

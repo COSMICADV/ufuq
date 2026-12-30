@@ -3838,14 +3838,16 @@
       "waiter": "Waiter",
       "kitchen": "Kitchen staff",
       "delivery": "Delivery staff",
-      "barista": "Barista"
+      "barista": "Barista",
+      "supervisor": "Supervisor"
     },
     "role_help": {
       "cashier": "Takes orders on the POS, hands over take-away and delivery orders, and can cancel unfinished orders.",
       "waiter": "Is told the moment a dine-in order is ready, sees its table and items, and marks it served.",
       "kitchen": "Sees every new order on the kitchen screen at once, without any prices, and marks it preparing and done.",
       "delivery": "Takes delivery orders out and hands the cash in at the till.",
-      "barista": "Sees drink tickets on the bar screen, marks them made, and logs waste and batch prep."
+      "barista": "Sees drink tickets on the bar screen, marks them made, and logs waste and batch prep.",
+      "supervisor": "Works the POS like a cashier, and approves discounts above your limit with a PIN."
     },
     "type": {
       "dine_in": "Dine in",
@@ -4036,9 +4038,7 @@
       "add_custom": "Customization",
       "rows_invalid": "Every row needs a name and a valid price.",
       "ingredients": "Ingredients",
-      "ingredients_help": "Used for inventory in the next phase.",
       "recipe": "Recipe notes",
-      "recipe_help": "Only you see the recipe.",
       "prep": "Preparation instructions",
       "photo": "Photo",
       "photo_help": "A clear square photo looks best on the POS.",
@@ -4050,7 +4050,11 @@
       "photo_refused": "This photo could not be used. Try another one.",
       "photo_failed": "The photo could not be uploaded. Try again.",
       "save_and_photo": "Save, then add photo",
-      "saved_add_photo": "Saved. Add its photo above, or tap Done."
+      "saved_add_photo": "Saved. Add its photo above, or tap Done.",
+      "old_notes_help": "An old note only you see. Clear it once the recipe is built from your stock items.",
+      "prep_help": "The kitchen can open this on every ticket.",
+      "eta_code": "Tax authority item code",
+      "eta_code_help": "Only for e-receipts. Leave empty to use your default code."
     },
     "pos": {
       "title": "Point of sale",
@@ -4212,7 +4216,8 @@
       "large_text": "Large text",
       "settings_help": "Settings are saved on this device only.",
       "station": "Station",
-      "all_stations": "All stations"
+      "all_stations": "All stations",
+      "how": "How to make it"
     },
     "recipe": {
       "title": "Recipe and cost: {name}",
@@ -4277,7 +4282,13 @@
         "paid": "Paid",
         "partially_refunded": "Partly refunded",
         "refunded": "Refunded"
-      }
+      },
+      "split_title": "How to split",
+      "by_amount": "By amount",
+      "by_item": "By item",
+      "items_help": "Their share of the bill, with service, VAT and discount.",
+      "item_left": "{count} to pay",
+      "item_paid": "Paid"
     },
     "shift": {
       "none": "No shift open. Open one to take payments.",
@@ -4331,7 +4342,9 @@
       "when": "When",
       "sales": "Net taken",
       "difference": "Difference",
-      "close_for": "Close"
+      "close_for": "Close",
+      "reasons_discount": "Reasons for discounts",
+      "reasons_discount_help": "Cashiers pick one when they give a discount."
     },
     "counter": {
       "charge": "Charge · {total}",
@@ -4691,6 +4704,52 @@
     },
     "buying": {
       "help": "Order from your suppliers, receive into a branch, and check and pay their bills."
+    },
+    "print": {
+      "receipt": "Print receipt",
+      "bill": "Print bill",
+      "ticket": "Print kitchen ticket",
+      "auto_receipt": "Auto receipt",
+      "auto_receipt_help": "On this device, print the receipt as soon as an order is paid.",
+      "auto_ticket": "Auto kitchen ticket",
+      "auto_ticket_help": "On this device, print the kitchen ticket as soon as an order is confirmed.",
+      "receipt_number": "Receipt #{number}",
+      "bill_number": "Bill #{number} — not paid yet",
+      "tax_number": "Tax registration: {number}",
+      "served_by": "Taken by {name}",
+      "delivery_fee": "Delivery fee",
+      "e_receipt": "E-receipt",
+      "thanks": "Thank you for your visit."
+    },
+    "discount": {
+      "reason": "Why the discount?",
+      "why_approval": "A discount above {limit}% needs a supervisor.",
+      "pin_wrong": "That PIN is not right. Confirm again to retry.",
+      "pin_locked": "Too many wrong PINs. This PIN is locked for 15 minutes.",
+      "pin_help": "You type this 4–6 digit PIN at a till to approve a discount above the limit.",
+      "limit_title": "Discount limit",
+      "limit_help": "How much a cashier may take off alone. Above it, a supervisor or you approve with a PIN.",
+      "limit_on": "Limit what cashiers may take off",
+      "limit_percent": "Largest discount (% of the order)",
+      "who_approves": "You approve with your own PIN. To let someone else approve, give them the Supervisor role in the team; they set their PIN on the POS."
+    },
+    "join": {
+      "move": "Move to another table",
+      "merge": "Add another table to this bill",
+      "move_to": "Move to which table?",
+      "merge_which": "Which order joins this bill?",
+      "merge_help": "Its items move to order #{number}, and that order closes. This cannot be undone.",
+      "add": "Add",
+      "none": "No order can join this bill now. Both must be unpaid, and either both still cooking or both done.",
+      "not_ready": "One of the two is still cooking. Join them once both are done.",
+      "paid": "Part of one of the bills is already paid, so they can no longer be joined.",
+      "merged_into": "Its items were added to order #{number}."
+    },
+    "e_receipts": {
+      "title": "E-receipts",
+      "help": "Send every paid order to the Egyptian Tax Authority.",
+      "hub_help": "Your tax authority account and what was sent.",
+      "refunds": "A receipt is sent when an order is fully paid, and a return when all of it is refunded. A partial refund is not sent: settle it with your accountant."
     }
   },
   "restaurants": {
@@ -4752,7 +4811,7 @@
         "items": {
           "reviews": "Customer feedback",
           "customers": "Customer database",
-          "loyalty": "Loyalty points",
+          "loyalty": "Loyalty cards",
           "discounts": "Discounts",
           "coupons": "Coupons",
           "promotions": "Promotions"
@@ -4770,7 +4829,7 @@
           "consumption": "Automatic deduction on every sale",
           "purchases": "Purchase orders",
           "counts": "Stock counts",
-          "waste": "Waste and expiry"
+          "waste": "Waste"
         }
       },
       "team": {

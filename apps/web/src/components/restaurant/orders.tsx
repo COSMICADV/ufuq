@@ -8,6 +8,7 @@ import { ApiError } from '../../lib/api-client';
 import {
   cancelOrder,
   fromMinor,
+  isSeated,
   listOrders,
   loadReasons,
   loadOrder,
@@ -34,7 +35,9 @@ import {
   useWorkBranch,
 } from './restaurant-parts';
 import type { Surface } from './restaurant-parts';
+import { useOrderPrinter } from './order-print';
 import { PaymentBadge, PaymentSection, ShiftBar } from './payments';
+import { TableActions } from './table-actions';
 
 /** `/…/orders` — the branch's open orders and today's finished ones, with each order's history. */
 export function RestaurantOrders({
@@ -216,6 +219,7 @@ export function OrderDetail({
   const [reasonId, setReasonId] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const printer = useOrderPrinter(me, locale);
 
   useEffect(() => {
     loadOrder(locale, id).then(
@@ -353,6 +357,31 @@ export function OrderDetail({
         <LoadingState t={t} rows={4} />
       ) : (
         <div className="order-detail">
+          {printer.sheet}
+          {order.status !== 'cancelled' ? (
+            <div className="pos__toolbar">
+              {order.payment ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => printer.print(order, ['receipt'])}
+                >
+                  {t(
+                    toMinor(order.payment.due) > 0n
+                      ? 'restaurant.print.bill'
+                      : 'restaurant.print.receipt',
+                  )}
+                </Button>
+              ) : null}
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => printer.print(order, ['ticket'])}
+              >
+                {t('restaurant.print.ticket')}
+              </Button>
+            </div>
+          ) : null}
           <div className="order-detail__meta">
             <TypeTag t={t} order={order} />
             <StatusBadge t={t} status={order.status} type={order.type} />
@@ -393,6 +422,18 @@ export function OrderDetail({
               </p>
             )
           ) : null}
+          {canDo(me, 'tables.move') && isSeated(order) ? (
+            <TableActions
+              t={t}
+              locale={locale}
+              me={me}
+              order={order}
+              onOrder={(next) => {
+                setOrder(next);
+                onChanged();
+              }}
+            />
+          ) : null}
           <ul className="order-detail__lines">
             {order.items.map((line) => {
               const detail = lineDetail(line);
@@ -418,7 +459,12 @@ export function OrderDetail({
               </div>
               {order.totals.discount !== '0.00' ? (
                 <div>
-                  <dt>{t('restaurant.totals.discount')}</dt>
+                  <dt>
+                    {t('restaurant.totals.discount')}
+                    {order.totals.discount_reason ? (
+                      <small> · {order.totals.discount_reason}</small>
+                    ) : null}
+                  </dt>
                   <dd>−{money(order.totals.discount, me, locale)}</dd>
                 </div>
               ) : null}
@@ -474,7 +520,11 @@ export function OrderDetail({
               onChanged();
             }}
           />
-          {order.cancel_reason ? (
+          {order.merged_into ? (
+            <p className="medical-callout">
+              {t('restaurant.join.merged_into', { number: String(order.merged_into.number) })}
+            </p>
+          ) : order.cancel_reason ? (
             <p className="pos__failure">
               {t('restaurant.orders.cancelled_because', { reason: order.cancel_reason })}
             </p>

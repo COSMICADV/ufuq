@@ -1629,11 +1629,16 @@ export function ShiftReport({
 export function PinDialog({
   t,
   locale,
+  help,
+  save = setPin,
   onClose,
   onDone,
 }: {
   readonly t: Translator;
   readonly locale: Locale;
+  readonly help?: string;
+  /** Where the PIN is saved: the store till's by default. */
+  readonly save?: (locale: Locale, body: { pin: string; password: string }) => Promise<unknown>;
   readonly onClose: () => void;
   readonly onDone: () => void;
 }): React.JSX.Element {
@@ -1647,7 +1652,7 @@ export function PinDialog({
     setBusy(true);
     setError(null);
     try {
-      await setPin(locale, { pin, password });
+      await save(locale, { pin, password });
       onDone();
     } catch (failure) {
       setError(problemText(t, failure, locale));
@@ -1672,7 +1677,7 @@ export function PinDialog({
       }
     >
       <div className="store-form">
-        <p className="store-muted">{t('supermarket.pin.help')}</p>
+        <p className="store-muted">{help ?? t('supermarket.pin.help')}</p>
         <Field label={t('supermarket.pin.new')}>
           <Input
             type="password"

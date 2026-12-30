@@ -5,7 +5,6 @@ import { useCallback, useState } from 'react';
 
 import { etaTone, loadEta, loadEtaReceipts, retryEta, saveEta, savePos } from '../../lib/eta';
 import type { EtaPos, EtaSettings, EtaStatus } from '../../lib/eta';
-import type { SupermarketMe } from '../../lib/supermarket';
 import {
   Badge,
   Button,
@@ -31,7 +30,7 @@ export function EtaSetup({
   locale,
 }: {
   readonly t: Translator;
-  readonly me: SupermarketMe;
+  readonly me: { readonly time_zone: string };
   readonly locale: Locale;
 }): React.JSX.Element {
   const load = useCallback((signal: AbortSignal) => loadEta(locale, signal), [locale]);
@@ -390,7 +389,7 @@ function Receipts({
   onChange,
 }: {
   readonly t: Translator;
-  readonly me: SupermarketMe;
+  readonly me: { readonly time_zone: string };
   readonly locale: Locale;
   readonly settings: EtaSettings;
   readonly onChange: (next: EtaSettings) => void;

@@ -11,10 +11,17 @@ import type { Locale } from '@ufuq/i18n';
 
 import { apiUrl, fetchOne, uploadForm } from './api-client';
 
-export const RESTAURANT_ROLES = ['cashier', 'waiter', 'kitchen', 'barista', 'delivery'] as const;
+export const RESTAURANT_ROLES = [
+  'cashier',
+  'supervisor',
+  'waiter',
+  'kitchen',
+  'barista',
+  'delivery',
+] as const;
 export type RestaurantRole = (typeof RESTAURANT_ROLES)[number];
-/** A team member's role in either kind of business: a supermarket adds supervisors. */
-export type StaffRole = RestaurantRole | 'supervisor' | 'branch_manager' | 'buyer' | 'picker';
+/** A team member's role in either kind of business. */
+export type StaffRole = RestaurantRole | 'branch_manager' | 'buyer' | 'picker';
 
 export type OrderType = 'dine_in' | 'takeaway' | 'delivery';
 export type OrderStatus =
@@ -40,6 +47,8 @@ export type RestaurantAction =
   | 'deliver'
   | 'tables.view'
   | 'waiter.assign'
+  | 'tables.move'
+  | 'discounts.approve'
   | 'payments.take'
   | 'payments.refund'
   | 'shifts.use'
@@ -57,6 +66,21 @@ export interface BranchRef {
 export interface WorkBranch extends BranchRef {
   readonly tax_rate: string;
   readonly service_rate: string;
+  /** For the printed receipt. Older API: absent. */
+  readonly address?: string | null;
+  readonly phone?: string | null;
+}
+
+/** Who may approve at a till by PIN; no branch: the owner. */
+export interface Approver {
+  readonly user_id: string;
+  readonly name: string;
+  readonly branch_id: string | null;
+}
+
+export interface Approval {
+  readonly user_id: string;
+  readonly pin: string;
 }
 
 export interface RestaurantMe {
@@ -74,12 +98,18 @@ export interface RestaurantMe {
   /** A barista's or cook's own station. */
   readonly station?: BranchRef | null;
   readonly stations?: readonly BranchRef[];
+  /** The printed receipt's heading. Older API: absent, like the two below. */
+  readonly receipt?: { readonly company: string; readonly tax_number: string | null };
+  readonly approvers?: readonly Approver[];
+  readonly has_pin?: boolean;
 }
 
 export interface CafeSettings {
   readonly counter_first: boolean;
   readonly prices_include_tax: boolean;
   readonly tips: boolean;
+  /** Percent of the subtotal a cashier may take off alone; null or absent: no limit. */
+  readonly discount_limit?: string | null;
 }
 
 export interface Branch extends BranchRef {
@@ -189,6 +219,7 @@ export interface MenuItem {
   readonly ingredients?: string | null;
   readonly recipe?: string | null;
   readonly prep_instructions?: string | null;
+  readonly eta_item_code?: string | null;
 }
 
 export interface Menu {
@@ -215,6 +246,10 @@ export interface OrderLine {
   /** The cafe: the station that makes it, and when it was made. Older API: absent. */
   readonly station?: BranchRef | null;
   readonly made_at?: string | null;
+  /** How the kitchen makes it, from the menu. Older API: absent. */
+  readonly prep?: string | null;
+  /** How many of them payments already covered, when split by item. */
+  readonly paid_quantity?: number;
   /** The menu category the item sits in; null when the item was removed. Older API: absent. */
   readonly category?: {
     readonly id: string;
@@ -246,9 +281,14 @@ export interface Order {
   readonly fulfilled_at: string | null;
   readonly cancelled_at: string | null;
   readonly cancel_reason: string | null;
+  /** Closed because its lines joined this order's bill. Older API: absent. */
+  readonly merged_into?: { readonly id: string; readonly number: number } | null;
+  readonly e_receipt?: { readonly uuid: string; readonly status: string } | null;
   readonly totals?: {
     readonly subtotal: string;
     readonly discount: string;
+    readonly discount_reason?: string | null;
+    readonly delivery_fee?: string;
     /** Phase 3: the stamp card's free item, part of the discount. */
     readonly reward?: string;
     readonly service: string;
@@ -441,6 +481,7 @@ export interface ItemInput {
   readonly ingredients?: string | null;
   readonly recipe?: string | null;
   readonly prep_instructions?: string | null;
+  readonly eta_item_code?: string | null;
   readonly available?: boolean;
   readonly archived?: boolean;
   readonly sizes?: readonly { readonly name: string; readonly price: string }[];
@@ -556,6 +597,9 @@ export interface OrderInput {
   readonly delivery_address?: string | null;
   readonly notes?: string | null;
   readonly discount?: string;
+  readonly discount_reason_id?: string;
+  readonly discount_note?: string;
+  readonly approval?: Approval;
   /** Phase 3: the customer from the company's list, and the line a full stamp card gives free. */
   readonly customer_id?: string;
   readonly redeem_line?: number;
@@ -614,11 +658,93 @@ export function cancelOrder(
   });
 }
 
+export function moveOrder(locale: Locale, id: string, tableId: string): Promise<Order> {
+  return fetchOne<Order>(`/restaurant/orders/${id}/table`, {
+    locale,
+    method: 'PATCH',
+    body: { table_id: tableId },
+  });
+}
+
+/** `sourceId`'s lines join order `id`; the other order closes. */
+export function mergeOrders(locale: Locale, id: string, sourceId: string): Promise<Order> {
+  return fetchOne<Order>(`/restaurant/orders/${id}/merge`, {
+    locale,
+    method: 'POST',
+    body: { order_id: sourceId },
+  });
+}
+
+/** Guests are at the table: cooking, ready, or served and still to pay. */
+export function isSeated(order: Order): boolean {
+  if (order.type !== 'dine_in' || order.status === 'cancelled') return false;
+  const due = order.payment ? toMinor(order.payment.due) > 0n : false;
+  return order.status === 'served' ? due : true;
+}
+
+/** Whether `other` may join `order`'s bill, as the server will decide it. */
+export function canJoin(order: Order, other: Order): boolean {
+  if (order.id === other.id || !isSeated(order) || !isSeated(other)) return false;
+  if ([order, other].some((o) => (o.payment?.lines.length ?? 0) > 0)) return false;
+  if ([order, other].some((o) => toMinor(o.totals?.reward ?? '0') > 0n)) return false;
+  const cooking = (o: Order): boolean => o.status === 'new' || o.status === 'preparing';
+  return cooking(order) === cooking(other);
+}
+
+/** An order's lines by the station that makes them, in the order they were taken. */
+export function stationTickets(
+  lines: readonly OrderLine[],
+): { readonly station: BranchRef | null; readonly lines: readonly OrderLine[] }[] {
+  const tickets = new Map<string, { station: BranchRef | null; lines: OrderLine[] }>();
+  for (const line of lines) {
+    const key = line.station?.id ?? '';
+    const ticket = tickets.get(key) ?? { station: line.station ?? null, lines: [] };
+    ticket.lines.push(line);
+    tickets.set(key, ticket);
+  }
+  return [...tickets.values()];
+}
+
+/**
+ * What the picked items cost: their share of the whole total, so discount,
+ * service and VAT are shared in proportion; the last items take all that is
+ * due. The same sum as the server's, which refuses any other amount.
+ */
+export function itemsShare(order: Order, picked: ReadonlyMap<string, number>): bigint {
+  const due = toMinor(order.payment?.due ?? '0');
+  const left = order.items.map((line) => ({
+    line,
+    left: line.quantity - (line.paid_quantity ?? 0),
+    take: picked.get(line.id) ?? 0,
+  }));
+  if (left.every((l) => l.take === 0)) return 0n;
+  if (left.every((l) => l.take === l.left)) return due;
+  let gross = 0n;
+  let subtotal = 0n;
+  for (const { line, take } of left) {
+    const total = toMinor(line.line_total ?? '0');
+    subtotal += total;
+    gross += (total / BigInt(line.quantity)) * BigInt(take);
+  }
+  if (subtotal === 0n) return due;
+  const total = toMinor(order.totals?.total ?? '0');
+  const share = (total * gross * 2n + subtotal) / (subtotal * 2n);
+  return share > due ? due : share;
+}
+
+/** A supervisor or the owner sets the PIN they approve discounts with. */
+export function setApprovalPin(
+  locale: Locale,
+  body: { readonly pin: string; readonly password: string },
+): Promise<{ readonly has_pin: true }> {
+  return fetchOne<{ has_pin: true }>('/restaurant/pin', { locale, method: 'PUT', body });
+}
+
 // --- Payments, shifts and reasons (phase R3) -------------------------------
 
 export type PaymentKind = 'cash' | 'card' | 'other';
 export type PaymentStatus = 'unpaid' | 'partial' | 'paid' | 'partially_refunded' | 'refunded';
-export type ReasonKind = 'cancel' | 'refund';
+export type ReasonKind = 'cancel' | 'refund' | 'discount';
 
 export interface OrderPayment {
   readonly status: PaymentStatus;
@@ -751,7 +877,13 @@ export function closeShift(
 export function payOrder(
   locale: Locale,
   id: string,
-  body: { readonly client_key: string; readonly method_id: string; readonly amount: string },
+  body: {
+    readonly client_key: string;
+    readonly method_id: string;
+    readonly amount: string;
+    /** Splitting by item: what this payment covers; `amount` is their share. */
+    readonly items?: readonly { readonly item_id: string; readonly quantity: number }[];
+  },
 ): Promise<Order> {
   return fetchOne<Order>(`/restaurant/orders/${id}/payments`, { locale, method: 'POST', body });
 }

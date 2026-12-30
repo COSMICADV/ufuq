@@ -2212,3 +2212,46 @@ p.shift-diff {
     border-radius: 2px 2px 0 0;
   }
 }
+
+/* ---- Discounts, tables and bills by item ---------------------------------- */
+.pos__discount-why {
+  display: grid;
+  gap: 8px;
+}
+.table-actions,
+.table-actions__orders {
+  display: grid;
+  gap: 8px;
+}
+.table-actions__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.table-actions__orders,
+.pay-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.table-actions__orders li,
+.pay-items li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 8px;
+  border-block-end: 1px solid var(--border-subtle);
+}
+.table-actions__orders li > span:first-child {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pay-items small {
+  display: block;
+  color: var(--text-secondary);
+}

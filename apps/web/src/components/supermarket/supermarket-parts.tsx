@@ -238,8 +238,10 @@ export function BranchSelect({
  * closes the dialog. A caller who may approve themselves never sees it.
  */
 export function useApproval(
-  me: SupermarketMe,
+  me: { readonly approvers: SupermarketMe['approvers']; readonly actions: readonly string[] },
   locale: Locale,
+  /** The action that lets the caller approve their own. */
+  own = 'approve',
 ): {
   readonly ask: (branchId: string, why: string) => Promise<Approval | null | undefined>;
   readonly dialog: ReactNode;
@@ -252,7 +254,7 @@ export function useApproval(
   const ask = useCallback(
     (branchId: string, why: string): Promise<Approval | null | undefined> => {
       // The caller approves their own (a supervisor, the owner): no PIN asked.
-      if (me.actions.includes('approve')) return Promise.resolve(undefined);
+      if (me.actions.includes(own)) return Promise.resolve(undefined);
       setPin('');
       setUserId('');
       setRequest({ branchId, why });
@@ -260,7 +262,7 @@ export function useApproval(
         resolver.current = resolve;
       });
     },
-    [me.actions],
+    [me.actions, own],
   );
   const finish = (value: Approval | null): void => {
     resolver.current?.(value);
