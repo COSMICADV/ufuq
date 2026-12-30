@@ -68,6 +68,9 @@ export interface ChoiceGroup {
     readonly name: string;
     readonly price: string;
     readonly available: boolean;
+    /** A combo's part: the dish (and size) of the menu it stands for. */
+    readonly menu_item_id?: string | null;
+    readonly size_id?: string | null;
     readonly recipe_lines?: number;
   }[];
 }
@@ -83,6 +86,8 @@ export interface ChoiceGroupInput {
     readonly name: string;
     readonly price: string;
     readonly available?: boolean;
+    readonly menu_item_id?: string | null;
+    readonly size_id?: string | null;
   }[];
 }
 

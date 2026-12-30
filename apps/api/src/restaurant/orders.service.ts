@@ -82,6 +82,8 @@ export interface OrderOptionLine {
   readonly kind: 'extra' | 'customization' | 'choice';
   readonly name: string;
   readonly group?: string;
+  /** A combo's dish, which also has a line of its own to make. */
+  readonly dish?: true;
   /** Absent for kitchen staff. */
   readonly price?: string;
 }
@@ -258,6 +260,8 @@ interface StoredOption {
   /** Choices: the group it came from, and the choice itself (its recipe follows it). */
   readonly group?: string;
   readonly choice_id?: string;
+  /** A dish of its own: it has a line beside this one (combo_of). */
+  readonly dish?: true;
 }
 
 function iso(value: Date | null): string | null {
@@ -317,6 +321,7 @@ function orderPayload(
           kind: o.kind,
           name: o.name,
           ...(o.group ? { group: o.group } : {}),
+          ...(o.dish ? { dish: true as const } : {}),
           ...(prices ? { price: o.price } : {}),
         })),
         notes: line.notes,
@@ -697,6 +702,7 @@ export class RestaurantOrdersService extends TenantScopedService {
                   name: c.name,
                   price: c.price.toString(),
                   choice_id: c.choiceId,
+                  ...(dishes.find((d) => d.id === c.choiceId)?.menuItem ? { dish: true } : {}),
                 }),
               ),
             ],

@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
+import { localParts } from '../../lib/growth';
+import { cached } from '../../lib/offline';
 import { listOrders, loadRestaurantMe, streamUrl } from '../../lib/restaurant';
 import type {
   Order,
@@ -15,6 +17,7 @@ import type {
   OrderView,
   RestaurantAction,
   RestaurantMe,
+  Table,
   WorkBranch,
 } from '../../lib/restaurant';
 import { Badge, EmptyState, Select } from '../design-system';
@@ -138,7 +141,11 @@ export function RestaurantGate({
   readonly children: (me: RestaurantMe) => ReactNode;
 }): React.JSX.Element {
   const t = createTranslator(locale);
-  const load = useCallback((signal: AbortSignal) => loadRestaurantMe(locale, signal), [locale]);
+  // Kept for the offline till: a reload without a connection still knows who is selling.
+  const load = useCallback(
+    (signal: AbortSignal) => cached('restaurant.me', () => loadRestaurantMe(locale, signal)),
+    [locale],
+  );
   const me = useResource(load);
   const frame = (body: ReactNode, value?: RestaurantMe): React.JSX.Element => (
     <RestaurantPage
@@ -484,6 +491,32 @@ export function minutesSince(iso: string, now: number): number {
 }
 
 /** A line's size, extras and customizations in one short line. */
+/** A table booked for the next hours: when, and for whom. */
+export function Reserved({
+  t,
+  table,
+  timeZone,
+}: {
+  readonly t: Translator;
+  readonly table: Table;
+  readonly timeZone: string;
+}): React.JSX.Element | null {
+  if (!table.reserved) return null;
+  return (
+    <small className="table-tile__reserved">
+      {t('restaurant.book.tile', {
+        time: localParts(new Date(table.reserved.starts_at), timeZone).time,
+        name: table.reserved.name,
+      })}
+    </small>
+  );
+}
+
+/** For the kitchen: a combo's dishes have lines of their own, so they are not named twice. */
+export function kitchenDetail(line: Order['items'][number]): string {
+  return lineDetail({ ...line, options: line.options.filter((o) => !o.dish) });
+}
+
 export function lineDetail(line: Order['items'][number]): string {
   return [
     line.size_name,

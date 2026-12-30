@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { markMade } from '../../lib/cafe';
-import { listOrders, setOrderStatus } from '../../lib/restaurant';
+import { comboName, listOrders, setOrderStatus, soldLines } from '../../lib/restaurant';
 import type {
   Order,
   OrderEvent,
@@ -19,7 +19,7 @@ import type {
 import {
   canDo,
   clock,
-  lineDetail,
+  kitchenDetail,
   restaurantBase,
   RestaurantGate,
   useLiveOrders,
@@ -873,7 +873,8 @@ function Card({
       <ul className="kd-lines">
         {lines.map((line) => {
           const on = ticked.includes(line.id) || status === 'ready';
-          const detail = lineDetail(line);
+          const detail = kitchenDetail(line);
+          const combo = comboName(order, line);
           return (
             <li key={line.id}>
               <button
@@ -887,6 +888,11 @@ function Card({
                 <span className="kd-line__text">
                   <span className="kd-line__name">{line.name}</span>
                   {detail ? <span className="kd-line__detail">{detail}</span> : null}
+                  {combo ? (
+                    <span className="kd-line__detail">
+                      {t('restaurant.growth.in_combo', { name: combo })}
+                    </span>
+                  ) : null}
                   {line.notes ? <span className="kd-line__note">✎ {line.notes}</span> : null}
                 </span>
               </button>
@@ -994,7 +1000,9 @@ function Completed({
               : t(`restaurant.type.${order.type}`)}
           </span>
           <span className="kd-done__items">
-            {order.items.map((l) => `${String(l.quantity)}× ${l.name}`).join(', ')}
+            {soldLines(order)
+              .map((l) => `${String(l.quantity)}× ${l.name}`)
+              .join(', ')}
           </span>
           <small>
             {order.ready_at

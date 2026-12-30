@@ -713,6 +713,10 @@ describe('restaurant growth — combos', () => {
       ['Cola', '0.00', 'Bar'],
     ]);
     expect(lines[1]?.combo_of).toBe(lines[0]?.id);
+    expect(made.body.data.items[0].options).toEqual([
+      expect.objectContaining({ name: 'Double burger', dish: true }),
+      expect.objectContaining({ name: 'Cola', dish: true }),
+    ]);
     expect(made.body.data.totals.subtotal).toBe('340.00');
     // 2 colas × 50 ml × 0.02.
     const seen = await owner.get(`/restaurant/orders/${made.body.data.id as string}`);

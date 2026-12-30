@@ -41,6 +41,13 @@ export interface SalesReport {
   readonly by_type: readonly SalesBucket[];
   readonly by_channel: readonly SalesBucket[];
   readonly by_branch: readonly SalesBucket[];
+  readonly apps?: readonly {
+    readonly app_id: string;
+    readonly orders: number;
+    readonly total: string;
+    readonly commission: string;
+    readonly net: string;
+  }[];
   readonly products: readonly {
     readonly key: string;
     readonly name: string;
@@ -78,6 +85,7 @@ export interface SalesReport {
     readonly branches: readonly { readonly id: string; readonly name: string }[];
     readonly categories: readonly { readonly id: string; readonly name: string }[];
     readonly methods: readonly { readonly id: string; readonly name: string }[];
+    readonly apps?: readonly { readonly id: string; readonly name: string }[];
   };
 }
 

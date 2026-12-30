@@ -241,6 +241,12 @@ const RESTAURANT_NAV = [
     (me: RestaurantMe) => me.actions.includes('orders.view'),
   ],
   [
+    'reservations',
+    'reservations',
+    'M4 6h16v14H4ZM4 10h16M8 3v5M16 3v5M8 14h3M8 17h6',
+    (me: RestaurantMe) => me.actions.includes('tables.view'),
+  ],
+  [
     'restaurant/menu',
     'menu',
     'M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3ZM8 8h6M8 12h6',
@@ -252,6 +258,7 @@ const RESTAURANT_NAV = [
     'M4 20V10M10 20V4M16 20v-7M22 20H2',
     (me: RestaurantMe) => me.owner,
   ],
+  ['restaurant/offers', 'offers', 'M4 12V4h8l8 8-8 8ZM8 8h.01', (me: RestaurantMe) => me.owner],
   [
     'restaurant/buying',
     'buying',

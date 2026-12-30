@@ -17,8 +17,8 @@ import {
   saveStation,
 } from '../../lib/cafe';
 import type { ChoiceGroup, ProductRef, Station } from '../../lib/cafe';
-import { isMoney } from '../../lib/restaurant';
-import type { CafeSettings, RestaurantMe } from '../../lib/restaurant';
+import { isMoney, loadMenu } from '../../lib/restaurant';
+import type { CafeSettings, MenuItem, RestaurantMe } from '../../lib/restaurant';
 import { Badge, Button, EmptyState, Field, Input, Modal, Select, Toggle } from '../design-system';
 import { ErrorState, LoadingState } from '../settings/screen-states';
 import { useResource } from '../settings/use-resource';
@@ -311,6 +311,8 @@ interface ChoiceRow {
   name: string;
   price: string;
   available: boolean;
+  /** "dish" or "dish|size" for a combo's part; empty for an ordinary choice. */
+  dish: string;
 }
 
 let rowKey = 0;
@@ -339,10 +341,27 @@ function GroupDialog({
       name: c.name,
       price: c.price,
       available: c.available,
+      dish: [c.menu_item_id, c.size_id].filter(Boolean).join('|'),
     })) ?? [
-      { key: (rowKey += 1), name: '', price: '0.00', available: true },
-      { key: (rowKey += 1), name: '', price: '0.00', available: true },
+      { key: (rowKey += 1), name: '', price: '0.00', available: true, dish: '' },
+      { key: (rowKey += 1), name: '', price: '0.00', available: true, dish: '' },
     ],
+  );
+  // The dishes a combo is made of; the list is only a help, so a failure hides it.
+  const [menu, setMenu] = useState<readonly MenuItem[]>([]);
+  useEffect(() => {
+    loadMenu(locale).then(
+      (value) => setMenu(value.items),
+      () => undefined,
+    );
+  }, [locale]);
+  const dishes = menu.flatMap((item) =>
+    item.sizes.length === 0
+      ? [{ value: item.id, label: item.name }]
+      : item.sizes.map((s) => ({
+          value: `${item.id}|${s.id}`,
+          label: `${item.name} · ${s.name}`,
+        })),
   );
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [busy, setBusy] = useState(false);
@@ -375,6 +394,8 @@ function GroupDialog({
           name: r.name.trim(),
           price: (r.price || '0').trim(),
           available: r.available,
+          menu_item_id: r.dish.split('|')[0] || null,
+          size_id: r.dish.split('|')[1] ?? null,
         })),
       });
       onSaved();
@@ -446,6 +467,7 @@ function GroupDialog({
         </div>
         <fieldset className="cafe-rows">
           <legend>{t('restaurant.cafe.choices')}</legend>
+          <p className="medical-muted">{t('restaurant.growth.combo_help')}</p>
           {rows.map((r) => (
             <div key={r.key} className="cafe-rows__row">
               <Input
@@ -462,6 +484,27 @@ function GroupDialog({
                 aria-label={t('restaurant.cafe.choice_price')}
                 onChange={(e) => update(r.key, { price: e.target.value })}
               />
+              <Select
+                value={r.dish}
+                aria-label={t('restaurant.growth.combo_dish')}
+                onChange={(e) => {
+                  const dish = dishes.find((d) => d.value === e.target.value);
+                  update(r.key, {
+                    dish: e.target.value,
+                    ...(dish && !r.name.trim() ? { name: dish.label.slice(0, 80) } : {}),
+                  });
+                }}
+              >
+                <option value="">{t('restaurant.growth.combo_none')}</option>
+                {r.dish && !dishes.some((d) => d.value === r.dish) ? (
+                  <option value={r.dish}>{r.name}</option>
+                ) : null}
+                {dishes.map((d) => (
+                  <option key={d.value} value={d.value}>
+                    {d.label}
+                  </option>
+                ))}
+              </Select>
               <Toggle
                 label={t('restaurant.menu.available')}
                 checked={r.available}
@@ -483,7 +526,7 @@ function GroupDialog({
             onClick={() =>
               setRows((current) => [
                 ...current,
-                { key: (rowKey += 1), name: '', price: '0.00', available: true },
+                { key: (rowKey += 1), name: '', price: '0.00', available: true, dish: '' },
               ])
             }
           >

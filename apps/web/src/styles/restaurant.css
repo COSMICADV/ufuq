@@ -1751,7 +1751,7 @@ p.shift-diff {
 }
 .cafe-rows__row {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
 }
@@ -2254,4 +2254,103 @@ p.shift-diff {
 .pay-items small {
   display: block;
   color: var(--text-secondary);
+}
+
+/* ---- Areas, apps, offers and bookings ------------------------------------- */
+.growth-sub {
+  display: block;
+  color: var(--text-secondary);
+}
+.growth-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.growth-chips legend {
+  margin-block-end: 6px;
+  font-weight: 600;
+}
+.growth-chips p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.growth-date {
+  inline-size: auto;
+}
+.growth-day {
+  margin: 0;
+  font-size: var(--font-title-sm, 1.1rem);
+}
+.pos__offer {
+  align-self: start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--success-bg);
+  color: var(--success-text);
+  font-size: var(--font-caption, 0.8rem);
+  font-weight: 600;
+}
+.table-tile .table-tile__reserved {
+  color: var(--warning-text);
+  font-weight: 600;
+}
+.book {
+  display: grid;
+  margin: 0;
+  padding: 0 16px;
+  list-style: none;
+}
+.book__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px 16px;
+  padding-block: 12px;
+}
+.book__row + .book__row {
+  border-block-start: 1px solid var(--border-subtle);
+}
+.book__row--done,
+.book__row--cancelled,
+.book__row--no_show {
+  color: var(--text-secondary);
+}
+.book__time {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.book__note {
+  display: block;
+  white-space: pre-wrap;
+}
+@media (max-width: 720px) {
+  .book__row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .book__row > .pos__toolbar {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A choice: name, price and remove; under them the dish it stands for and whether it is on sale. */
+.cafe-rows__row:not(.cafe-rows__row--stock) {
+  padding-block-end: 12px;
+  border-block-end: 1px solid var(--border-subtle);
+}
+.cafe-rows__row:not(.cafe-rows__row--stock) > .icon-button {
+  grid-column: 3;
+  grid-row: 1;
+}
+.payments-list li > .pos__toolbar {
+  margin-inline-start: auto;
+}
+.cafe-rows__row:not(.cafe-rows__row--stock) > .toggle {
+  grid-column: 2 / -1;
+}
+/* With a delivery app there are four ways to order: two rows of two. */
+.pos__types:has(> :nth-child(4)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
