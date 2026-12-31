@@ -27,6 +27,7 @@ import {
   ProductStatusBadge,
   StockBadge,
 } from './inventory-shared';
+import { PhoneFilters } from '../phone-filters';
 
 const PER_PAGE = 25;
 
@@ -104,98 +105,108 @@ export function ProductsList({ locale }: { readonly locale: Locale }): React.JSX
           }}
         />
       </Field>
-      {context.state.status === 'ready' ? (
-        <>
-          <Field label={t('inventory.category')}>
-            <Select
-              value={filters.category_id}
-              onChange={(event) => {
-                set({ category_id: event.target.value });
-              }}
-            >
-              <option value="">{t('inventory.all')}</option>
-              {context.state.value.refs.categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {localName(c, locale)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={t('inventory.location')}>
-            <Select
-              value={filters.warehouse_id}
-              onChange={(event) => {
-                set({ warehouse_id: event.target.value });
-              }}
-            >
-              <option value="">{t('inventory.all')}</option>
-              {context.state.value.refs.warehouses.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {localName(w, locale)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={t('inventory.supplier')}>
-            <Select
-              value={filters.supplier_id}
-              onChange={(event) => {
-                set({ supplier_id: event.target.value });
-              }}
-            >
-              <option value="">{t('inventory.all')}</option>
-              {context.state.value.refs.suppliers.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </>
-      ) : null}
-      <Field label={t('inventory.stock_status_label')}>
-        <Select
-          value={filters.stock_status}
-          onChange={(event) => {
-            set({ stock_status: event.target.value });
-          }}
-        >
-          <option value="">{t('inventory.all')}</option>
-          {STOCK_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {t(`inventory.stock_status.${s}`)}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      <Field label={t('inventory.status_label')}>
-        <Select
-          value={filters.status}
-          onChange={(event) => {
-            set({ status: event.target.value });
-          }}
-        >
-          <option value="">{t('inventory.all')}</option>
-          {PRODUCT_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {t(`inventory.status.${s}`)}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      <Field label={t('inventory.sort')}>
-        <Select
-          value={filters.sort}
-          onChange={(event) => {
-            set({ sort: event.target.value });
-          }}
-        >
-          <option value="name">{t('inventory.sort_name')}</option>
-          <option value="sku">{t('inventory.sort_sku')}</option>
-          <option value="total_quantity">{t('inventory.sort_quantity_asc')}</option>
-          <option value="total_quantity_desc">{t('inventory.sort_quantity_desc')}</option>
-        </Select>
-      </Field>
+      <PhoneFilters
+        t={t}
+        active={
+          Object.entries(filters).filter(
+            ([key, value]) => key !== 'search' && key !== 'sort' && value !== '',
+          ).length
+        }
+        className="inventory-filters__more"
+      >
+        {context.state.status === 'ready' ? (
+          <>
+            <Field label={t('inventory.category')}>
+              <Select
+                value={filters.category_id}
+                onChange={(event) => {
+                  set({ category_id: event.target.value });
+                }}
+              >
+                <option value="">{t('inventory.all')}</option>
+                {context.state.value.refs.categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {localName(c, locale)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label={t('inventory.location')}>
+              <Select
+                value={filters.warehouse_id}
+                onChange={(event) => {
+                  set({ warehouse_id: event.target.value });
+                }}
+              >
+                <option value="">{t('inventory.all')}</option>
+                {context.state.value.refs.warehouses.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {localName(w, locale)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label={t('inventory.supplier')}>
+              <Select
+                value={filters.supplier_id}
+                onChange={(event) => {
+                  set({ supplier_id: event.target.value });
+                }}
+              >
+                <option value="">{t('inventory.all')}</option>
+                {context.state.value.refs.suppliers.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </>
+        ) : null}
+        <Field label={t('inventory.stock_status_label')}>
+          <Select
+            value={filters.stock_status}
+            onChange={(event) => {
+              set({ stock_status: event.target.value });
+            }}
+          >
+            <option value="">{t('inventory.all')}</option>
+            {STOCK_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {t(`inventory.stock_status.${s}`)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={t('inventory.status_label')}>
+          <Select
+            value={filters.status}
+            onChange={(event) => {
+              set({ status: event.target.value });
+            }}
+          >
+            <option value="">{t('inventory.all')}</option>
+            {PRODUCT_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {t(`inventory.status.${s}`)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={t('inventory.sort')}>
+          <Select
+            value={filters.sort}
+            onChange={(event) => {
+              set({ sort: event.target.value });
+            }}
+          >
+            <option value="name">{t('inventory.sort_name')}</option>
+            <option value="sku">{t('inventory.sort_sku')}</option>
+            <option value="total_quantity">{t('inventory.sort_quantity_asc')}</option>
+            <option value="total_quantity_desc">{t('inventory.sort_quantity_desc')}</option>
+          </Select>
+        </Field>
+      </PhoneFilters>
     </div>
   );
 

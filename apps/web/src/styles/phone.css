@@ -1,0 +1,527 @@
+/*
+ * 1to1OS on a phone (390px wide and less than 640px).
+ *
+ * Loaded last. It changes no colour (every rule uses the theme's own
+ * variables, so all six themes follow) and no wide-screen layout. What it
+ * does, everywhere at once:
+ *   - nothing to tap is smaller than 44px, no text smaller than 13px, and no
+ *     form field under 16px (the phone zooms in on a smaller one);
+ *   - a list row is one compact row, not a tall box of "label: value" lines;
+ *   - number cards sit two side by side;
+ *   - tab rows scroll sideways, with a fade that shows there is more;
+ *   - the parts used on every size: the home page's "What do you want to
+ *     do?" buttons, folding filters, the install sheet, the start screen.
+ */
+
+/* ---- Home: "What do you want to do?" (every size) ------------------------ */
+.quick-actions h2 {
+  margin: 0 0 12px;
+  font-size: var(--font-h3);
+  font-weight: var(--weight-heading);
+}
+.quick-actions__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.quick-actions__item {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  min-block-size: 96px;
+  padding: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 16.5px;
+  font-weight: var(--weight-heading);
+  text-decoration: none;
+  transition:
+    border-color 0.15s ease,
+    transform 0.15s ease;
+}
+.quick-actions__item:hover {
+  border-color: var(--os-accent, var(--brand-indigo));
+}
+.quick-actions__item:active {
+  transform: scale(0.98);
+}
+.quick-actions__icon {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 14px;
+  background: var(--os-soft, var(--brand-mist));
+  color: var(--os-accent, var(--brand-indigo));
+}
+.quick-actions__item--main {
+  border-color: var(--fill-blue, var(--brand-indigo));
+  background: var(--fill-blue, var(--brand-indigo));
+  color: #fff;
+}
+.quick-actions__item--main .quick-actions__icon {
+  background: rgb(255 255 255 / 0.18);
+  color: #fff;
+}
+.quick-actions__item--main .fh {
+  color: #fff;
+}
+
+/* ---- Folding filters (components/phone-filters.tsx) --------------------- */
+/* Wide screens: as if the wrapper were not there. */
+.phone-filters,
+.phone-filters__sheet,
+.phone-filters__body {
+  display: contents;
+}
+.phone-filters__toggle,
+.phone-filters__backdrop,
+.phone-filters__head,
+.phone-filters__done {
+  display: none;
+}
+
+/* ---- Install sheet (components/install-app.tsx) and start screen -------- */
+.install-app {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+}
+.install-app__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgb(11 31 77 / 0.42);
+}
+.install-app__sheet {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  display: grid;
+  gap: 14px;
+  padding: 22px 18px calc(18px + env(safe-area-inset-bottom));
+  border-radius: 28px 28px 0 0;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 -12px 40px rgb(11 31 77 / 0.2);
+  animation: phone-sheet-up 0.25s ease-out;
+}
+.install-app__head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.install-app__head img {
+  flex: none;
+  border-radius: 16px;
+}
+.install-app__head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: var(--weight-heading);
+}
+.install-app__head p {
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: 15.5px;
+}
+.install-app__go,
+.install-app__later {
+  inline-size: 100%;
+  min-block-size: 54px;
+  font-size: 17px;
+}
+.install-app__go {
+  gap: 8px;
+}
+.install-app__go .fh {
+  color: currentColor;
+}
+.install-app__steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 0 0;
+  border-block-start: 1px solid var(--border-subtle);
+  list-style: none;
+  font-size: 16px;
+}
+.install-app__steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.install-app__steps span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 30px;
+  block-size: 30px;
+  border-radius: 50%;
+  background: var(--os-soft, var(--brand-mist));
+  color: var(--os-accent, var(--brand-indigo));
+  font-weight: var(--weight-heading);
+}
+@keyframes phone-sheet-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .install-app__sheet,
+  .phone-filters__sheet {
+    animation: none !important;
+  }
+}
+.open-app {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  min-block-size: 100vh;
+  color: var(--text-secondary);
+  font-size: 16px;
+}
+.open-app img {
+  border-radius: 18px;
+}
+
+@media (max-width: 1023px) {
+  .quick-actions__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ======================================================================== */
+@media (max-width: 639px) {
+  /* ---- Sizes: text, fields, taps ---------------------------------------- */
+  :root {
+    --font-caption: 13.5px;
+    --font-body-sm: 15px;
+  }
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  .notification-bell__badge,
+  .chart-axis,
+  .chart-xlabels,
+  .chart-tip,
+  .bar-list__label small,
+  .insights__period,
+  .attachment-picker__meta,
+  .health-chip,
+  .owner-count,
+  .owner-request__from,
+  .owner-request__facts dt,
+  .queue-ticket__time,
+  .earned__rule,
+  .filter-bar .field__label,
+  .product-brand small,
+  .test-lab-button__tag {
+    font-size: 13px !important;
+  }
+  .lang-menu__toggle,
+  .theme-picker__toggle,
+  details > summary {
+    min-block-size: 44px;
+  }
+  details > summary {
+    display: flex;
+    align-items: center;
+  }
+  .lang-menu__list a {
+    display: flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+  .row-actions .button,
+  .card .button--sm,
+  .tasks-toolbar .button {
+    min-block-size: 44px;
+  }
+  .home .lang-menu__toggle,
+  .home-logo,
+  .brand-toggle button,
+  .test-lab-button,
+  .lang-menu__toggle,
+  .theme-picker__toggle,
+  .auth-form button,
+  .os-auth button {
+    min-block-size: 44px !important;
+  }
+  .os-auth__tools .lang-menu__list {
+    inset-inline-end: auto;
+    inset-inline-start: 0;
+  }
+  footer a,
+  .fin-card__head a,
+  .audit-entry a,
+  .audit-entry summary {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+  .site-pricing__period span,
+  .billing-period__save,
+  .ppage-free,
+  .ppage-tag,
+  .home-legal p,
+  .home-legal a,
+  .rest-mock small,
+  .rest-soon,
+  .rest-mock__kpis small {
+    font-size: 13px !important;
+  }
+  .rest-link,
+  .pshell-brand {
+    min-block-size: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* ---- The bottom bar: bigger words, a clear "you are here" ------------- */
+  .product-bottom a,
+  .product-bottom button {
+    min-block-size: 56px;
+    gap: 3px;
+    font-size: 13px !important;
+    line-height: 1.2;
+  }
+  .product-bottom a span,
+  .product-bottom button span {
+    max-inline-size: 72px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .product-bottom [aria-current] {
+    font-weight: var(--weight-heading);
+  }
+
+  /* ---- Header: room for the logo ---------------------------------------- */
+  .pshell-top {
+    gap: 8px;
+  }
+  .pshell-top__brand {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+  }
+  .pshell-top__brand .pshell-brand {
+    font-size: 19px !important;
+    white-space: nowrap;
+  }
+  .pshell-top__prefs .language-switch,
+  .pshell-top__prefs .lang-menu {
+    display: none;
+  }
+  .pshell-drawer__out {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .test-lab-button {
+    white-space: nowrap;
+  }
+
+  /* ---- Lists: one compact row per item ---------------------------------- */
+  :is(.settings__content, .tasks-table, .employees-table) tr {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 14px;
+    margin-block-end: 8px;
+    padding: 12px 14px;
+    border-radius: 18px;
+  }
+  :is(.settings__content, .tasks-table, .employees-table) td {
+    display: inline-flex !important;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 5px;
+    min-block-size: 0 !important;
+    padding: 0 !important;
+    color: var(--text-secondary);
+    font-size: 14.5px;
+    text-align: start;
+  }
+  :is(.settings__content, .tasks-table, .employees-table) td:first-child {
+    flex: 1 1 100%;
+    align-items: center;
+    color: var(--text-primary);
+    font-size: 16.5px;
+    font-weight: var(--weight-heading);
+  }
+  :is(.settings__content, .tasks-table, .employees-table) td:first-child .cell-label {
+    display: none;
+  }
+  :is(.settings__content, .tasks-table, .employees-table) td .cell-label {
+    color: var(--text-tertiary);
+    font-size: 13.5px;
+  }
+  :is(.settings__content, .tasks-table, .employees-table) td .cell-label::after {
+    content: ':';
+  }
+  :is(.settings__content, .tasks-table, .employees-table) td:has(.cell-value:empty) {
+    display: none !important;
+  }
+  :is(.settings__content, .tasks-table, .employees-table)
+    td:has(.button, button, .row-actions, form) {
+    flex: 1 1 100%;
+    margin-block-start: 6px;
+  }
+  :is(.settings__content, .tasks-table, .employees-table) td:has(.button, button) .cell-label {
+    display: none;
+  }
+
+  /* ---- Number cards: two side by side ----------------------------------- */
+  .product-content :is(div, section):has(> .card.kpi) {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  .product-content .card.kpi {
+    min-inline-size: 0;
+  }
+  .product-content .card.kpi .card__body,
+  .product-content .card.kpi {
+    padding: 12px 14px;
+  }
+  .product-content .kpi__value {
+    font-size: 24px !important;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  /* ---- Tab rows: scroll sideways, with a fade at the far end ------------ */
+  .settings__sections,
+  .tabs {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    gap: 8px;
+    overflow-x: auto;
+    scroll-snap-type: inline proximity;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .settings__sections::-webkit-scrollbar,
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .settings__sections > *,
+  .tabs > * {
+    flex: none;
+    scroll-snap-align: start;
+    white-space: nowrap;
+    min-block-size: 44px;
+  }
+  .settings__sections a {
+    font-size: 15px !important;
+  }
+  [dir='rtl'] :is(.settings__sections, .tabs) {
+    mask-image: linear-gradient(to left, transparent 0, #000 36px);
+  }
+  [dir='ltr'] :is(.settings__sections, .tabs) {
+    mask-image: linear-gradient(to right, transparent 0, #000 36px);
+  }
+
+  /* ---- Folding filters on a phone --------------------------------------- */
+  .inventory-filters {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 8px;
+  }
+  .inventory-filters > .field {
+    flex: 1 1 0;
+  }
+  .phone-filters {
+    display: block;
+  }
+  .phone-filters__toggle {
+    display: inline-flex;
+    gap: 6px;
+    min-block-size: 48px;
+  }
+  .phone-filters__toggle .fh {
+    color: currentColor;
+  }
+  .phone-filters__count {
+    display: inline-grid;
+    place-items: center;
+    min-inline-size: 22px;
+    block-size: 22px;
+    padding-inline: 6px;
+    border-radius: 99px;
+    background: var(--fill-blue, var(--brand-indigo));
+    color: #fff;
+    font-size: 13px;
+  }
+  .phone-filters__sheet {
+    display: none;
+  }
+  .phone-filters[data-open] .phone-filters__backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgb(11 31 77 / 0.42);
+  }
+  .phone-filters[data-open] .phone-filters__sheet {
+    position: fixed;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: 81;
+    display: grid;
+    gap: 14px;
+    max-block-size: 82vh;
+    overflow-y: auto;
+    padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
+    border-radius: 28px 28px 0 0;
+    background: var(--bg-surface);
+    box-shadow: 0 -12px 40px rgb(11 31 77 / 0.2);
+    animation: phone-sheet-up 0.25s ease-out;
+  }
+  .phone-filters[data-open] .phone-filters__head {
+    display: block;
+    font-size: 20px;
+  }
+  .phone-filters[data-open] .phone-filters__body {
+    display: grid;
+    gap: 12px;
+  }
+  .phone-filters__body > .tasks-filters {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .phone-filters[data-open] .phone-filters__done {
+    display: inline-flex;
+    inline-size: 100%;
+    min-block-size: 54px;
+    position: sticky;
+    inset-block-end: 0;
+  }
+
+  /* ---- Forms: the save button stays above the bottom bar ---------------- */
+  .product-content .form-actions,
+  .product-content .settings-form__actions {
+    inset-block-end: calc(76px + env(safe-area-inset-bottom));
+  }
+}
+
+/* A touch screen has no real hover: a tapped item must not stay coloured. */
+@media (hover: none) {
+  .product-bottom a:hover:not([aria-current]),
+  .product-bottom button:hover {
+    color: var(--text-secondary);
+  }
+  .product-bottom a:hover:not([aria-current]) .fh {
+    color: var(--os-navy, currentColor);
+  }
+}

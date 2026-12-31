@@ -28,6 +28,7 @@ import type { PersonalSection } from '../../lib/personal';
 import { publicPath } from '../../lib/public-content';
 import { applyTheme, readStoredTheme, THEMES, themeLabelKey } from '../../lib/themes';
 import type { Theme } from '../../lib/themes';
+import { InstallApp } from '../install-app';
 
 /** The signed-in person, for the screens inside the shell. */
 const PersonalSessionContext = createContext<SessionView | null>(null);
@@ -210,6 +211,7 @@ export function PersonalShell({
             {children}
           </main>
         </div>
+        <InstallApp locale={locale} />
         <dialog
           ref={drawer}
           className="pshell-drawer"
@@ -233,6 +235,12 @@ export function PersonalShell({
             </div>
             <Sidebar locale={locale} onNavigate={close} />
             <div className="pshell-drawer__out">
+              {/* On a phone the header has no room for it, so the language lives here too. */}
+              <LanguageSwitch
+                locale={locale}
+                label={t('language.switch')}
+                names={languageNames(t)}
+              />
               <SignOutButton locale={locale} />
             </div>
           </div>

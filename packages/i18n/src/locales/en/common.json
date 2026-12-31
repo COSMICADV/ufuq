@@ -996,7 +996,16 @@
     "pending_requests_empty": "No requests are waiting for your decision.",
     "greeting_morning": "Good morning",
     "greeting_evening": "Good evening",
-    "greeting_lead": "Here is {company}'s day at a glance."
+    "greeting_lead": "Here is {company}'s day at a glance.",
+    "quick_title": "What do you want to do?",
+    "quick_till": "Open the till",
+    "quick_pos": "New order",
+    "quick_desk": "Check in a member",
+    "quick_queue": "Front desk",
+    "quick_product": "Add a product",
+    "quick_employee": "Add an employee",
+    "quick_task": "New task",
+    "quick_reports": "Reports"
   },
   "attachments": {
     "title": "Attachments",
@@ -6338,5 +6347,17 @@
     "have_account": "Already have an account?",
     "login": "Sign in",
     "staff_tag": "{range} employees"
+  },
+  "phone": {
+    "filters": "Filters",
+    "show_results": "Show results",
+    "install_title": "Install 1to1OS on your phone",
+    "install_lead": "It opens with one tap, like any app.",
+    "install_button": "Install the app",
+    "install_later": "Not now",
+    "install_ios": "On iPhone:",
+    "install_ios_share": "Tap the Share button in Safari",
+    "install_ios_add": "Choose “Add to Home Screen”",
+    "opening": "Opening your account…"
   }
 }

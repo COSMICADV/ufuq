@@ -16,6 +16,7 @@ import { TasksNeedingReassignment } from '../tasks/tasks-needing-reassignment';
 
 import { TeamInsights } from './team-insights';
 import { DashboardHero } from './dashboard-hero';
+import { QuickActions } from './quick-actions';
 
 /**
  * `/{locale}/admin` — DOCUMENT 04 B1, the admin dashboard.
@@ -69,6 +70,7 @@ export function AdminDashboard({ locale }: { readonly locale: Locale }): React.J
         timeZone={session.state.value.timeZone}
         company={session.state.value.companyName}
       />
+      <QuickActions locale={locale} t={t} permissions={permissions} />
       {reviews ? (
         <div className="dashboard-kpis">
           <PendingRequestsKpi key={`kpi-${String(decisions)}`} locale={locale} t={t} />

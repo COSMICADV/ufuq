@@ -29,12 +29,15 @@ import { loadSupermarketMe, sellsFood, storeKindKey } from '../lib/supermarket';
 import type { SupermarketMe } from '../lib/supermarket';
 import type { RestaurantMe } from '../lib/restaurant';
 import { displayName } from '../lib/brand';
+import { pickBusy } from '../lib/bottom-bar';
+import type { BottomItem } from '../lib/bottom-bar';
 import { useIdentity, useLogoUrl } from './brand/use-identity';
 import type { MedicalMe } from '../lib/medical';
 import { loadBillingStatus, sectionAllowed } from '../lib/billing';
 import type { BillingStatus } from '../lib/billing';
 import { BillingBanner, BillingLock } from './billing/billing-gate';
 import '../styles/billing.css';
+import { InstallApp } from './install-app';
 
 const navigation = [
   ['', 'الرئيسية', 'Overview', 'M3 11 12 3l9 8v10h-6v-7H9v7H3Z', 'report.company', 'report.team'],
@@ -612,6 +615,56 @@ export function ProductShell({
         <span>{t('shell.my_salary')}</span>
       </Link>
     ) : null;
+  // The phone's bottom bar: Home, then the business's own two busiest screens
+  // (the till for a shop, orders for a restaurant, the desk for a gym, the
+  // queue for a clinic), then the team screens, up to four, then "More".
+  const business: BottomItem[] = [
+    ...(supermarket?.enabled
+      ? SUPERMARKET_NAV.filter(
+          ([path, , , show]) => sectionAllowed(billing, path) && show(supermarket),
+        ).map(([path, key, icon]) => ({ path, label: t(storeNavKey(supermarket, key)), icon }))
+      : []),
+    ...(restaurant?.enabled
+      ? RESTAURANT_NAV.filter(([, , , show]) => show(restaurant)).map(([path, key, icon]) => ({
+          path,
+          label: t(`restaurant.nav.${key}`),
+          icon,
+        }))
+      : []),
+    ...(gym?.enabled
+      ? GYM_NAV.filter(([path, , , show]) => sectionAllowed(billing, path) && show(gym)).map(
+          ([path, key, icon]) => ({ path, label: t(`gym.nav.${key}`), icon }),
+        )
+      : []),
+    ...(medical?.enabled
+      ? MEDICAL_NAV.filter(([path]) =>
+          path === 'queue'
+            ? medical.permissions['visits.view'] !== undefined
+            : path === 'patients' && medical.permissions['patients.view'] !== undefined,
+        ).map(([path, icon]) => ({ path, label: t(`shell.nav.${navKey(path, surface)}`), icon }))
+      : []),
+  ];
+  const general: BottomItem[] = items
+    .filter(([p]) =>
+      (surface === 'app'
+        ? ['attendance', 'tasks', 'requests']
+        : ['employees', 'tasks', 'requests']
+      ).includes(p),
+    )
+    .map(([path, , , icon]) => ({
+      path,
+      label: t(`shell.nav.${navKey(path, surface)}`),
+      icon,
+      section: path,
+    }));
+  const home = items.find(([p]) => p === '');
+  const bottomBar: BottomItem[] = [
+    ...(home
+      ? [{ path: '', label: t(`shell.nav.${navKey('', surface)}`), icon: home[3], section: '' }]
+      : []),
+    ...pickBusy(business, 2),
+    ...general,
+  ].slice(0, 4);
   const branding = (
     <Link href={base} className="product-brand" onClick={close}>
       <span>
@@ -706,24 +759,18 @@ export function ProductShell({
           </div>
         </div>
       </dialog>
+      <InstallApp locale={locale} />
       <nav className="product-bottom" aria-label={t('shell.quick_nav')}>
-        {items
-          .filter(([p]) =>
-            (surface === 'app'
-              ? ['', 'attendance', 'tasks', 'requests']
-              : ['', 'employees', 'tasks', 'requests']
-            ).includes(p),
-          )
-          .map(([path, , , icon]) => (
-            <Link
-              key={path}
-              href={`${base}${path ? `/${path}` : ''}`}
-              aria-current={pathname === `${base}${path ? `/${path}` : ''}` ? 'page' : undefined}
-            >
-              <NavIcon path={icon} section={path} />
-              <span>{t(`shell.nav.${navKey(path, surface)}`)}</span>
+        {bottomBar.map(({ path, label, icon, section }) => {
+          const href = `${base}${path ? `/${path}` : ''}`;
+          const current = path === '' ? pathname === href : pathname.startsWith(href);
+          return (
+            <Link key={path} href={href} aria-current={current ? 'page' : undefined}>
+              <NavIcon path={icon} {...(section === undefined ? {} : { section })} />
+              <span>{label}</span>
             </Link>
-          ))}
+          );
+        })}
         <button onClick={open} aria-haspopup="dialog">
           <FreehandIcon name="more" size={22} />
           <span>{t('shell.more')}</span>

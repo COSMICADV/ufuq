@@ -35,6 +35,7 @@ import {
   RequestSummary,
   SubmittedOn,
 } from './requests-shared';
+import { PhoneFilters } from '../phone-filters';
 
 /**
  * `/{locale}/admin/requests` — DOCUMENT 04 B13, the unified inbox.
@@ -121,63 +122,71 @@ export function RequestsAdmin({ locale }: { readonly locale: Locale }): React.JS
       </nav>
 
       <div className="tasks-toolbar">
-        <section className="tasks-filters is-open" aria-label={t('requests.filters')}>
-          <Field label={t('requests.field_status')}>
-            <Select
-              value={filters.status === '' ? ALL_STATUSES : filters.status}
-              onChange={(event) => {
-                const value = event.target.value;
-                change({ status: value === ALL_STATUSES ? '' : (value as RequestStatus) });
-              }}
-            >
-              {REQUEST_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {t(statusKey(status))}
-                </option>
-              ))}
-              <option value={ALL_STATUSES}>{t('requests.all_statuses')}</option>
-            </Select>
-          </Field>
-          <Field label={t('requests.field_employee')}>
-            <Select
-              value={filters.employee}
-              onChange={(event) => {
-                change({ employee: event.target.value });
-              }}
-            >
-              <option value="">{t('requests.all_employees')}</option>
-              {employeeOptions.map((employee) => (
-                <option key={employee.id} value={employee.id}>
-                  {`${employee.first_name} ${employee.last_name}`.trim()}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={t('requests.field_from')}>
-            <Input
-              type="date"
-              value={filters.from}
-              onChange={(event) => {
-                change({ from: event.target.value });
-              }}
-            />
-          </Field>
-          <Field label={t('requests.field_to')}>
-            <Input
-              type="date"
-              value={filters.to}
-              min={filters.from === '' ? undefined : filters.from}
-              onChange={(event) => {
-                change({ to: event.target.value });
-              }}
-            />
-          </Field>
-          {isNarrowed(filters) ? (
-            <Button variant="ghost" onClick={reset}>
-              {t('requests.clear_filters')}
-            </Button>
-          ) : null}
-        </section>
+        <PhoneFilters
+          t={t}
+          active={
+            [filters.employee, filters.from, filters.to].filter((v) => v !== '').length +
+            (filters.status === DEFAULT_INBOX_FILTERS.status ? 0 : 1)
+          }
+        >
+          <section className="tasks-filters is-open" aria-label={t('requests.filters')}>
+            <Field label={t('requests.field_status')}>
+              <Select
+                value={filters.status === '' ? ALL_STATUSES : filters.status}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  change({ status: value === ALL_STATUSES ? '' : (value as RequestStatus) });
+                }}
+              >
+                {REQUEST_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {t(statusKey(status))}
+                  </option>
+                ))}
+                <option value={ALL_STATUSES}>{t('requests.all_statuses')}</option>
+              </Select>
+            </Field>
+            <Field label={t('requests.field_employee')}>
+              <Select
+                value={filters.employee}
+                onChange={(event) => {
+                  change({ employee: event.target.value });
+                }}
+              >
+                <option value="">{t('requests.all_employees')}</option>
+                {employeeOptions.map((employee) => (
+                  <option key={employee.id} value={employee.id}>
+                    {`${employee.first_name} ${employee.last_name}`.trim()}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label={t('requests.field_from')}>
+              <Input
+                type="date"
+                value={filters.from}
+                onChange={(event) => {
+                  change({ from: event.target.value });
+                }}
+              />
+            </Field>
+            <Field label={t('requests.field_to')}>
+              <Input
+                type="date"
+                value={filters.to}
+                min={filters.from === '' ? undefined : filters.from}
+                onChange={(event) => {
+                  change({ to: event.target.value });
+                }}
+              />
+            </Field>
+            {isNarrowed(filters) ? (
+              <Button variant="ghost" onClick={reset}>
+                {t('requests.clear_filters')}
+              </Button>
+            ) : null}
+          </section>
+        </PhoneFilters>
       </div>
 
       {listing.state.status === 'loading' ? <LoadingState t={t} rows={8} /> : null}

@@ -301,7 +301,7 @@ function PosScreen({
     window.addEventListener('online', online);
     // Lets the till open again after a reload without a connection.
     if ('serviceWorker' in navigator)
-      void navigator.serviceWorker.register('/till-sw.js').catch(() => undefined);
+      void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener('online', online);
