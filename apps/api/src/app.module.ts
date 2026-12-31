@@ -41,6 +41,7 @@ import { IdentityModule } from './business-identity/identity.module.js';
 import { BillingModule } from './billing/billing.module.js';
 import { SubscriptionGuard } from './billing/subscription.guard.js';
 import { PersonalHealthModule } from './personal-health/health.module.js';
+import { OverviewModule } from './overview/overview.module.js';
 import { RequestsModule } from './requests/requests.module.js';
 import { TasksModule } from './tasks/tasks.module.js';
 
@@ -112,6 +113,7 @@ export class AppModule {
         GoalsModule.register({ scheduler: options.backgroundJobs }),
         PerformanceModule,
         RequestsModule,
+        OverviewModule,
         LeaveModule.register(env, { scheduler: options.backgroundJobs }),
         PayrollModule,
         WarehouseModule,

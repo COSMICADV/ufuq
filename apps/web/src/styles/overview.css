@@ -1,0 +1,385 @@
+/*
+ * The owner's overview (components/dashboard/owner-overview.tsx). Calm on
+ * purpose: one colour for the chart with only the best bar dark, green for
+ * better, red for lower, amber for "have a look". Theme variables only, so
+ * all six themes follow.
+ */
+
+.ov {
+  display: grid;
+  gap: 14px;
+}
+.ov-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ov-head h2 {
+  margin: 0;
+  font-size: var(--font-h2);
+  font-weight: var(--weight-heading);
+}
+.ov-seg {
+  display: flex;
+  min-inline-size: min(100%, 340px);
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--bg-subtle, rgb(var(--rgb-shadow, 11 31 77) / 0.06));
+}
+.ov-seg button {
+  flex: 1;
+  min-block-size: 42px;
+  padding-inline: 14px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 16px;
+  font-weight: var(--weight-heading);
+  cursor: pointer;
+}
+.ov-seg button[aria-pressed='true'] {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 2px 8px rgb(11 31 77 / 0.1);
+}
+.ov-when {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: var(--weight-heading);
+}
+.ov-step {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.ov-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.ov-step .fh {
+  color: currentColor;
+}
+/* The chevron points right: back is to the right in Arabic, to the left otherwise. */
+[dir='ltr'] .ov-step__back,
+[dir='rtl'] .ov-step__next {
+  transform: scaleX(-1);
+}
+
+.ov-hero,
+.ov-box,
+.ov-block {
+  border: 1px solid var(--border-subtle);
+  border-radius: 22px;
+  background: var(--bg-surface);
+}
+.ov-hero {
+  padding: 16px 18px 12px;
+}
+.ov-hero small,
+.ov-box small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 15px;
+}
+.ov-big {
+  display: block;
+  margin-block-start: 2px;
+  font-size: clamp(30px, 6vw, 38px);
+  font-weight: var(--weight-heading);
+  line-height: 1.15;
+}
+.ov-change {
+  display: inline-flex;
+  margin-block-start: 6px;
+  padding: 2px 10px;
+  border-radius: 99px;
+  font-size: 14.5px;
+  font-style: normal;
+  font-weight: var(--weight-heading);
+}
+.ov-change--up {
+  background: var(--success-subtle, #e5f5ec);
+  color: var(--success-text, #0f7e46);
+}
+.ov-change--down {
+  background: var(--danger-subtle, #fdecea);
+  color: var(--danger-text, #c0362c);
+}
+.ov-change--same,
+.ov-change--none {
+  background: transparent;
+  padding-inline: 0;
+  color: var(--text-secondary);
+  font-weight: var(--weight-body);
+}
+.ov-change--small {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  font-size: 14px;
+}
+
+.ov-chart {
+  margin: 10px 0 0;
+}
+.ov-chart svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+.ov-chart figcaption {
+  margin-block-start: 4px;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+}
+.ov-bar {
+  fill: color-mix(in srgb, var(--fill-blue, var(--brand-indigo)) 28%, var(--bg-surface));
+}
+.ov-bar--best {
+  fill: var(--fill-blue, var(--brand-indigo));
+}
+.ov-axis {
+  fill: var(--text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+}
+.ov-peak {
+  fill: var(--text-primary);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.ov-avg {
+  stroke: var(--text-tertiary, #9aa7c0);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 4;
+}
+.ov-base {
+  stroke: var(--border-subtle);
+  stroke-width: 1;
+}
+
+.ov-grid4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.ov-box {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 12px 14px;
+  min-inline-size: 0;
+}
+.ov-box strong {
+  font-size: 22px;
+  font-weight: var(--weight-heading);
+  overflow-wrap: anywhere;
+}
+.ov-note {
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  font-style: normal;
+}
+
+.ov-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.ov-block {
+  padding: 14px 16px;
+  min-inline-size: 0;
+}
+.ov-block h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 0 10px;
+  font-size: 18px;
+  font-weight: var(--weight-heading);
+}
+.ov-block h3 a {
+  color: var(--readable-blue, var(--brand-indigo));
+  font-size: 15px;
+  font-weight: var(--weight-ui);
+  text-decoration: none;
+}
+.ov-row3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.ov-stat {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 10px 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  text-align: center;
+}
+.ov-stat b {
+  font-size: 21px;
+  font-weight: var(--weight-heading);
+  overflow-wrap: anywhere;
+}
+.ov-stat span {
+  color: var(--text-secondary);
+  font-size: 13.5px;
+}
+.ov-stat--warn b {
+  color: var(--warning-text, #a15c00);
+}
+
+.ov-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ov-list li + li {
+  border-block-start: 1px solid var(--border-subtle);
+}
+.ov-list li > a,
+.ov-list li > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 56px;
+  color: var(--text-primary);
+  text-decoration: none;
+}
+.ov-list__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: 13px;
+  background: var(--warning-subtle, #fff3df);
+  color: var(--warning-text, #a15c00);
+}
+.ov-list__icon .fh {
+  color: currentColor;
+}
+.ov-list__text {
+  flex: 1;
+  min-inline-size: 0;
+  font-size: 16px;
+}
+.ov-list__text small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+}
+.ov-list b {
+  font-size: 16px;
+  font-weight: var(--weight-heading);
+  white-space: nowrap;
+}
+.ov-list__go {
+  color: var(--text-tertiary, #9aa7c0);
+}
+[dir='rtl'] .ov-list__go {
+  transform: scaleX(-1);
+}
+.ov-rank {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 30px;
+  block-size: 30px;
+  border-radius: 10px;
+  background: var(--os-soft, var(--brand-mist));
+  color: var(--os-accent, var(--brand-indigo));
+  font-weight: var(--weight-heading);
+}
+.ov-branch {
+  flex-wrap: wrap;
+  padding-block: 8px;
+}
+.ov-meter {
+  flex-basis: 100%;
+  block-size: 8px;
+  border-radius: 9px;
+  background: var(--border-subtle);
+  overflow: hidden;
+}
+.ov-meter i {
+  display: block;
+  block-size: 100%;
+  border-radius: 9px;
+  background: var(--fill-blue, var(--brand-indigo));
+}
+.ov-clear {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 16px;
+}
+.ov-clear .fh {
+  color: var(--success-text, #0f7e46);
+}
+
+@media (max-width: 1023px) {
+  .ov-grid4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ov-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 639px) {
+  .ov-seg {
+    inline-size: 100%;
+  }
+  .ov-box strong {
+    font-size: 20px;
+  }
+}
+
+/* On the home page the quick actions and the overview take the full width. */
+.dashboard-widgets > .quick-actions,
+.dashboard-widgets > .ov {
+  flex: 1 1 100%;
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+}
+
+/* A wide screen: the chart and the four boxes side by side, as in the design. */
+@media (min-width: 1100px) {
+  .ov {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  }
+  .ov > * {
+    grid-column: 1 / -1;
+  }
+  .ov > .ov-hero {
+    grid-column: 1;
+  }
+  .ov > .ov-grid4 {
+    grid-column: 2;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* A row with one block (no branches to compare): that block takes the width. */
+.ov-cols > :only-child {
+  grid-column: 1 / -1;
+}
