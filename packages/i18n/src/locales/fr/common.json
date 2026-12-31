@@ -2429,10 +2429,12 @@
   },
   "theme": {
     "label": "Thème",
-    "light": "Par défaut",
+    "light": "Bleu",
     "violet": "Violet",
     "green": "Vert",
-    "dark": "Sombre"
+    "dark": "Bleu foncé",
+    "violet-dark": "Violet foncé",
+    "green-dark": "Vert foncé"
   },
   "insights": {
     "title": "Analyses",

@@ -1947,3 +1947,21 @@
   --glyph-ink: var(--text-primary);
   --glyph-accent: var(--os-accent);
 }
+
+/* Dark violet and dark green: the page's colours follow the theme's accent. */
+:root[data-theme='dark'][data-accent] .home {
+  --home-blue: var(--os-accent);
+  --home-sky: var(--os-soft);
+  --art-blue: var(--os-accent);
+  --art-sky: var(--os-soft);
+  --glyph-accent: var(--os-accent);
+}
+
+/* Dark violet and dark green: the page's colours follow the theme's accent. */
+:root[data-theme='dark'][data-accent] .home:not(.biz) {
+  --home-blue: var(--os-accent);
+  --home-sky: var(--os-soft);
+  --art-blue: var(--os-accent);
+  --art-sky: var(--os-soft);
+  --glyph-accent: var(--os-accent);
+}

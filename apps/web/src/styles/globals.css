@@ -1071,6 +1071,9 @@ a.button {
 :root[data-theme='dark'] .avatar {
   color: #7cbcff;
 }
+:root[data-theme='dark'][data-accent] .avatar {
+  color: var(--brand-lavender);
+}
 .avatar--lg {
   inline-size: 64px;
   block-size: 64px;

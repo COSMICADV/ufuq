@@ -5,14 +5,15 @@ import {
   isTheme,
   resolveTheme,
   THEME_BOOT_SCRIPT,
+  themeAccent,
   themeAttribute,
   themeLabelKey,
   THEMES,
 } from './themes';
 
 describe('themes', () => {
-  it('offers the four looks, the default first', () => {
-    expect(THEMES).toEqual(['light', 'violet', 'green', 'dark']);
+  it('offers blue, violet and green, each light and dark, the default first', () => {
+    expect(THEMES).toEqual(['light', 'dark', 'violet', 'violet-dark', 'green', 'green-dark']);
     expect(DEFAULT_THEME).toBe('light');
   });
 
@@ -32,6 +33,15 @@ describe('themes', () => {
   it('sets no attribute for the default theme', () => {
     expect(themeAttribute('light')).toBeNull();
     expect(themeAttribute('dark')).toBe('dark');
+  });
+
+  it('makes each dark colour the dark theme with its accent', () => {
+    expect(themeAttribute('violet-dark')).toBe('dark');
+    expect(themeAccent('violet-dark')).toBe('violet');
+    expect(themeAttribute('green-dark')).toBe('dark');
+    expect(themeAccent('green-dark')).toBe('green');
+    expect(themeAccent('dark')).toBeNull();
+    expect(themeAccent('violet')).toBeNull();
   });
 
   it('names each theme with a catalogue key', () => {
@@ -57,6 +67,9 @@ describe('themes', () => {
     expect(attributes.size).toBe(0);
     run('dark-blue');
     expect(attributes.get('data-theme')).toBe('dark');
+    run('violet-dark');
+    expect(attributes.get('data-theme')).toBe('dark');
+    expect(attributes.get('data-accent')).toBe('violet');
     run('light');
     expect(attributes.size).toBe(0);
     run(null);

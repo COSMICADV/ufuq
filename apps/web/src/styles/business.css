@@ -562,3 +562,12 @@
     text-align: center;
   }
 }
+
+/* Dark violet and dark green: the page's colours follow the theme's accent. */
+:root[data-theme='dark'][data-accent] .biz {
+  --home-blue: var(--os-accent);
+  --home-sky: var(--os-soft);
+  --art-blue: var(--os-accent);
+  --art-sky: var(--os-soft);
+  --glyph-accent: var(--os-accent);
+}

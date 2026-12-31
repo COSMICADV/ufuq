@@ -320,3 +320,7 @@
   --su-ink: var(--text-primary);
   --su-ground: var(--os-soft);
 }
+
+:root[data-theme='dark'][data-accent] .signup {
+  --su-blue: var(--os-accent);
+}
