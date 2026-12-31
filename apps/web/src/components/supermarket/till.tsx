@@ -282,7 +282,7 @@ function Counter({
   // The till's own files, kept by the browser so a reload without a connection opens it.
   useEffect(() => {
     if ('serviceWorker' in navigator)
-      void navigator.serviceWorker.register('/till-sw.js').catch(() => undefined);
+      void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
   }, []);
   // Prices change during the day (scheduled changes, markdowns): fetch them again every few minutes.
   const reloadCatalogue = catalogue.reload;

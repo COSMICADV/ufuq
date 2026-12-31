@@ -996,7 +996,16 @@
     "pending_requests_empty": "لا توجد طلبات بانتظار قرارك.",
     "greeting_morning": "صباح الخير",
     "greeting_evening": "مساء الخير",
-    "greeting_lead": "إليك ملخص يوم {company}."
+    "greeting_lead": "إليك ملخص يوم {company}.",
+    "quick_title": "عايز تعمل إيه؟",
+    "quick_till": "افتح الكاشير",
+    "quick_pos": "طلب جديد",
+    "quick_desk": "سجّل دخول عضو",
+    "quick_queue": "الاستقبال",
+    "quick_product": "أضف منتج",
+    "quick_employee": "أضف موظف",
+    "quick_task": "مهمة جديدة",
+    "quick_reports": "التقارير"
   },
   "attachments": {
     "title": "المرفقات",
@@ -6338,5 +6347,17 @@
     "have_account": "لديك حساب؟",
     "login": "تسجيل الدخول",
     "staff_tag": "{range} موظف"
+  },
+  "phone": {
+    "filters": "فلاتر",
+    "show_results": "اعرض النتايج",
+    "install_title": "ثبّت 1to1OS على موبايلك",
+    "install_lead": "يفتح بلمسة زي أي تطبيق، ومن غير ما تدوّر عليه.",
+    "install_button": "ثبّت التطبيق",
+    "install_later": "مش دلوقتي",
+    "install_ios": "على الآيفون:",
+    "install_ios_share": "دوس على زرار المشاركة تحت في سفاري",
+    "install_ios_add": "اختار «إضافة إلى الشاشة الرئيسية»",
+    "opening": "بنفتح حسابك…"
   }
 }

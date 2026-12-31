@@ -25,6 +25,11 @@ describe('the front door', () => {
     expect(location('/', { 'accept-language': 'en', cookie: 'ufuq_lang=de' })).toBe('/de');
   });
 
+  it('opens the installed app in the language last used on this browser', () => {
+    expect(location('/open', { 'accept-language': 'en', cookie: 'ufuq_lang=fr' })).toBe('/fr/open');
+    expect(location('/open', { 'accept-language': 'en' })).toBe('/en/open');
+  });
+
   it('ignores a kept language that is not one of the five', () => {
     expect(location('/', { cookie: 'ufuq_lang=xx' })).toBe('/ar');
   });

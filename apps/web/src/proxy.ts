@@ -66,7 +66,12 @@ export default function proxy(request: NextRequest): NextResponse {
     url.pathname = `/ar${pathname}`;
     return NextResponse.rewrite(url);
   }
-  url.pathname = redirectTarget(pathname, request.headers.get('accept-language'));
+  // Anything else (the installed app's `/open`, old links): the same page in
+  // the language last used here, else the browser's.
+  url.pathname =
+    kept && isLocale(kept)
+      ? pathInLocale(pathname, kept)
+      : redirectTarget(pathname, request.headers.get('accept-language'));
   return NextResponse.redirect(url);
 }
 

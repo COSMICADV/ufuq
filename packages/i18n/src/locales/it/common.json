@@ -996,7 +996,16 @@
     "pending_requests_empty": "Nessuna richiesta attende la tua decisione.",
     "greeting_morning": "Buongiorno",
     "greeting_evening": "Buonasera",
-    "greeting_lead": "Ecco la giornata di {company} in sintesi."
+    "greeting_lead": "Ecco la giornata di {company} in sintesi.",
+    "quick_title": "Cosa vuoi fare?",
+    "quick_till": "Apri la cassa",
+    "quick_pos": "Nuovo ordine",
+    "quick_desk": "Registra un ingresso",
+    "quick_queue": "Accettazione",
+    "quick_product": "Aggiungi un prodotto",
+    "quick_employee": "Aggiungi un dipendente",
+    "quick_task": "Nuova attività",
+    "quick_reports": "Report"
   },
   "attachments": {
     "title": "Allegati",
@@ -6338,5 +6347,17 @@
     "have_account": "Hai già un account?",
     "login": "Accedi",
     "staff_tag": "{range} dipendenti"
+  },
+  "phone": {
+    "filters": "Filtri",
+    "show_results": "Mostra i risultati",
+    "install_title": "Installa 1to1OS sul telefono",
+    "install_lead": "Si apre con un tocco, come un’app.",
+    "install_button": "Installa l’app",
+    "install_later": "Non ora",
+    "install_ios": "Su iPhone:",
+    "install_ios_share": "Tocca il pulsante Condividi in Safari",
+    "install_ios_add": "Scegli “Aggiungi alla schermata Home”",
+    "opening": "Apertura del tuo account…"
   }
 }
