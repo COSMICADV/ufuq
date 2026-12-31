@@ -16,6 +16,7 @@ import { TasksNeedingReassignment } from '../tasks/tasks-needing-reassignment';
 
 import { TeamInsights } from './team-insights';
 import { DashboardHero } from './dashboard-hero';
+import { OwnerOverview } from './owner-overview';
 import { QuickActions } from './quick-actions';
 
 /**
@@ -61,6 +62,29 @@ export function AdminDashboard({ locale }: { readonly locale: Locale }): React.J
   }
 
   const reviews = permissions.has('request.review');
+
+  // The owner (company-wide reports): the overview of everything, today, 7 days or a month.
+  if (permissions.has('report.company')) {
+    return (
+      <div className="dashboard-widgets">
+        <QuickActions locale={locale} t={t} permissions={permissions} />
+        <OwnerOverview locale={locale} t={t} />
+        {reviews ? (
+          <PendingRequestsWidget
+            locale={locale}
+            t={t}
+            timeZone={session.state.value.timeZone}
+            onDecided={() => {
+              setDecisions((n) => n + 1);
+            }}
+          />
+        ) : null}
+        {permissions.has('task.view') ? (
+          <TasksNeedingReassignment locale={locale} t={t} timeZone={session.state.value.timeZone} />
+        ) : null}
+      </div>
+    );
+  }
 
   return (
     <div className="dashboard-widgets">

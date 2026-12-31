@@ -48,6 +48,11 @@ let socket: PGLiteSocketServer;
 let app: INestApplication;
 let prisma: PrismaClient;
 
+/** A money string as a number, only to compare in a test. */
+function money(value: string): number {
+  return Number(value);
+}
+
 const redis = new FakeRedis();
 const storage = new InMemoryObjectStorage();
 
@@ -668,6 +673,27 @@ describe('online — more than one branch', () => {
     expect(nasr.cash_difference).toBe('-5.25');
     expect(day.body.data.attention.riders_unsettled).toBe(0);
     expect((await (await api(SUPERVISOR)).get('/supermarket/dashboard')).status).toBe(403);
+  });
+
+  it("the owner's overview counts the same sales, for the day and the month", async () => {
+    const owner = await api(OWNER);
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: CAIRO }).format(new Date());
+    const day = await owner.get('/overview').query({ period: 'day', date: today });
+    expect(day.status).toBe(200);
+    expect(day.body.data).toMatchObject({ period: 'day', from: today, to: today, sells: true });
+    expect(day.body.data.sales.total).toBe('365.25');
+    expect(day.body.data.sales.invoices).toBe(2);
+    expect(day.body.data.sales.series).toHaveLength(24);
+    expect(day.body.data.attention.tills_with_difference).toBeGreaterThanOrEqual(0);
+    const month = await owner.get('/overview').query({ period: 'month', date: today });
+    expect(month.status).toBe(200);
+    expect(money(month.body.data.sales.total)).toBeGreaterThanOrEqual(365.25);
+    expect((await owner.get('/overview').query({ period: 'year' })).status).toBe(422);
+    expect((await (await api(SUPERVISOR)).get('/overview')).status).toBe(403);
+    const other = await (await api(OWNER_OTHER))
+      .get('/overview')
+      .query({ period: 'day', date: today });
+    expect(other.body.data.sales.total).toBe('0.00');
   });
 
   it('another company sees none of it', async () => {
